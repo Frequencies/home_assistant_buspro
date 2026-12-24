@@ -42,11 +42,11 @@ from .const import (
 from .helpers.dimmer import dimmer_diagnostic_definitions
 from .helpers.entity import (
     attach_entity_to_physical_device,
+    catalog_sensor,
     build_device_info,
     device_info_for_address,
     parse_device_address,
 )
-from .catalog import DEVICE_CATALOG
 from .managed import managed_device_info
 from .helpers.logic_controller import (
     logic_controller_coordinator,
@@ -301,13 +301,8 @@ def _compound_binary_sensor_entities(hass, module):
     devices = []
     for device_config in hass.data[DATA_BUSPRO_CONFIG].get("configured_devices", []):
         device_address = parse_device_address(device_config[CONF_ADDRESS])
-        catalog_spec = DEVICE_CATALOG.get(device_config.get("model", ""), {})
-        effective_profile = catalog_spec.get("profile") or device_config[CONF_PROFILE]
-        sensor = module.get_sensor(
-            device_address,
-            profile=effective_profile,
-            motion_uv_switch=catalog_spec.get("motion_uv_switch"),
-            name=device_config[CONF_NAME],
+        sensor = catalog_sensor(
+            module, device_address, device_config, device_config[CONF_PROFILE]
         )
         device_info = build_device_info(device_config)
 
@@ -391,13 +386,7 @@ def _managed_binary_sensor_entities(hass, module, config_entry):
 
         if device_type != DEVICE_TYPE_MULTISENSOR:
             continue
-        spec = DEVICE_CATALOG[device_config["model"]]
-        sensor = module.get_sensor(
-            address,
-            profile=spec["profile"],
-            motion_uv_switch=spec.get("motion_uv_switch"),
-            name=device_config["name"],
-        )
+        sensor = catalog_sensor(module, address, device_config)
         for channel in device_config[CONF_CHANNELS]:
             sensor_type = channel[CONF_CHANNEL_NUMBER]
             if sensor_type not in {
