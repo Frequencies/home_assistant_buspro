@@ -5,17 +5,58 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.5] - 2026-12-25
+
+### Added
+
+- **HDL-MHIOU.432 and HDL-MHIOU-II.432 mixed-output modules** can be added
+  from the options flow. Channels 1-2 become lights (dimmer) and channels
+  3-12 become switches (relay) on the same physical address.
+
+### Fixed
+
+- **An explicit YAML `profile` is honoured again for `configured_devices`.**
+  3.5.1 let the catalog profile override it. The catalog profile is now used
+  only when `profile` is omitted (or left at the `sensor_status` default).
+- **Real-time motion no longer depends on setup order.** When a legacy YAML
+  sensor and a catalog-driven entity shared one physical multisensor, whichever
+  was set up first decided whether UV switch #201 was tracked. The motion UV
+  switch is now enabled on the shared sensor whenever a caller provides it.
+- **Motion UV switch is also read from `0xE017` and `0xE019` frames**, not only
+  `0xE01D`, and only frames sent by the sensor itself are accepted.
+- **`0xE441` lux broadcasts are checked before use**: the sub-type byte must be
+  `1` and the frame must come from the sensor itself, so unrelated frames no
+  longer overwrite the illuminance value.
+
+### Changed
+
+- Illuminance sensor type is normalised once when the entity is created
+  instead of being checked against both keys everywhere. Unique IDs are
+  unchanged.
+
+### Upgrade notes
+
+- 3.5.4 changed the illuminance unit from `lux` to `lx` (Home Assistant's
+  standard unit). If Home Assistant shows a statistics repair for an
+  illuminance sensor, choose to update the unit of the existing statistics.
+
+[3.5.5]: https://github.com/Frequencies/home_assistant_buspro/releases/tag/3.5.5
+
 ## [3.5.4] - 2026-08-26
 
 ### Fixed
 
 - Illuminance sensors now returns lx instead of lux.
 
+[3.5.4]: https://github.com/Frequencies/home_assistant_buspro/releases/tag/3.5.4
+
 ## [3.5.3] - 2026-08-26
 
 ### Fixed
 
 - Motion sensor for MSP02.4C device.
+
+[3.5.3]: https://github.com/Frequencies/home_assistant_buspro/releases/tag/3.5.3
 
 ## [3.5.2] - 2026-08-26
 
@@ -29,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Sensor` device: `brightness = (payload[2] << 8) | payload[3]`. Lux becomes
   available immediately on first broadcast without any poll.
 
+[3.5.2]: https://github.com/Frequencies/home_assistant_buspro/releases/tag/3.5.2
 
 ## [3.5.1] - 2026-08-26
 

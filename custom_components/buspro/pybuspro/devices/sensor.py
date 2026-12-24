@@ -118,7 +118,12 @@ class Sensor(Device):
         elif telegram.operate_code == OperateCode.BroadcastLuminanceResponse:
             # 0xE441: periodic lux broadcast from sensors-in-one devices.
             # payload = [?, 1, HIGH, LOW, ?, ?]; lux = (HIGH<<8)|LOW.
-            if len(telegram.payload) >= 4:
+            # Only the device's own broadcast with sub-type 1 carries lux.
+            if (
+                len(telegram.payload) >= 4
+                and telegram.payload[1] == 1
+                and self._is_from_device(telegram)
+            ):
                 self._brightness = (telegram.payload[2] << 8) | telegram.payload[3]
                 self._call_device_updated()
 
@@ -126,13 +131,32 @@ class Sensor(Device):
             switch_number = telegram.payload[0]
             universal_switch_status = telegram.payload[1]
 
+            updated = False
             if switch_number == self._universal_switch_number:
                 self._universal_switch_status = universal_switch_status
+                updated = True
+            if self._update_motion_from_uv(telegram, switch_number, universal_switch_status):
+                updated = True
+            if updated:
                 self._call_device_updated()
 
         elif telegram.operate_code == OperateCode.BroadcastStatusOfUniversalSwitch:
-            if self._universal_switch_number is not None and self._universal_switch_number <= telegram.payload[0]:
+            count = telegram.payload[0]
+            updated = False
+            if self._universal_switch_number is not None and self._universal_switch_number <= count:
                 self._universal_switch_status = telegram.payload[self._universal_switch_number]
+                updated = True
+            if (
+                self._motion_uv_switch is not None
+                and self._motion_uv_switch <= count
+                and self._update_motion_from_uv(
+                    telegram,
+                    self._motion_uv_switch,
+                    telegram.payload[self._motion_uv_switch],
+                )
+            ):
+                updated = True
+            if updated:
                 self._call_device_updated()
 
         elif telegram.operate_code == OperateCode.UniversalSwitchControlResponse:
@@ -142,12 +166,7 @@ class Sensor(Device):
             if switch_number == self._universal_switch_number:
                 self._universal_switch_status = universal_switch_status
                 self._call_device_updated()
-            elif switch_number == self._motion_uv_switch:
-                # Some multisensors (e.g. HDL-MSP02.4C) broadcast motion via a
-                # UV switch rather than in the 0x1605 polled frame exclusively.
-                # Update _motion_sensor so the movement property reflects the
-                # change immediately without waiting for the next poll.
-                self._motion_sensor = universal_switch_status
+            elif self._update_motion_from_uv(telegram, switch_number, universal_switch_status):
                 self._call_device_updated()
 
         elif telegram.operate_code == OperateCode.ReadStatusOfChannelsResponse:
@@ -171,6 +190,37 @@ class Sensor(Device):
 
     def _is_response_for_client(self, telegram):
         return tuple(telegram.target_address or ()) == self._buspro.client_address
+
+    def _is_from_device(self, telegram):
+        return tuple(telegram.source_address or ()) == tuple(self._device_address)
+
+    def _update_motion_from_uv(self, telegram, switch_number, status):
+        """Mirror the motion UV switch into the PIR state.
+
+        Some multisensors (e.g. HDL-MSP02.4C) report motion via a UV switch
+        (0xE01D / 0xE017 / 0xE019) in addition to the polled 0x1605 frame, so
+        tracking it gives real-time motion without waiting for the next poll.
+        Only frames sent by the sensor itself count: the bus also dispatches
+        frames merely *targeted* at this address. The sensor cannot tell a
+        PIR-driven UV change from one forced by another panel, so a forced
+        change shows as motion until the next poll corrects it.
+        """
+        if (
+            self._motion_uv_switch is None
+            or switch_number != self._motion_uv_switch
+            or not self._is_from_device(telegram)
+        ):
+            return False
+        self._motion_sensor = status
+        return True
+
+    @property
+    def motion_uv_switch(self):
+        return self._motion_uv_switch
+
+    @motion_uv_switch.setter
+    def motion_uv_switch(self, value):
+        self._motion_uv_switch = value
 
     async def read_sensor_status(self):
         if self._universal_switch_number is not None:

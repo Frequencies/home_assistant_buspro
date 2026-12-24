@@ -187,6 +187,66 @@ class TestSensorUniversalSwitchControlResponse(unittest.TestCase):
         sensor._handle_telegram(_telegram(OperateCode.UniversalSwitchControlResponse, [3, 0]))
         self.assertFalse(sensor.universal_switch_is_on)
 
+    def test_motion_uv_from_other_device_ignored(self):
+        """A 0xE01D merely targeted at the sensor is not the sensor's PIR."""
+        sensor = _make_sensor_universal(switch_number=2, motion_uv_switch=5)
+        sensor._handle_telegram(_telegram(OperateCode.UniversalSwitchControlResponse, [5, 1],
+                                          target_address=DEVICE_ADDRESS,
+                                          source_address=(1, 99)))
+        self.assertIsNone(sensor._motion_sensor)
+        sensor._call_device_updated.assert_not_called()
+
+
+class TestSensorMotionUvFromStatusFrames(unittest.TestCase):
+    """The motion UV switch is also honoured in 0xE017 / 0xE019 status frames."""
+
+    def setUp(self):
+        self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
+        self._patcher.start()
+
+    def tearDown(self):
+        self._patcher.stop()
+
+    def _sensor(self, motion_uv_switch=5):
+        buspro = MagicMock()
+        buspro.client_address = CLIENT_ADDRESS
+        s = Sensor(buspro, DEVICE_ADDRESS, device="sensors_in_one",
+                   motion_uv_switch=motion_uv_switch)
+        s._call_device_updated = MagicMock()
+        return s
+
+    def test_read_response_updates_motion(self):
+        sensor = self._sensor()
+        sensor._handle_telegram(_telegram(OperateCode.ReadStatusOfUniversalSwitchResponse, [5, 1]))
+        self.assertTrue(sensor.movement)
+        sensor._call_device_updated.assert_called_once()
+
+    def test_broadcast_updates_motion(self):
+        sensor = self._sensor(motion_uv_switch=3)
+        sensor._handle_telegram(_telegram(OperateCode.BroadcastStatusOfUniversalSwitch,
+                                          [4, 0, 0, 1, 0]))
+        self.assertTrue(sensor.movement)
+        sensor._call_device_updated.assert_called_once()
+
+    def test_broadcast_too_short_for_motion_switch_ignored(self):
+        sensor = self._sensor(motion_uv_switch=201)
+        sensor._handle_telegram(_telegram(OperateCode.BroadcastStatusOfUniversalSwitch,
+                                          [4, 1, 1, 1, 1]))
+        self.assertIsNone(sensor._motion_sensor)
+        sensor._call_device_updated.assert_not_called()
+
+    def test_read_response_from_other_device_ignored(self):
+        sensor = self._sensor()
+        sensor._handle_telegram(_telegram(OperateCode.ReadStatusOfUniversalSwitchResponse, [5, 1],
+                                          source_address=(1, 99)))
+        self.assertIsNone(sensor._motion_sensor)
+
+    def test_motion_uv_switch_can_be_enabled_later(self):
+        sensor = self._sensor(motion_uv_switch=None)
+        sensor.motion_uv_switch = 5
+        sensor._handle_telegram(_telegram(OperateCode.UniversalSwitchControlResponse, [5, 1]))
+        self.assertTrue(sensor.movement)
+
 
 class TestSensorReadStatusOfChannelsResponse(unittest.TestCase):
     """Opcode 0x0034 — channel status read in Sensor context.

@@ -305,6 +305,22 @@ class TestBroadcastLuminanceResponse(unittest.TestCase):
         # brightness stays None (not updated)
         self.assertIsNone(sensor.brightness)
 
+    def test_other_sub_type_ignored(self):
+        """payload[1] != 1 is not a lux frame."""
+        sensor = _make_sensor()
+        sensor._handle_telegram(self._telegram([0, 2, 0x02, 0xEE, 0, 0]))
+        self.assertIsNone(sensor.brightness)
+        sensor._call_device_updated.assert_not_called()
+
+    def test_frame_from_other_device_ignored(self):
+        """A frame only targeted at this address is not this sensor's lux."""
+        sensor = _make_sensor()
+        sensor._handle_telegram(_telegram(OperateCode.BroadcastLuminanceResponse,
+                                          [0, 1, 0x02, 0xEE, 0, 0],
+                                          target_address=DEVICE_ADDRESS,
+                                          source_address=(1, 99)))
+        self.assertIsNone(sensor.brightness)
+
 
 class TestBroadcastTemperatureResponse(unittest.TestCase):
     """Opcode 0xE3E5 — temperature-only broadcast."""

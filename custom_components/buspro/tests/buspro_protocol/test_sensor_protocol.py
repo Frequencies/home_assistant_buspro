@@ -127,6 +127,7 @@ class SensorProtocolTest(unittest.IsolatedAsyncioTestCase):
         telegram = Telegram()
         telegram.operate_code = OperateCode.BroadcastLuminanceResponse
         telegram.target_address = None
+        telegram.source_address = (2, 14)
         # payload = [0, 1, HIGH, LOW, 0, 0]; (0<<8)|51 = 51 lux
         telegram.payload = [0, 1, 0, 51, 0, 0]
 
@@ -144,6 +145,7 @@ class SensorProtocolTest(unittest.IsolatedAsyncioTestCase):
         telegram = Telegram()
         telegram.operate_code = OperateCode.UniversalSwitchControlResponse
         telegram.target_address = None
+        telegram.source_address = (2, 14)
         telegram.payload = [201, 1]  # switch 201, status ON
 
         sensor._telegram_received_cb(telegram)

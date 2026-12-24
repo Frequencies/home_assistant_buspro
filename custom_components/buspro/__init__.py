@@ -448,7 +448,22 @@ class BusproModule:
                 motion_uv_switch=motion_uv_switch,
                 name=name,
             )
-        return self._sensor_devices[key]
+        sensor = self._sensor_devices[key]
+        # motion_uv_switch is not part of the key: it enables an extra
+        # real-time source on the same endpoint, so a caller that knows it
+        # (catalog-driven setup) must be able to enable it on an object that
+        # an earlier caller (e.g. legacy YAML) created without it.
+        if motion_uv_switch is not None:
+            if sensor.motion_uv_switch is None:
+                sensor.motion_uv_switch = motion_uv_switch
+            elif sensor.motion_uv_switch != motion_uv_switch:
+                _LOGGER.warning(
+                    "Sensor %s already tracks motion UV switch %s; ignoring %s",
+                    tuple(device_address),
+                    sensor.motion_uv_switch,
+                    motion_uv_switch,
+                )
+        return sensor
 
     def get_dimmer_diagnostics(self, device_address, channel_count=6):
         """Return shared diagnostics for a physical dimmer."""

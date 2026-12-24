@@ -6,15 +6,35 @@ import re
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 
+from ..catalog import DEVICE_CATALOG
 from ..const import (
     CONF_MANUFACTURER,
     CONF_MODEL,
     DEFAULT_MANUFACTURER,
     DEFAULT_SENSOR_MODEL,
+    DEFAULT_SENSOR_PROFILE,
     DOMAIN,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def catalog_sensor(module, address, device_config, profile=None):
+    """Return the shared Sensor for a multisensor, configured from the catalog.
+
+    A ``profile`` the user chose explicitly wins. The schema fills in
+    ``DEFAULT_SENSOR_PROFILE`` when none is given, so that value (or ``None``)
+    falls back to the catalog profile for the model.
+    """
+    spec = DEVICE_CATALOG.get(device_config.get(CONF_MODEL, ""), {})
+    if profile in (None, DEFAULT_SENSOR_PROFILE):
+        profile = spec.get("profile") or profile
+    return module.get_sensor(
+        address,
+        profile=profile,
+        motion_uv_switch=spec.get("motion_uv_switch"),
+        name=device_config["name"],
+    )
 
 
 def parse_device_address(address):
