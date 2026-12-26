@@ -8,5 +8,6 @@ from .relay import RelayModule
 from .scene import Scene
 from .logic_controller import LogicControllerDiagnostics
 from .sensor import Sensor
+from .sensor_settings import SensorSettings
 from .switch import Switch
 from .universal_switch import UniversalSwitch

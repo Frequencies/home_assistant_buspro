@@ -145,6 +145,32 @@ class OperateCode(Enum):
     ReadSensorsInOneStatus = b'\x16\x04'
     ReadSensorsInOneStatusResponse = b'\x16\x05'
 
+    # Sensors-in-one configuration block (compensation, PIR sensitivity),
+    # as used by HDL Buspro Setup Tool. Decoded from bus captures on
+    # HDL-MSP02.4C and HDL-MSP07M.4C.
+    ReadSensorSettings = b'\x16\x00'
+    ReadSensorSettingsResponse = b'\x16\x01'
+    WriteSensorSettings = b'\x16\x02'
+    WriteSensorSettingsResponse = b'\x16\x03'
+    ReadSensorEnableSettings = b'\x16\x1C'
+    ReadSensorEnableSettingsResponse = b'\x16\x1D'
+    WriteSensorEnableSettings = b'\x16\x1E'
+    WriteSensorEnableSettingsResponse = b'\x16\x1F'
+    ReadSensorBroadcast = b'\x16\xB3'
+    ReadSensorBroadcastResponse = b'\x16\xB4'
+    WriteSensorBroadcast = b'\x16\xB5'
+    WriteSensorBroadcastResponse = b'\x16\xB6'
+    WriteSensorIndicators = b'\xDB\x3C'
+    WriteSensorIndicatorsResponse = b'\xDB\x3D'
+    # Same values as QUERY_12in1_FROM_SETUP_TOOL_3 below (Enum alias).
+    ReadSensorIndicators = b'\xDB\x3E'
+    ReadSensorIndicatorsResponse = b'\xDB\x3F'
+    # Same values as QUERY_12in1_FROM_SETUP_TOOL_9 below (Enum alias).
+    ReadConstantLighting = b'\x16\xA9'
+    ReadConstantLightingResponse = b'\x16\xAA'
+    WriteConstantLighting = b'\x16\xAB'
+    WriteConstantLightingResponse = b'\x16\xAC'
+
     """
     # 
     # 
