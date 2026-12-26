@@ -272,8 +272,8 @@ Registry entry.
 | `SB-DN-DALI64` | Up to 64 DALI channels |
 | `HDL-MS04.432` | 4 dry-contact channels |
 | `HDL-MS24.232` | 24 dry-contact channels |
-| `HDL-MSP02.4C` | Temperature, illuminance, motion |
-| `HDL-MSP07M.4C` | Temperature, illuminance, humidity, motion, two contacts |
+| `HDL-MSP02.4C` | Temperature, illuminance, motion; settings: PIR sensitivity, temperature and illuminance compensation, sensor enables, PIR LED, constant lighting |
+| `HDL-MSP07M.4C` | Temperature, illuminance, humidity, motion, two contacts; settings: PIR sensitivity, temperature compensation, sensor and dry-contact enables, LEDs, constant lighting |
 | `HDL-MS08M.4C` | Temperature, illuminance, motion |
 | `HDL-MS12M.4C` | Temperature, illuminance, humidity, motion, two contacts |
 | `HDL-MPTL3C.48`, `HDL-MPTL4C.48` | Temperature and panel actions |

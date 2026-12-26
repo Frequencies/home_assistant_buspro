@@ -76,6 +76,7 @@ ENTRY_PLATFORMS = [
     Platform.COVER,
     Platform.EVENT,
     Platform.FAN,
+    Platform.NUMBER,
 ]
 
 SERVICE_BUSPRO_SEND_MESSAGE = "send_message"
@@ -410,6 +411,7 @@ class BusproModule:
         self._stop_listener = None
         self._sensor_devices = {}
         self._dimmer_diagnostics = {}
+        self._sensor_settings = {}
         self._logic_controllers = {}
         self._diagnostics = None  # Initialize diagnostics
         self.init_hdl()
@@ -476,6 +478,17 @@ class BusproModule:
                 channel_count,
             )
         return self._dimmer_diagnostics[key]
+
+    def get_sensor_settings(self, device_address, write_flag=0):
+        """Return the shared configuration reader/writer for a multisensor."""
+        from .pybuspro.devices import SensorSettings
+
+        key = tuple(device_address)
+        if key not in self._sensor_settings:
+            self._sensor_settings[key] = SensorSettings(
+                self.hdl, key, write_flag=write_flag
+            )
+        return self._sensor_settings[key]
 
     def get_logic_controller(self, device_address):
         """Return shared diagnostics for a physical logic controller."""
@@ -551,6 +564,7 @@ class BusproModule:
             for collection in (
                 self._sensor_devices,
                 self._dimmer_diagnostics,
+                self._sensor_settings,
                 self._logic_controllers,
             ):
                 for device in collection.values():

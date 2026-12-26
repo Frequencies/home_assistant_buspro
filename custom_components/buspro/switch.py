@@ -10,7 +10,7 @@ import logging
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant.components.switch import SwitchEntity, PLATFORM_SCHEMA
-from homeassistant.const import (CONF_NAME, CONF_DEVICES)
+from homeassistant.const import CONF_NAME, CONF_DEVICES, EntityCategory
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import generate_entity_id
@@ -19,7 +19,9 @@ from ..buspro import DATA_BUSPRO
 from .helpers.entity import (
     attach_entity_to_physical_device,
     device_info_for_address,
+    parse_device_address,
 )
+from .helpers.sensor_settings import sensor_settings_definitions
 from .const import (
     CONF_CHANNEL_NUMBER,
     CONF_MANAGED_DEVICES,
@@ -154,7 +156,101 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                     module=module,
                 )
             )
+    entities.extend(_sensor_settings_switches(module, hass, config_entry))
     async_add_entities(entities)
+
+
+SENSOR_SETTING_SWITCH_NAMES = {
+    "sensor_broadcast": "Sensor broadcast",
+    "temperature_sensor": "Enable temperature sensor",
+    "illuminance_sensor": "Enable brightness sensor",
+    "pir_sensor": "Enable PIR sensor",
+    "dry_contact_1": "Enable dry contact 1",
+    "dry_contact_2": "Enable dry contact 2",
+    "uv_switch_1": "Enable UV switch 1",
+    "uv_switch_2": "Enable UV switch 2",
+    "logic_condition": "Logic status as condition",
+    "status_led": "Working status LED",
+    "pir_led": "PIR LED",
+    "constant_lighting": "Constant lighting",
+}
+
+
+def _sensor_settings_switches(module, hass, config_entry):
+    """On/off configuration options stored in supported multisensors."""
+    entities = []
+    for address, (spec, device_info) in sensor_settings_definitions(
+        hass, config_entry
+    ).items():
+        settings = module.get_sensor_settings(
+            parse_device_address(address), write_flag=spec.get("write_flag", 0)
+        )
+        for field in spec.get("switches", ()):
+            entities.append(
+                BusproSensorSettingSwitch(
+                    settings,
+                    address,
+                    field,
+                    SENSOR_SETTING_SWITCH_NAMES[field],
+                    device_info,
+                    module,
+                )
+            )
+    return entities
+
+
+class BusproSensorSettingSwitch(SwitchEntity):
+    """One on/off option stored in a multisensor (HDL Setup Tool checkbox)."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, settings, address, field, name, device_info, module):
+        self._settings = settings
+        self._field = field
+        self._module = module
+        self._device_update_cb = None
+        self._attr_name = name
+        self._attr_unique_id = f"buspro-{address}-settings-{field}"
+        self._attr_device_info = device_info
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+
+        async def _updated(_device):
+            self.async_write_ha_state()
+
+        self._device_update_cb = _updated
+        self._settings.register_device_updated_cb(_updated)
+
+    async def async_will_remove_from_hass(self):
+        if self._device_update_cb is not None:
+            self._settings.unregister_device_updated_cb(self._device_update_cb)
+            self._device_update_cb = None
+        await super().async_will_remove_from_hass()
+
+    @property
+    def available(self):
+        return bool(self._module.connected) and self._settings.loaded(self._field)
+
+    @property
+    def is_on(self):
+        return self._settings.value(self._field)
+
+    async def async_turn_on(self, **kwargs):
+        await self._write(True)
+
+    async def async_turn_off(self, **kwargs):
+        await self._write(False)
+
+    async def _write(self, value):
+        if not self._settings.loaded(self._field):
+            raise HomeAssistantError("Sensor settings have not been read yet")
+        if not await self._settings.write(self._field, value):
+            raise HomeAssistantError(
+                f"Sensor did not confirm the change to {self._attr_name}"
+            )
 
 
 def _sync_registry_enabled_state(entity_registry, unique_id, channel_enabled):
