@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.7.0-beta.1] - 2026-12-26
+## [3.7.0] - 2026-12-26
 
 ### Added
 
@@ -21,17 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gets enable dry contact 1 / 2 and the working status LED (opcodes
   0x161C-0x161F, 0x16B3-0x16B6, 0xDB3C-0xDB3F).
 - **Constant lighting on the HDL-MSP02.4C and HDL-MSP07M.4C** (opcodes
-  0x16A9-0x16AC): an on/off switch plus target value (0-5000 lx), control cycle (0.1-5.0 s),
-  minimum dimming brightness, KP and KI (1-100 %).
+  0x16A9-0x16AC): an on/off switch plus target value (0-5000 lx), control
+  cycle (0.1-5.0 s), minimum dimming brightness, KP and KI (1-100 %).
 - Every settings write waits for the sensor's confirmation and is then read
   back; changes made in HDL Buspro Setup Tool are picked up too.
-
-### Pre-release notes
-
-- The protocol was decoded from HDL Buspro Setup Tool captures and has not
-  yet been verified end to end from Home Assistant. Negative illuminance
-  compensation is assumed to use the same sign-magnitude encoding as
-  temperature compensation.
 
 ## [3.6.0] - 2026-12-25
 
