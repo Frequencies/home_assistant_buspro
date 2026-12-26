@@ -92,7 +92,7 @@
       },
       "device_channels": {
         "title": "Channel names",
-        "description": "Enter a name to configure a channel of {device_name}. Empty channels remain disabled.",
+        "description": "Enter a name to configure a channel of {device_name}. Empty channels remain disabled. {channel_hint}",
         "data": {
           "channel_1": "Channel 1",
           "channel_2": "Channel 2",

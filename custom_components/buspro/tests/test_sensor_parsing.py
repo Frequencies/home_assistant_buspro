@@ -73,8 +73,8 @@ class TestReadSensorStatusResponse(unittest.TestCase):
         sensor._handle_telegram(
             self._not_addressed_to_client([SuccessOrFailure.Success.value[0], 25, 0, 0, 0, 0, 0, 0])
         )
-        # temperature stays at default (0 via property)
-        self.assertEqual(sensor.temperature, 0)
+        # temperature stays unknown
+        self.assertIsNone(sensor.temperature)
 
     def test_brightness_two_byte_big_endian(self):
         sensor = _make_sensor()
@@ -139,8 +139,8 @@ class TestReadSensorStatusResponse(unittest.TestCase):
         sensor._handle_telegram(
             self._addressed_to_client([SuccessOrFailure.Success.value[0], 20])  # only 2 bytes
         )
-        # Nothing should crash and temperature stays default
-        self.assertEqual(sensor.temperature, 0)
+        # Nothing should crash and temperature stays unknown
+        self.assertIsNone(sensor.temperature)
 
 
 class TestReadSensorsInOneStatusResponse(unittest.TestCase):
@@ -213,7 +213,7 @@ class TestReadSensorsInOneStatusResponse(unittest.TestCase):
         sensor._handle_telegram(
             _telegram(OperateCode.ReadSensorsInOneStatusResponse, [0, 49], target_address=CLIENT_ADDRESS)
         )
-        self.assertEqual(sensor.temperature, 0)
+        self.assertIsNone(sensor.temperature)
 
 
 class TestBroadcastSensorStatusResponse(unittest.TestCase):
@@ -292,6 +292,11 @@ class TestBroadcastLuminanceResponse(unittest.TestCase):
         # [?, 1, HIGH, LOW, ?, ?] — 750 lx = 0x02EE
         sensor._handle_telegram(self._telegram([0, 1, 0x02, 0xEE, 0, 0]))
         self.assertEqual(sensor.brightness, 750)
+
+    def test_lux_broadcast_does_not_invent_temperature(self):
+        sensor = _make_sensor()
+        sensor._handle_telegram(self._telegram([0, 1, 0x02, 0xEE, 0, 0]))
+        self.assertIsNone(sensor.temperature)
 
     def test_zero_brightness(self):
         sensor = _make_sensor()

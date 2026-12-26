@@ -227,6 +227,7 @@ Fysiske adresser vises i Home Assistant som enhetens serienummer. Enheter som ti
 | `HDL-MDLED0605.432` | 6 dimmkanaler og diagnostikk |
 | `HDL-MRDA0610.432` | 6 ballastkontroll dimmkanaler |
 | `HDL-MRDA0610.433` | 6 ballastkontroll dimmkanaler |
+| `HDL-MHIOU.432`, `HDL-MHIOU-II.432` | 2 dimmerkanaler (1-2) og 10 relékanaler (3-12) |
 | `SB-DN-DALI64` | Opptil 64 DALI-kanaler |
 | `HDL-MS04.432` | 4 tørrkontaktkanaler |
 | `HDL-MS24.232` | 24 tørrkontaktkanaler |

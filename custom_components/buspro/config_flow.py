@@ -19,6 +19,7 @@ from .const import (
     DATA_BUSPRO_CONFIG,
     DEVICE_TYPE_COVER,
     DEVICE_TYPE_DIMMER,
+    DEVICE_TYPE_MIXED_OUTPUT,
     DEVICE_TYPE_RELAY,
     DEVICE_TYPE_UNIVERSAL_SWITCH,
     DOMAIN,
@@ -45,6 +46,7 @@ from .helpers.network import local_ip_for_gateway
 _LOGGER = logging.getLogger(__name__)
 CONF_REMOVE_DEVICE = "remove_device"
 _MANUAL_ENTRY = "__manual__"
+_UNKNOWN_MODEL = "Unknown device"
 
 
 async def _flow_translations(hass, category: str) -> dict[str, str]:
@@ -59,6 +61,15 @@ def _t(translations: dict[str, str], key: str, default: str) -> str:
     return translations.get(f"component.{DOMAIN}.{key}", default)
 
 
+def _device_type_label(translations: dict[str, str], device_type: str) -> str:
+    """Return the device-type label in the active language."""
+    return _t(
+        translations,
+        f"selector.device_type.options.{device_type}",
+        DEVICE_TYPE_LABELS.get(device_type, device_type),
+    )
+
+
 
 # --- bus-scan helpers --------------------------------------------------------
 
@@ -70,8 +81,55 @@ def _infer_device_type(dev) -> str | None:
     if "ReadStatusOfUniversalSwitchResponse" in op:
         return DEVICE_TYPE_UNIVERSAL_SWITCH
     if "ReadStatusOfChannelsResponse" in op or "SingleChannelControlResponse" in op:
-        return DEVICE_TYPE_DIMMER if dev.dimmer_evidence else DEVICE_TYPE_RELAY
+        if not dev.dimmer_evidence:
+            return DEVICE_TYPE_RELAY
+        # A module whose channel count matches a mixed-output model but no
+        # pure dimmer is a dimmer/relay mix (HDL-MHIOU). Dimmer evidence only
+        # appears while a dimmer channel is lit, so an MHIOU scanned with its
+        # dimmers off still looks like a relay module.
+        if dev.channel_count in _mixed_output_channel_counts():
+            return DEVICE_TYPE_MIXED_OUTPUT
+        return DEVICE_TYPE_DIMMER
     return None
+
+
+def _mixed_output_channel_counts() -> set[int]:
+    """Return channel counts only mixed-output models have, not pure dimmers."""
+    def counts(device_type):
+        return {
+            int(spec["channels"])
+            for spec in DEVICE_CATALOG.values()
+            if spec.get(CONF_DEVICE_TYPE) == device_type
+            and "channels" in spec
+            and not spec.get("configurable_channels", False)
+        }
+
+    return counts(DEVICE_TYPE_MIXED_OUTPUT) - counts(DEVICE_TYPE_DIMMER)
+
+
+def _channel_type_hint(
+    translations: dict[str, str],
+    channel_keys: list,
+    channel_types: dict | None,
+) -> str:
+    """Describe which channel ranges are which type, e.g. "1-2: Dimmer"."""
+    if not channel_types:
+        return ""
+    ranges: list[list] = []  # [type, first, last]
+    for key in channel_keys:
+        channel_type = channel_types.get(key)
+        if channel_type is None:
+            continue
+        if ranges and ranges[-1][0] == channel_type and ranges[-1][2] == key - 1:
+            ranges[-1][2] = key
+        else:
+            ranges.append([channel_type, key, key])
+    return "; ".join(
+        f"{first}-{last}: {_device_type_label(translations, channel_type)}"
+        if first != last
+        else f"{first}: {_device_type_label(translations, channel_type)}"
+        for channel_type, first, last in ranges
+    )
 
 
 def _pick_model(device_type: str, channel_count: int | None) -> str | None:
@@ -126,7 +184,15 @@ def _build_managed_device(dev, device_type: str, model: str, type_label: str) ->
         channel_keys = list(range(1, channel_count + 1))
 
     names = {key: f"{name} {key}" for key in channel_keys}
-    channels = build_channels(dev.address, device_type, name, channel_keys, names, {})
+    channels = build_channels(
+        dev.address,
+        device_type,
+        name,
+        channel_keys,
+        names,
+        {},
+        spec.get("channel_types"),
+    )
 
     return {
         CONF_ADDRESS: dev.address,
@@ -556,13 +622,14 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
         if not candidates:
             return self.async_abort(reason="scan_no_new_devices")
 
+        t = await _flow_translations(self.hass, "selector")
         ch_fmt = "{count} ch"
 
         if user_input is not None:
             selected_keys = set(user_input.get("devices") or [])
             if selected_keys:
                 new_devices = [
-                    _build_managed_device(dev, device_type, model, DEVICE_TYPE_LABELS.get(device_type, device_type))
+                    _build_managed_device(dev, device_type, model, _device_type_label(t, device_type))
                     for dev, device_type, model in candidates
                     if dev.key in selected_keys
                 ]
@@ -572,7 +639,7 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
         options = [
             selector.SelectOptionDict(
                 value=dev.key,
-                label=_scan_device_label(dev, DEVICE_TYPE_LABELS.get(device_type, device_type), model, ch_fmt),
+                label=_scan_device_label(dev, _device_type_label(t, device_type), model, ch_fmt),
             )
             for dev, device_type, model in candidates
         ]
@@ -762,12 +829,12 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
         if default_model not in models:
             default_model = models[0]
         spec = DEVICE_CATALOG[default_model]
-        t = await _flow_translations(self.hass, "options")
+        t = await _flow_translations(self.hass, "selector")
         schema = {
             vol.Required(
                 CONF_NAME,
                 default=form_values.get(
-                    CONF_NAME, DEVICE_TYPE_LABELS.get(device_type, device_type)
+                    CONF_NAME, _device_type_label(t, device_type)
                 ),
             ): selector.TextSelector(),
             vol.Required(
@@ -861,10 +928,16 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
             schema[vol.Optional(f"channel_{key}", default=default)] = (
                 selector.TextSelector()
             )
+        t = await _flow_translations(self.hass, "selector")
         return self.async_show_form(
             step_id="device_channels",
             data_schema=vol.Schema(schema),
-            description_placeholders={"device_name": draft[CONF_NAME]},
+            description_placeholders={
+                "device_name": draft[CONF_NAME],
+                "channel_hint": _channel_type_hint(
+                    t, channel_keys, spec.get("channel_types")
+                ),
+            },
         )
 
     async def async_step_edit_device(self, user_input=None):
@@ -978,9 +1051,7 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
                 title="", data=dict(self._config_entry.options)
             )
 
-        t = await _flow_translations(self.hass, "options")
-        unknown_model = _t(t, "options.scan.unknown_model", "Unknown device")
-        current_model = self._legacy_device.model or unknown_model
+        current_model = self._legacy_device.model or _UNKNOWN_MODEL
         current_spec = DEVICE_CATALOG.get(current_model, {})
         device_type = current_spec.get(CONF_DEVICE_TYPE)
         model_options = (

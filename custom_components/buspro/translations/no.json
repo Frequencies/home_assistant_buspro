@@ -92,7 +92,7 @@
       },
       "device_channels": {
         "title": "Kanalnavn",
-        "description": "Skriv inn navn for {device_name}. Tomme kanaler forblir deaktivert.",
+        "description": "Skriv inn navn for {device_name}. Tomme kanaler forblir deaktivert. {channel_hint}",
         "data": {
           "channel_1": "Kanal 1",
           "channel_2": "Kanal 2",
@@ -221,6 +221,7 @@
       "options": {
         "relay": "Rele",
         "dimmer": "Dimmer",
+        "mixed_output": "Blandet dimmer-/relémodul",
         "dry_contact": "Tørrkontaktmodul",
         "multisensor": "Multisensor / panelsensor",
         "floor_heating": "Gulvvarmemodul",

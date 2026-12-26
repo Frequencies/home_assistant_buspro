@@ -189,6 +189,11 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                 int(channel[CONF_CHANNEL_NUMBER]),
                 channel[CONF_NAME],
             )
+            if not channel_enabled:
+                # Home Assistant never adds a disabled entity, so nothing
+                # would close this device later. Release its bus callback and
+                # startup read now instead of leaking them.
+                device.close()
             entities.append(
                 BusproLight(
                     hass,

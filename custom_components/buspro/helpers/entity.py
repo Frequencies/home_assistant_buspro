@@ -12,7 +12,6 @@ from ..const import (
     CONF_MODEL,
     DEFAULT_MANUFACTURER,
     DEFAULT_SENSOR_MODEL,
-    DEFAULT_SENSOR_PROFILE,
     DOMAIN,
 )
 
@@ -22,13 +21,12 @@ _LOGGER = logging.getLogger(__name__)
 def catalog_sensor(module, address, device_config, profile=None):
     """Return the shared Sensor for a multisensor, configured from the catalog.
 
-    A ``profile`` the user chose explicitly wins. The schema fills in
-    ``DEFAULT_SENSOR_PROFILE`` when none is given, so that value (or ``None``)
-    falls back to the catalog profile for the model.
+    A ``profile`` the user chose explicitly wins, including ``sensor_status``.
+    Only a missing profile (``None``) falls back to the catalog profile.
     """
     spec = DEVICE_CATALOG.get(device_config.get(CONF_MODEL, ""), {})
-    if profile in (None, DEFAULT_SENSOR_PROFILE):
-        profile = spec.get("profile") or profile
+    if profile is None:
+        profile = spec.get("profile")
     return module.get_sensor(
         address,
         profile=profile,

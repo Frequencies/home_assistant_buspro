@@ -92,7 +92,7 @@
       },
       "device_channels": {
         "title": "Nombres de canales",
-        "description": "Introduzca nombres para {device_name}. Los canales vacíos permanecen desactivados.",
+        "description": "Introduzca nombres para {device_name}. Los canales vacíos permanecen desactivados. {channel_hint}",
         "data": {
           "channel_1": "Canal 1",
           "channel_2": "Canal 2",
@@ -221,6 +221,7 @@
       "options": {
         "relay": "Relé",
         "dimmer": "Regulador de luz",
+        "mixed_output": "Módulo mixto regulador / relé",
         "dry_contact": "Módulo de contacto seco",
         "multisensor": "Multisensor / sensor de panel",
         "floor_heating": "Módulo de calefacción de suelo",

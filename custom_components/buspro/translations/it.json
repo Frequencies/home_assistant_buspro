@@ -92,7 +92,7 @@
       },
       "device_channels": {
         "title": "Nomi dei canali",
-        "description": "Inserisci i nomi per {device_name}. I canali vuoti restano disabilitati.",
+        "description": "Inserisci i nomi per {device_name}. I canali vuoti restano disabilitati. {channel_hint}",
         "data": {
           "channel_1": "Canale 1",
           "channel_2": "Canale 2",
@@ -221,6 +221,7 @@
       "options": {
         "relay": "Relè",
         "dimmer": "Dimmer",
+        "mixed_output": "Modulo misto dimmer / relè",
         "dry_contact": "Modulo contatto pulito",
         "multisensor": "Multisensore / sensore di pannello",
         "floor_heating": "Modulo riscaldamento a pavimento",

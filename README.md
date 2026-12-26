@@ -268,6 +268,7 @@ Registry entry.
 | `HDL-MDLED0605.432` | 6 dimmer channels and diagnostics |
 | `HDL-MRDA0610.432` | 6 ballast-control dimmer channels |
 | `HDL-MRDA0610.433` | 6 ballast-control dimmer channels |
+| `HDL-MHIOU.432`, `HDL-MHIOU-II.432` | 2 dimmer channels (1-2) and 10 relay channels (3-12) |
 | `SB-DN-DALI64` | Up to 64 DALI channels |
 | `HDL-MS04.432` | 4 dry-contact channels |
 | `HDL-MS24.232` | 24 dry-contact channels |

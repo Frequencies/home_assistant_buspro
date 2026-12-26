@@ -302,7 +302,7 @@ def _compound_binary_sensor_entities(hass, module):
     for device_config in hass.data[DATA_BUSPRO_CONFIG].get("configured_devices", []):
         device_address = parse_device_address(device_config[CONF_ADDRESS])
         sensor = catalog_sensor(
-            module, device_address, device_config, device_config[CONF_PROFILE]
+            module, device_address, device_config, device_config.get(CONF_PROFILE)
         )
         device_info = build_device_info(device_config)
 

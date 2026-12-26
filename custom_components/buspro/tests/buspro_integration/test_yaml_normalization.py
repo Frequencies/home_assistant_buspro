@@ -56,6 +56,23 @@ class YamlNormalizationTest(unittest.TestCase):
 
         self.assertEqual(normalized[0]["profile"], "sensors_in_one")
 
+    def test_explicit_default_profile_is_not_overridden_by_catalog(self):
+        devices = [
+            {
+                "address": "2.14",
+                "name": "Sensor",
+                "model": "HDL-MSP02.4C",
+                "profile": "sensor_status",
+            }
+        ]
+        catalog = {"HDL-MSP02.4C": {"profile": "sensors_in_one"}}
+
+        normalized = normalize_yaml_devices(
+            devices, catalog, "Buspro device", "sensor_status", self.logger
+        )
+
+        self.assertEqual(normalized[0]["profile"], "sensor_status")
+
     def test_preserves_explicit_valid_profile(self):
         devices = [
             {

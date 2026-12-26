@@ -141,18 +141,26 @@ class Sensor(Device):
                 self._call_device_updated()
 
         elif telegram.operate_code == OperateCode.BroadcastStatusOfUniversalSwitch:
-            count = telegram.payload[0]
+            payload = telegram.payload
+            if not payload:
+                return
+            # payload = [count, status_1, status_2, ...]; only trust switch
+            # numbers the frame actually carries.
+            available = min(payload[0], len(payload) - 1)
             updated = False
-            if self._universal_switch_number is not None and self._universal_switch_number <= count:
-                self._universal_switch_status = telegram.payload[self._universal_switch_number]
+            if (
+                self._universal_switch_number is not None
+                and self._universal_switch_number <= available
+            ):
+                self._universal_switch_status = payload[self._universal_switch_number]
                 updated = True
             if (
                 self._motion_uv_switch is not None
-                and self._motion_uv_switch <= count
+                and self._motion_uv_switch <= available
                 and self._update_motion_from_uv(
                     telegram,
                     self._motion_uv_switch,
-                    telegram.payload[self._motion_uv_switch],
+                    payload[self._motion_uv_switch],
                 )
             ):
                 updated = True
@@ -252,8 +260,6 @@ class Sensor(Device):
 
     @property
     def temperature(self):
-        if self._current_temperature is None:
-            return 0
         return self._current_temperature
 
     @property

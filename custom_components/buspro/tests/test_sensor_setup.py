@@ -79,10 +79,16 @@ class CatalogSensorTest(unittest.TestCase):
     def _kwargs(self):
         return self.module.get_sensor.call_args.kwargs
 
-    def test_default_profile_uses_catalog(self):
+    def test_missing_profile_uses_catalog(self):
+        config = {"model": "HDL-MSP02.4C", "name": "Hall"}
+        catalog_sensor(self.module, ADDRESS, config, None)
+        self.assertEqual(self._kwargs()["profile"], "sensors_in_one")
+        self.assertEqual(self._kwargs()["motion_uv_switch"], 201)
+
+    def test_explicit_sensor_status_wins_over_catalog(self):
         config = {"model": "HDL-MSP02.4C", "name": "Hall"}
         catalog_sensor(self.module, ADDRESS, config, DEFAULT_SENSOR_PROFILE)
-        self.assertEqual(self._kwargs()["profile"], "sensors_in_one")
+        self.assertEqual(self._kwargs()["profile"], DEFAULT_SENSOR_PROFILE)
         self.assertEqual(self._kwargs()["motion_uv_switch"], 201)
 
     def test_explicit_profile_wins_over_catalog(self):

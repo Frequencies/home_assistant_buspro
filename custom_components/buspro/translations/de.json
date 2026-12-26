@@ -92,7 +92,7 @@
       },
       "device_channels": {
         "title": "Kanalnamen",
-        "description": "Namen für {device_name} eingeben. Leere Kanäle bleiben deaktiviert.",
+        "description": "Namen für {device_name} eingeben. Leere Kanäle bleiben deaktiviert. {channel_hint}",
         "data": {
           "channel_1": "Kanal 1",
           "channel_2": "Kanal 2",
@@ -221,6 +221,7 @@
       "options": {
         "relay": "Relais",
         "dimmer": "Dimmer",
+        "mixed_output": "Gemischtes Dimmer-/Relais-Modul",
         "dry_contact": "Trockenkontaktmodul",
         "multisensor": "Multisensor / Panelsensor",
         "floor_heating": "Fußbodenheizungsmodul",

@@ -279,6 +279,7 @@ Las direcciones físicas se muestran en Home Assistant como el número de serie 
 | `HDL-MDLED0605.432` | 6 canales atenuadores y diagnóstico |
 | `HDL-MRDA0610.432` | 6 canales atenuadores de control de balastro |
 | `HDL-MRDA0610.433` | 6 canales atenuadores de control de balastro |
+| `HDL-MHIOU.432`, `HDL-MHIOU-II.432` | 2 canales de regulador (1-2) y 10 canales de relé (3-12) |
 | `SB-DN-DALI64` | Hasta 64 canales DALI |
 | `HDL-MS04.432` | 4 canales de contacto seco |
 | `HDL-MS24.232` | 24 canales de contacto seco |

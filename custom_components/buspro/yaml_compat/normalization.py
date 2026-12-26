@@ -54,9 +54,7 @@ def normalize_yaml_devices(
             invalid_profile_addresses.setdefault(current_profile, set()).add(address)
             current_profile = None
 
-        if model != default_model and inferred_profile and (
-            not current_profile or current_profile == default_profile
-        ):
+        if model != default_model and inferred_profile and not current_profile:
             item["profile"] = inferred_profile
         elif not current_profile:
             item["profile"] = default_profile

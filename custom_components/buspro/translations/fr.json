@@ -92,7 +92,7 @@
       },
       "device_channels": {
         "title": "Noms des canaux",
-        "description": "Saisissez les noms pour {device_name}. Les canaux vides restent désactivés.",
+        "description": "Saisissez les noms pour {device_name}. Les canaux vides restent désactivés. {channel_hint}",
         "data": {
           "channel_1": "Canal 1",
           "channel_2": "Canal 2",
@@ -221,6 +221,7 @@
       "options": {
         "relay": "Relais",
         "dimmer": "Variateur",
+        "mixed_output": "Module mixte variateur / relais",
         "dry_contact": "Module contact sec",
         "multisensor": "Multicapteur / capteur de panneau",
         "floor_heating": "Module plancher chauffant",

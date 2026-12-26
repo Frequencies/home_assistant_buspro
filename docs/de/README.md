@@ -236,6 +236,7 @@ Physische Adressen werden in Home Assistant als Seriennummer des Geräts angezei
 | `HDL-MDLED0605.432` | 6 Dimmkanäle und Diagnose |
 | `HDL-MRDA0610.432` | 6 Ballaststeuerungs-Dimmkanäle |
 | `HDL-MRDA0610.433` | 6 Ballaststeuerungs-Dimmkanäle |
+| `HDL-MHIOU.432`, `HDL-MHIOU-II.432` | 2 Dimmkanäle (1-2) und 10 Relaiskanäle (3-12) |
 | `SB-DN-DALI64` | Bis zu 64 DALI-Kanäle |
 | `HDL-MS04.432` | 4 Trockenkontaktkanäle |
 | `HDL-MS24.232` | 24 Trockenkontaktkanäle |

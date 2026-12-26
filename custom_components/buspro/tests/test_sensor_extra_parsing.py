@@ -139,6 +139,19 @@ class TestSensorBroadcastStatusOfUniversalSwitch(unittest.TestCase):
                                           [4, 1, 1, 1, 1]))
         sensor._call_device_updated.assert_not_called()
 
+    def test_count_larger_than_payload_does_not_raise_or_update(self):
+        """A frame claiming more switches than it carries must be ignored."""
+        sensor = _make_sensor_universal(switch_number=3)
+        sensor._handle_telegram(_telegram(OperateCode.BroadcastStatusOfUniversalSwitch,
+                                          [9, 1, 1]))
+        self.assertFalse(sensor.universal_switch_is_on)
+        sensor._call_device_updated.assert_not_called()
+
+    def test_empty_payload_ignored(self):
+        sensor = _make_sensor_universal(switch_number=3)
+        sensor._handle_telegram(_telegram(OperateCode.BroadcastStatusOfUniversalSwitch, []))
+        sensor._call_device_updated.assert_not_called()
+
     def test_off_status_at_index(self):
         sensor = _make_sensor_universal(switch_number=2)
         sensor._handle_telegram(_telegram(OperateCode.BroadcastStatusOfUniversalSwitch,

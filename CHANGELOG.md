@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.5.5] - 2026-12-25
+## [3.6.0] - 2026-12-25
 
 ### Added
 
@@ -17,7 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **An explicit YAML `profile` is honoured again for `configured_devices`.**
   3.5.1 let the catalog profile override it. The catalog profile is now used
-  only when `profile` is omitted (or left at the `sensor_status` default).
+  only when `profile` is omitted; an explicit `sensor_status` is kept.
+- **Temperature sensors no longer report a false 0 °C.** `Sensor.temperature`
+  returned `0` before any reading had arrived, so a lux or motion update that
+  came first published 0 °C. It is now `None` (entity unavailable) until a real
+  temperature frame arrives, and the entity offset also applies at 0 °C.
+- **Short universal-switch broadcasts are ignored safely.** A `0xE017` frame
+  claiming more switches than it carries no longer raises or changes state.
+- **Unconfigured MHIOU dimmer channels release their bus callback** and startup
+  read instead of leaking them (Home Assistant never adds a disabled entity).
 - **Real-time motion no longer depends on setup order.** When a legacy YAML
   sensor and a catalog-driven entity shared one physical multisensor, whichever
   was set up first decided whether UV switch #201 was tracked. The motion UV
@@ -30,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The device-type dropdown and the "Enter IP manually" label use selector
+  translations (`selector.device_type`, `selector.gateway_selection`) as
+  required by hassfest. The MHIOU label is translated in all languages.
+- The channel-name step of a mixed-output module now shows which channel
+  ranges are dimmers and which are relays (e.g. `1-2: Dimmer; 3-12: Relay`).
+- The README model tables list the MHIOU modules in every language.
 - Illuminance sensor type is normalised once when the entity is created
   instead of being checked against both keys everywhere. Unique IDs are
   unchanged.
@@ -40,7 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   standard unit). If Home Assistant shows a statistics repair for an
   illuminance sensor, choose to update the unit of the existing statistics.
 
-[3.5.5]: https://github.com/Frequencies/home_assistant_buspro/releases/tag/3.5.5
+[3.6.0]: https://github.com/Frequencies/home_assistant_buspro/releases/tag/3.6.0
 
 ## [3.5.4] - 2026-08-26
 

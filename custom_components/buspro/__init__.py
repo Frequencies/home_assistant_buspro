@@ -45,7 +45,6 @@ from .const import (
     DEFAULT_MANUFACTURER,
     DEFAULT_CLIENT_ADDRESS,
     DEFAULT_SENSOR_MODEL,
-    DEFAULT_SENSOR_PROFILE,
 )
 from homeassistant.const import (
     EVENT_HOMEASSISTANT_STOP,
@@ -144,7 +143,7 @@ COMPOUND_DEVICE_SCHEMA = vol.Schema({
     vol.Required(CONF_NAME): cv.string,
     vol.Optional(CONF_MODEL, default=DEFAULT_SENSOR_MODEL): cv.string,
     vol.Optional(CONF_MANUFACTURER, default=DEFAULT_MANUFACTURER): cv.string,
-    vol.Optional(CONF_PROFILE, default=DEFAULT_SENSOR_PROFILE): cv.string,
+    vol.Optional(CONF_PROFILE): cv.string,
     vol.Required(CONF_ENTITIES): vol.All(cv.ensure_list, [COMPOUND_ENTITY_SCHEMA]),
 })
 

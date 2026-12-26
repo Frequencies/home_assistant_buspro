@@ -92,7 +92,7 @@
       },
       "device_channels": {
         "title": "Kanaalnamen",
-        "description": "Voer namen in voor {device_name}. Lege kanalen blijven uitgeschakeld.",
+        "description": "Voer namen in voor {device_name}. Lege kanalen blijven uitgeschakeld. {channel_hint}",
         "data": {
           "channel_1": "Kanaal 1",
           "channel_2": "Kanaal 2",
@@ -221,6 +221,7 @@
       "options": {
         "relay": "Relais",
         "dimmer": "Dimmer",
+        "mixed_output": "Gemengde dimmer-/relaismodule",
         "dry_contact": "Droogcontactmodule",
         "multisensor": "Multisensor / paneelsensor",
         "floor_heating": "Vloerverwarmingsmodule",

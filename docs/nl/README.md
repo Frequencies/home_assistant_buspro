@@ -233,6 +233,7 @@ Fysieke adressen worden in Home Assistant weergegeven als het serienummer van he
 | `HDL-MDLED0605.432` | 6 dimkanalen en diagnostiek |
 | `HDL-MRDA0610.432` | 6 balastbesturings-dimkanalen |
 | `HDL-MRDA0610.433` | 6 balastbesturings-dimkanalen |
+| `HDL-MHIOU.432`, `HDL-MHIOU-II.432` | 2 dimkanalen (1-2) en 10 relaiskanalen (3-12) |
 | `SB-DN-DALI64` | Tot 64 DALI-kanalen |
 | `HDL-MS04.432` | 4 droge contactkanalen |
 | `HDL-MS24.232` | 24 droge contactkanalen |

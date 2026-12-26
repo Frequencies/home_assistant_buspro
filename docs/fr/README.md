@@ -279,6 +279,7 @@ Les adresses physiques sont affichées dans Home Assistant comme le numéro de s
 | `HDL-MDLED0605.432` | 6 canaux de variateur et diagnostics |
 | `HDL-MRDA0610.432` | 6 canaux de variateur de contrôle de ballast |
 | `HDL-MRDA0610.433` | 6 canaux de variateur de contrôle de ballast |
+| `HDL-MHIOU.432`, `HDL-MHIOU-II.432` | 2 canaux de variateur (1-2) et 10 canaux de relais (3-12) |
 | `SB-DN-DALI64` | Jusqu'à 64 canaux DALI |
 | `HDL-MS04.432` | 4 canaux de contact sec |
 | `HDL-MS24.232` | 24 canaux de contact sec |

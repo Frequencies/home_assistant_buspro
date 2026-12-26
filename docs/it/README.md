@@ -234,6 +234,7 @@ Gli indirizzi fisici vengono visualizzati in Home Assistant come numero di serie
 | `HDL-MDLED0605.432` | 6 canali dimmer e diagnostica |
 | `HDL-MRDA0610.432` | 6 canali dimmer controllo balasto |
 | `HDL-MRDA0610.433` | 6 canali dimmer controllo balasto |
+| `HDL-MHIOU.432`, `HDL-MHIOU-II.432` | 2 canali dimmer (1-2) e 10 canali relè (3-12) |
 | `SB-DN-DALI64` | Fino a 64 canali DALI |
 | `HDL-MS04.432` | 4 canali contatto secco |
 | `HDL-MS24.232` | 24 canali contatto secco |
