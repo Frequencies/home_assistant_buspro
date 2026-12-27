@@ -1,5 +1,7 @@
 """Event entities for HDL Buspro button panels."""
 
+import time
+
 from homeassistant.components.event import EventDeviceClass, EventEntity
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -23,6 +25,10 @@ EVENT_SCENE = "scene"
 EVENT_UNIVERSAL_SWITCH_ON = "universal_switch_on"
 EVENT_UNIVERSAL_SWITCH_OFF = "universal_switch_off"
 EVENT_LOGIC_TELEGRAM = "telegram"
+
+# A press that controls several outputs sends one command per output; the
+# button event is fired once for commands of one kind within this window.
+BUTTON_COMMAND_DEBOUNCE_SECONDS = 0.5
 
 
 def _channel_entity(hass, target_address, channel):
@@ -192,6 +198,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                 name,
                 button_number,
                 device_info,
+                settings_lookup=module.find_panel_settings,
             )
             for button_number in range(1, button_count + 1)
         )
@@ -310,7 +317,13 @@ def panel_definitions(hass, config_entry):
 
 
 class BusproPanelButtonEvent(EventEntity):
-    """A panel key configured as a Buspro Universal Switch command."""
+    """A panel key: a Universal Switch command, or a channel command to a target.
+
+    Keys set up as single channel control (the Setup Tool default) send the
+    command straight to the output. Such a command is attributed to this
+    button when it is the only button with that output as a target, which
+    needs the panel's button targets to have been read.
+    """
 
     _attr_device_class = EventDeviceClass.BUTTON
     _attr_event_types = [EVENT_ON, EVENT_OFF]
@@ -325,9 +338,12 @@ class BusproPanelButtonEvent(EventEntity):
         device_name,
         button_number,
         device_info,
+        settings_lookup=None,
     ):
         self._buspro = buspro
         self._device_address = device_address
+        self._settings_lookup = settings_lookup
+        self._last_channel_event = (None, 0.0)
         self._button_number = button_number
         self._telegram_cb = self._handle_telegram
         self._attr_name = f"Button {button_number}"
@@ -353,10 +369,14 @@ class BusproPanelButtonEvent(EventEntity):
         await super().async_will_remove_from_hass()
 
     def _handle_telegram(self, telegram):
+        if tuple(telegram.source_address or ()) != self._device_address:
+            return
+        if telegram.operate_code == OperateCode.SingleChannelControl:
+            self._handle_channel_command(telegram)
+            return
         payload = telegram.payload or []
         if (
-            tuple(telegram.source_address or ()) != self._device_address
-            or telegram.operate_code != OperateCode.UniversalSwitchControl
+            telegram.operate_code != OperateCode.UniversalSwitchControl
             or len(payload) < 2
             or payload[0] != self._button_number
         ):
@@ -372,6 +392,42 @@ class BusproPanelButtonEvent(EventEntity):
                 "target_address": list(telegram.target_address or ()),
             },
         )
+        self.async_write_ha_state()
+
+    def _handle_channel_command(self, telegram):
+        payload = telegram.payload or []
+        target_address = tuple(telegram.target_address or ())
+        settings = (
+            self._settings_lookup(self._device_address)
+            if self._settings_lookup
+            else None
+        )
+        if settings is None or len(payload) < 2 or len(target_address) != 2:
+            return
+        matches = settings.buttons_for_target(*target_address, int(payload[0]))
+        if {button for button, _action in matches} != {self._button_number}:
+            return  # not this button, or ambiguous (shared output)
+
+        status = int(payload[1])
+        event_type = EVENT_OFF if status == 0 else EVENT_ON
+        now = time.monotonic()
+        last_type, last_time = self._last_channel_event
+        if (
+            event_type == last_type
+            and now - last_time < BUTTON_COMMAND_DEBOUNCE_SECONDS
+        ):
+            return
+        self._last_channel_event = (event_type, now)
+        attributes = {
+            "button_number": self._button_number,
+            "status": status,
+            "target_address": list(target_address),
+            "channel": int(payload[0]),
+        }
+        actions = {action for _button, action in matches if action}
+        if len(actions) == 1:
+            attributes["button_action"] = actions.pop()
+        self._trigger_event(event_type, attributes)
         self.async_write_ha_state()
 
 

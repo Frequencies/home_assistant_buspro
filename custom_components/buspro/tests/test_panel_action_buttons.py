@@ -141,6 +141,101 @@ class PanelActionButtonTest(unittest.TestCase):
         plain._handle_telegram(self._telegram((2, 5), 4, 100))
         self.assertNotIn("button", plain._attr_extra_state_attributes)
 
+    def _button(self, number, settings):
+        entity = self.event.BusproPanelButtonEvent(
+            MagicMock(),
+            (2, 103),
+            "2.103",
+            "Panel",
+            number,
+            None,
+            settings_lookup=lambda address: settings,
+        )
+        entity._trigger_event = MagicMock()
+        entity.async_write_ha_state = MagicMock()
+        return entity
+
+    def test_button_event_fires_for_its_own_target_only(self):
+        settings = _Settings(
+            {(2, 5, 4): [(1, None)], (2, 5, 1): [(2, None)]}, {}
+        )
+        button_1, button_2 = self._button(1, settings), self._button(2, settings)
+        telegram = self._telegram((2, 5), 4, 100)
+        button_1._handle_telegram(telegram)
+        button_2._handle_telegram(telegram)
+        button_1._trigger_event.assert_called_once()
+        button_2._trigger_event.assert_not_called()
+        event_type, attrs = button_1._trigger_event.call_args.args
+        self.assertEqual(event_type, "on")
+        self.assertEqual(
+            attrs,
+            {
+                "button_number": 1,
+                "status": 100,
+                "target_address": [2, 5],
+                "channel": 4,
+            },
+        )
+        button_1._handle_telegram(self._telegram((2, 5), 4, 0))
+        self.assertEqual(button_1._trigger_event.call_args.args[0], "off")
+
+    def test_button_with_two_outputs_fires_once_per_press(self):
+        # Button 2 controls 2-5 channels 1 and 2: one press, two commands.
+        settings = _Settings(
+            {(2, 5, 1): [(2, None)], (2, 5, 2): [(2, None)]}, {}
+        )
+        button = self._button(2, settings)
+        with patch.object(self.event.time, "monotonic") as clock:
+            clock.return_value = 100.0
+            button._handle_telegram(self._telegram((2, 5), 1, 0))
+            clock.return_value = 100.05
+            button._handle_telegram(self._telegram((2, 5), 2, 0))
+            self.assertEqual(button._trigger_event.call_count, 1)
+            # The next press (also "off") is a new event.
+            clock.return_value = 102.0
+            button._handle_telegram(self._telegram((2, 5), 1, 0))
+            self.assertEqual(button._trigger_event.call_count, 2)
+            # A different kind right after is not swallowed.
+            clock.return_value = 102.1
+            button._handle_telegram(self._telegram((2, 5), 1, 100))
+            self.assertEqual(button._trigger_event.call_count, 3)
+
+    def test_button_event_ignores_shared_outputs_and_other_sources(self):
+        shared = _Settings({(2, 5, 4): [(1, None), (2, None)]}, {})
+        button = self._button(1, shared)
+        button._handle_telegram(self._telegram((2, 5), 4, 100))
+        other = self._telegram((2, 5), 4, 100)
+        other.source_address = (2, 99)
+        button._handle_telegram(other)
+        no_settings = self._button(1, None)
+        no_settings._handle_telegram(self._telegram((2, 5), 4, 100))
+        button._trigger_event.assert_not_called()
+        no_settings._trigger_event.assert_not_called()
+
+    def test_button_event_reports_the_action_of_two_action_modes(self):
+        settings = _Settings({(2, 5, 5): [(1, "long_press")]}, {})
+        button = self._button(1, settings)
+        button._handle_telegram(self._telegram((2, 5), 5, 100))
+        self.assertEqual(
+            button._trigger_event.call_args.args[1]["button_action"], "long_press"
+        )
+
+    def test_universal_switch_buttons_still_work(self):
+        button = self._button(3, _Settings({}, {}))
+        telegram = types.SimpleNamespace(
+            operate_code=self.OperateCode.UniversalSwitchControl,
+            payload=[3, 1],
+            target_address=(255, 255),
+            source_address=(2, 103),
+        )
+        button._handle_telegram(telegram)
+        event_type, attrs = button._trigger_event.call_args.args
+        self.assertEqual((event_type, attrs["status"]), ("on", 1))
+        telegram.payload = [2, 1]  # another button's switch
+        button._trigger_event.reset_mock()
+        button._handle_telegram(telegram)
+        button._trigger_event.assert_not_called()
+
     def test_logic_controller_decoding_is_unaffected(self):
         _type, attrs = self.event._decode_action(
             self._telegram((2, 5), 4, 100), None

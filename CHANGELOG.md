@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0-beta.4] - 2026-12-27
+
+### Fixed
+
+- **A panel's Button 1 / Button 2 events no longer stay "Unknown" when the keys
+  send channel commands.** They only reacted to Universal Switch commands, but
+  keys set up as single channel control (the Setup Tool default) send the
+  command straight to the output. The button now fires `on` / `off` when such
+  a command goes to one of its targets (read from the panel, so after the
+  first read at startup) and no other button shares that output. A press that
+  controls several outputs fires once. The event carries `channel` and, in
+  the two-action modes, `button_action`.
+
 ## [3.8.0-beta.3] - 2026-12-27
 
 ### Added
