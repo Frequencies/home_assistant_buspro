@@ -1,4 +1,4 @@
-"""Tests for Switch and SwitchConfirmable telegram parsing."""
+"""Tests for Switch telegram parsing."""
 
 import unittest
 from unittest.mock import MagicMock, patch
@@ -10,7 +10,6 @@ ensure_homeassistant_stubs()
 from custom_components.buspro.pybuspro.core.telegram import Telegram
 from custom_components.buspro.pybuspro.helpers.enums import OperateCode
 from custom_components.buspro.pybuspro.devices.switch import Switch
-from custom_components.buspro.pybuspro.devices.confirmable.switch import Switch as SwitchConfirmable
 
 CLIENT_ADDRESS = (1, 100)
 DEVICE_ADDRESS = (1, 10)
@@ -39,14 +38,6 @@ def _make_switch():
     buspro.client_address = CLIENT_ADDRESS
     with patch("asyncio.ensure_future", side_effect=_no_op_ensure_future):
         device = Switch(buspro, DEVICE_ADDRESS, channel_number=CHANNEL)
-    device._call_device_updated = MagicMock()
-    return device
-
-
-def _make_switch_confirmable():
-    buspro = MagicMock()
-    buspro.client_address = CLIENT_ADDRESS
-    device = SwitchConfirmable(buspro, DEVICE_ADDRESS, channel_number=CHANNEL)
     device._call_device_updated = MagicMock()
     return device
 
@@ -146,45 +137,6 @@ class TestSwitchSceneControlResponse(unittest.TestCase):
         initial = device._brightness
         device._telegram_received_cb(_telegram(OperateCode.SceneControlResponse, []))
         self.assertEqual(device._brightness, initial)
-
-
-class TestSwitchConfirmableSingleChannelControlResponse(unittest.TestCase):
-    """SwitchConfirmable (confirmable/switch.py).
-    Same as Switch but with length guard (>= 3 bytes) and mark_confirmed.
-    """
-    def setUp(self):
-        self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
-        self._patcher.start()
-
-    def tearDown(self):
-        self._patcher.stop()
-
-
-    def test_matching_channel_on(self):
-        device = _make_switch_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                               [CHANNEL, 0, 100]))
-        self.assertEqual(device._brightness, 100)
-        self.assertTrue(device.is_on)
-
-    def test_matching_channel_off(self):
-        device = _make_switch_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                               [CHANNEL, 0, 0]))
-        self.assertEqual(device._brightness, 0)
-        self.assertFalse(device.is_on)
-
-    def test_non_matching_channel_ignored(self):
-        device = _make_switch_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                               [99, 0, 100]))
-        device._call_device_updated.assert_not_called()
-
-    def test_short_payload_ignored(self):
-        device = _make_switch_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                               [CHANNEL, 0]))
-        device._call_device_updated.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Tests for Light and LightConfirmable telegram parsing."""
+"""Tests for Light telegram parsing."""
 
 import unittest
 from unittest.mock import MagicMock, patch
@@ -10,7 +10,6 @@ ensure_homeassistant_stubs()
 from custom_components.buspro.pybuspro.core.telegram import Telegram
 from custom_components.buspro.pybuspro.helpers.enums import OperateCode
 from custom_components.buspro.pybuspro.devices.light import Light
-from custom_components.buspro.pybuspro.devices.confirmable.light import Light as LightConfirmable
 
 CLIENT_ADDRESS = (1, 100)
 DEVICE_ADDRESS = (1, 10)
@@ -39,15 +38,6 @@ def _make_light():
     buspro.client_address = CLIENT_ADDRESS
     with patch("asyncio.ensure_future", side_effect=_no_op_ensure_future):
         device = Light(buspro, DEVICE_ADDRESS, channel_number=CHANNEL)
-    device._call_device_updated = MagicMock()
-    return device
-
-
-def _make_light_confirmable():
-    buspro = MagicMock()
-    buspro.client_address = CLIENT_ADDRESS
-    with patch("asyncio.ensure_future", side_effect=_no_op_ensure_future):
-        device = LightConfirmable(buspro, DEVICE_ADDRESS, channel_number=CHANNEL)
     device._call_device_updated = MagicMock()
     return device
 
@@ -179,63 +169,6 @@ class TestLightSceneControlResponse(unittest.TestCase):
         device._telegram_received_cb(_telegram(OperateCode.SceneControlResponse, []))
         # Brightness stays at default (0); re-read is scheduled but patched out
         self.assertEqual(device.current_brightness, 0)
-
-
-class TestLightConfirmableSingleChannelControlResponse(unittest.TestCase):
-    """LightConfirmable has identical parsing (plus mark_confirmed)."""
-    def setUp(self):
-        self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
-        self._patcher.start()
-
-    def tearDown(self):
-        self._patcher.stop()
-
-
-    def test_matching_channel_sets_brightness(self):
-        device = _make_light_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                               [CHANNEL, 0xF8, 65]))
-        self.assertEqual(device.current_brightness, 65)
-
-    def test_non_matching_channel_ignored(self):
-        device = _make_light_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                               [99, 0xF8, 65]))
-        device._call_device_updated.assert_not_called()
-
-    def test_is_on_when_nonzero(self):
-        device = _make_light_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                               [CHANNEL, 0xF8, 50]))
-        self.assertTrue(device.is_on)
-
-    def test_is_off_when_zero(self):
-        device = _make_light_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                               [CHANNEL, 0xF8, 0]))
-        self.assertFalse(device.is_on)
-
-
-class TestLightConfirmableReadStatusOfChannelsResponse(unittest.TestCase):
-    """LightConfirmable 0x0034 — guard: channel <= payload[0] only (no len check)."""
-    def setUp(self):
-        self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
-        self._patcher.start()
-
-    def tearDown(self):
-        self._patcher.stop()
-
-
-    def test_brightness_updated(self):
-        device = _make_light_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.ReadStatusOfChannelsResponse,
-                                               [4, 0, 90, 0, 0]))
-        self.assertEqual(device.current_brightness, 90)
-
-    def test_channel_exceeds_count_ignored(self):
-        device = _make_light_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.ReadStatusOfChannelsResponse, [1, 50]))
-        device._call_device_updated.assert_not_called()
 
 
 if __name__ == "__main__":

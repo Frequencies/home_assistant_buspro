@@ -38,8 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `logic_controller/` and `panel/`.
   - Legacy YAML platform setup moves to `yaml_compat/<platform>.py`.
   - In `pybuspro/devices/`, `panel_settings.py` is split into `panel/`, the
-    dimmer and sensor modules are grouped into `dimmer/` and `sensor/`, and
-    the confirmation variants into `confirmable/`.
+    dimmer and sensor modules are grouped into `dimmer/` and `sensor/`.
+  - Removed the unused `*_confirmable.py` device variants of pybuspro and
+    their tests; confirmation is now part of the regular devices.
   - Tests are sorted into `buspro_protocol/` and `buspro_integration/`.
 
 ## [3.9.0] - 2026-12-27

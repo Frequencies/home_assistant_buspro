@@ -1,4 +1,4 @@
-"""Tests for Cover and CoverConfirmable telegram parsing."""
+"""Tests for Cover telegram parsing."""
 
 import unittest
 from unittest.mock import MagicMock, patch
@@ -10,7 +10,6 @@ ensure_homeassistant_stubs()
 from custom_components.buspro.pybuspro.core.telegram import Telegram
 from custom_components.buspro.pybuspro.helpers.enums import OperateCode
 from custom_components.buspro.pybuspro.devices.cover import Cover
-from custom_components.buspro.pybuspro.devices.confirmable.cover import Cover as CoverConfirmable
 
 CLIENT_ADDRESS = (1, 100)
 DEVICE_ADDRESS = (1, 10)
@@ -39,15 +38,6 @@ def _make_cover():
     buspro.client_address = CLIENT_ADDRESS
     with patch("asyncio.ensure_future", side_effect=_no_op_ensure_future):
         device = Cover(buspro, DEVICE_ADDRESS, channel_number=CHANNEL)
-    device._call_device_updated = MagicMock()
-    return device
-
-
-def _make_cover_confirmable():
-    buspro = MagicMock()
-    buspro.client_address = CLIENT_ADDRESS
-    with patch("asyncio.ensure_future", side_effect=_no_op_ensure_future):
-        device = CoverConfirmable(buspro, DEVICE_ADDRESS, channel_number=CHANNEL)
     device._call_device_updated = MagicMock()
     return device
 
@@ -149,78 +139,6 @@ class TestCoverReadStatusofCurtainSwitchResponse(unittest.TestCase):
         device._telegram_received_cb(_telegram(OperateCode.ReadStatusofCurtainSwitchResponse,
                                                [CHANNEL]))
         device._call_device_updated.assert_not_called()
-
-
-class TestCoverConfirmableCurtainSwitchControlResponse(unittest.TestCase):
-    """CoverConfirmable — same state parsing plus mark_confirmed calls."""
-    def setUp(self):
-        self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
-        self._patcher.start()
-
-    def tearDown(self):
-        self._patcher.stop()
-
-
-    def test_state_opening(self):
-        device = _make_cover_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.CurtainSwitchControlResponse,
-                                               [CHANNEL, 1]))
-        self.assertEqual(device._state, 1)
-
-    def test_state_closing(self):
-        device = _make_cover_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.CurtainSwitchControlResponse,
-                                               [CHANNEL, 2]))
-        self.assertEqual(device._state, 2)
-
-    def test_state_stopped(self):
-        device = _make_cover_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.CurtainSwitchControlResponse,
-                                               [CHANNEL, 0]))
-        self.assertEqual(device._state, 0)
-
-    def test_wrong_channel_ignored(self):
-        device = _make_cover_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.CurtainSwitchControlResponse,
-                                               [CHANNEL + 1, 1]))
-        device._call_device_updated.assert_not_called()
-
-    def test_is_opening_property(self):
-        device = _make_cover_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.CurtainSwitchControlResponse,
-                                               [CHANNEL, 1]))
-        self.assertTrue(device.is_opening)
-        self.assertFalse(device.is_closing)
-
-    def test_is_closing_property(self):
-        device = _make_cover_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.CurtainSwitchControlResponse,
-                                               [CHANNEL, 2]))
-        self.assertTrue(device.is_closing)
-        self.assertFalse(device.is_opening)
-
-
-class TestCoverConfirmableReadStatusofCurtainSwitchResponse(unittest.TestCase):
-    """CoverConfirmable 0xE3E3 — same as control response."""
-    def setUp(self):
-        self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
-        self._patcher.start()
-
-    def tearDown(self):
-        self._patcher.stop()
-
-
-    def test_state_opening(self):
-        device = _make_cover_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.ReadStatusofCurtainSwitchResponse,
-                                               [CHANNEL, 1]))
-        self.assertEqual(device._state, 1)
-
-    def test_state_closing(self):
-        device = _make_cover_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.ReadStatusofCurtainSwitchResponse,
-                                               [CHANNEL, 2]))
-        self.assertEqual(device._state, 2)
 
 
 if __name__ == "__main__":

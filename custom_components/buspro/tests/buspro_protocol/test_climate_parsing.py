@@ -11,10 +11,6 @@ ensure_homeassistant_stubs()
 from custom_components.buspro.pybuspro.core.telegram import Telegram
 from custom_components.buspro.pybuspro.helpers.enums import OperateCode, SuccessOrFailure, WorkType
 from custom_components.buspro.pybuspro.devices.climate import Climate, FloorHeating
-from custom_components.buspro.pybuspro.devices.confirmable.climate import (
-    FloorHeating as FloorHeatingConfirmable,
-    PanelAC as PanelACConfirmable,
-)
 
 CLIENT_ADDRESS = (1, 100)
 DEVICE_ADDRESS = (1, 10)
@@ -51,24 +47,6 @@ def _make_floor_heating(channel_number=None):
     buspro.client_address = CLIENT_ADDRESS
     with patch("asyncio.ensure_future", side_effect=_no_op_ensure_future):
         device = FloorHeating(buspro, DEVICE_ADDRESS, channel_number=channel_number)
-    device._call_device_updated = MagicMock()
-    return device
-
-
-def _make_floor_heating_confirmable(channel_number=None):
-    buspro = MagicMock()
-    buspro.client_address = CLIENT_ADDRESS
-    with patch("asyncio.ensure_future", side_effect=_no_op_ensure_future):
-        device = FloorHeatingConfirmable(buspro, DEVICE_ADDRESS, channel_number=channel_number)
-    device._call_device_updated = MagicMock()
-    return device
-
-
-def _make_panel_ac_confirmable():
-    buspro = MagicMock()
-    buspro.client_address = CLIENT_ADDRESS
-    with patch("asyncio.ensure_future", side_effect=_no_op_ensure_future):
-        device = PanelACConfirmable(buspro, DEVICE_ADDRESS)
     device._call_device_updated = MagicMock()
     return device
 
@@ -479,98 +457,6 @@ class TestFloorHeatingBroadcastTemperature(unittest.TestCase):
         device = _make_floor_heating()
         device._telegram_received_cb(_telegram(OperateCode.BroadcastTemperatureResponse, [0, 19]))
         self.assertEqual(device.temperature, 19)
-
-
-class TestFloorHeatingConfirmableReadStatusResponse(unittest.TestCase):
-    """Opcode 0x1945 in FloorHeatingConfirmable (confirmable/climate.py).
-
-    DIFFERENT layout from climate.py FloorHeating for the same opcode:
-      climate.py:    [temp_type, current_temp, status, mode, ...]
-      confirmable:   [temp_type, status, mode, current_temp, ...]
-    """
-    def setUp(self):
-        self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
-        self._patcher.start()
-
-    def tearDown(self):
-        self._patcher.stop()
-
-
-    def _payload(self, temp_type=0, status=1, mode=2, temp=23,
-                 normal=21, day=25, night=18, away=16):
-        return [temp_type, status, mode, temp, normal, day, night, away]
-
-    def test_temperature_at_payload_3(self):
-        device = _make_floor_heating_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.ReadFloorHeatingStatusResponse,
-                                               self._payload(temp=23)))
-        self.assertEqual(device.temperature, 23)
-
-    def test_status_at_payload_1(self):
-        device = _make_floor_heating_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.ReadFloorHeatingStatusResponse,
-                                               self._payload(status=1)))
-        self.assertTrue(device.is_on)
-
-    def test_mode_at_payload_2(self):
-        device = _make_floor_heating_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.ReadFloorHeatingStatusResponse,
-                                               self._payload(mode=3)))
-        self.assertEqual(device._mode, 3)
-
-    def test_short_payload_ignored(self):
-        device = _make_floor_heating_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.ReadFloorHeatingStatusResponse,
-                                               [0, 1, 2]))
-        device._call_device_updated.assert_not_called()
-
-    def test_layout_differs_from_nonconfirmable_for_same_payload(self):
-        """With the same raw bytes, confirmable and non-confirmable parse different fields.
-        climate.py: temp at [1]; confirmable: temp at [3].
-        """
-        payload = [0, 1, 2, 99, 20, 25, 18, 16]
-
-        confirmable = _make_floor_heating_confirmable()
-        confirmable._telegram_received_cb(_telegram(OperateCode.ReadFloorHeatingStatusResponse, payload))
-
-        legacy = _make_floor_heating()
-        legacy._telegram_received_cb(_telegram(OperateCode.ReadFloorHeatingStatusResponse, payload))
-
-        # confirmable reads temp at [3]=99; legacy reads temp at [1]=1
-        self.assertEqual(confirmable.temperature, 99)
-        self.assertEqual(legacy.temperature, 1)
-
-
-class TestPanelACConfirmableReadPanelACResponse(unittest.TestCase):
-    """PanelAC (confirmable/climate.py) — same parsing as Climate plus mark_confirmed."""
-    def setUp(self):
-        self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
-        self._patcher.start()
-
-    def tearDown(self):
-        self._patcher.stop()
-
-
-    def test_command3_sets_status_and_mode(self):
-        device = _make_panel_ac_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.ReadPanelACResponse, [3, 1]))
-        self.assertEqual(device._status, 1)
-        self.assertEqual(device._mode, 1)
-
-    def test_command4_sets_temperature(self):
-        device = _make_panel_ac_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.ReadPanelACResponse, [4, 24]))
-        self.assertEqual(device.temperature, 24)
-
-    def test_broadcast_temperature(self):
-        device = _make_panel_ac_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.BroadcastTemperatureResponse, [0, 20]))
-        self.assertEqual(device.temperature, 20)
-
-    def test_short_payload_no_update(self):
-        device = _make_panel_ac_confirmable()
-        device._telegram_received_cb(_telegram(OperateCode.ReadPanelACResponse, [3]))
-        device._call_device_updated.assert_not_called()
 
 
 if __name__ == "__main__":

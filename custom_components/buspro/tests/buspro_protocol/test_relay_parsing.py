@@ -10,7 +10,6 @@ ensure_homeassistant_stubs()
 from custom_components.buspro.pybuspro.core.telegram import Telegram
 from custom_components.buspro.pybuspro.helpers.enums import OperateCode
 from custom_components.buspro.pybuspro.devices.relay import RelayModule
-from custom_components.buspro.pybuspro.devices.confirmable.relay import RelayChannel
 
 CLIENT_ADDRESS = (1, 100)
 DEVICE_ADDRESS = (1, 10)
@@ -39,18 +38,6 @@ def _make_relay_module():
     with patch("asyncio.ensure_future", side_effect=_no_op_ensure_future):
         module = RelayModule(buspro, DEVICE_ADDRESS, initial_refresh_delay=0)
     return module
-
-
-def _make_relay_confirmable_channel(channel_number=1):
-    buspro = MagicMock()
-    buspro.client_address = CLIENT_ADDRESS
-    module = MagicMock()
-    module._buspro = buspro
-    module._device_address = DEVICE_ADDRESS
-    module.remove_channel = MagicMock()
-    channel = RelayChannel(module, channel_number)
-    channel._call_device_updated = MagicMock()
-    return channel
 
 
 class TestRelayModuleSingleChannelControlResponse(unittest.TestCase):
@@ -181,82 +168,6 @@ class TestRelayModuleSceneControlResponse(unittest.TestCase):
     def test_scene_response_does_not_raise(self):
         module = _make_relay_module()
         module._telegram_received_cb(_telegram(OperateCode.SceneControlResponse, []))
-
-
-class TestRelayChannelConfirmableSingleChannelControlResponse(unittest.TestCase):
-    """RelayChannel (confirmable/relay.py) opcode 0x0032.
-    payload[0]=channel, payload[2]=brightness. Min 3 bytes.
-    """
-
-    def setUp(self):
-        self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
-        self._patcher.start()
-
-    def tearDown(self):
-        self._patcher.stop()
-
-    def test_matching_channel_on(self):
-        channel = _make_relay_confirmable_channel(channel_number=1)
-        channel._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                                [1, 0xF8, 100]))
-        self.assertEqual(channel._brightness, 100)
-        self.assertTrue(channel.is_on)
-
-    def test_matching_channel_off(self):
-        channel = _make_relay_confirmable_channel(channel_number=1)
-        channel._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                                [1, 0xF8, 0]))
-        self.assertEqual(channel._brightness, 0)
-        self.assertFalse(channel.is_on)
-
-    def test_non_matching_channel_ignored(self):
-        channel = _make_relay_confirmable_channel(channel_number=1)
-        channel._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                                [2, 0xF8, 100]))
-        channel._call_device_updated.assert_not_called()
-
-    def test_short_payload_ignored(self):
-        channel = _make_relay_confirmable_channel(channel_number=1)
-        channel._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                                [1, 0xF8]))
-        channel._call_device_updated.assert_not_called()
-
-    def test_partial_brightness(self):
-        channel = _make_relay_confirmable_channel(channel_number=1)
-        channel._telegram_received_cb(_telegram(OperateCode.SingleChannelControlResponse,
-                                                [1, 0xF8, 50]))
-        self.assertEqual(channel._brightness, 50)
-
-
-class TestRelayChannelConfirmableReadStatusOfChannelsResponse(unittest.TestCase):
-    """RelayChannel (confirmable/relay.py) opcode 0x0034.
-    Guard: len(payload) > channel_number.
-    Speed at payload[channel_number] directly.
-    """
-
-    def setUp(self):
-        self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
-        self._patcher.start()
-
-    def tearDown(self):
-        self._patcher.stop()
-
-    def test_level_from_payload(self):
-        channel = _make_relay_confirmable_channel(channel_number=2)
-        channel._telegram_received_cb(_telegram(OperateCode.ReadStatusOfChannelsResponse,
-                                                [0, 0, 100]))
-        self.assertEqual(channel._brightness, 100)
-
-    def test_payload_too_short_ignored(self):
-        channel = _make_relay_confirmable_channel(channel_number=3)
-        channel._telegram_received_cb(_telegram(OperateCode.ReadStatusOfChannelsResponse, [0, 0]))
-        channel._call_device_updated.assert_not_called()
-
-    def test_zero_level(self):
-        channel = _make_relay_confirmable_channel(channel_number=1)
-        channel._telegram_received_cb(_telegram(OperateCode.ReadStatusOfChannelsResponse, [0, 0]))
-        self.assertEqual(channel._brightness, 0)
-        self.assertFalse(channel.is_on)
 
 
 if __name__ == "__main__":
