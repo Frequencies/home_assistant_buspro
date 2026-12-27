@@ -323,6 +323,43 @@ light:
         running_time: 0
 ```
 
+<a id="colour-lights"></a>
+
+### Luci a colori (RGB / RGBW)
+
+Raggruppa tre (RGB) o quattro (RGBW) canali di un dimmer che pilotano una
+striscia LED a colori. Il gruppo diventa un'unica entità `light` con selettore
+di colore; i suoi canali non hanno più una luce propria.
+
+**Interfaccia:** nel passaggio dei canali del dimmer, compila **Gruppi colore
+(RGB / RGBW)** con i canali nell'ordine rosso, verde, blu (e bianco). Per un
+`HDL-MDLED0605.432` all'indirizzo `1.40` con una striscia RGBW sui canali 1-4:
+
+- Gruppi colore: `1, 2, 3, 4`
+
+**Risultato:**
+- `light.hdl_buspro_color_light_1_40_1_2_3_4` ("Kitchen RGBW", colore RGBW)
+- `light.hdl_buspro_dimmer_1_40_5` e `_6` (normali canali dimmer)
+
+Separa più gruppi con `;`, ad es. `1, 2, 3; 4, 5, 6` per due strisce RGB.
+
+**Basato sui dispositivi:**
+
+```yaml
+buspro:
+  devices:
+    - address: "1.40"
+      name: "Kitchen"
+      model: "HDL-MDLED0605.432"
+      device_type: "dimmer"
+      color_groups:
+        - channels: [1, 2, 3, 4]   # rosso, verde, blu, bianco
+          name: "Under cabinet"
+```
+
+Un gruppo non valido (dimensione errata, canale sconosciuto o riutilizzato)
+viene ignorato con un avviso nel log.
+
 ---
 
 <a id="cover-devices"></a>

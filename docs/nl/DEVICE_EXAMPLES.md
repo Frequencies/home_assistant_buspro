@@ -322,6 +322,43 @@ light:
         running_time: 0
 ```
 
+<a id="colour-lights"></a>
+
+### Kleurlampen (RGB / RGBW)
+
+Groepeer drie (RGB) of vier (RGBW) kanalen van een dimmer die één gekleurde
+ledstrip aansturen. De groep wordt één `light` met een kleurkiezer; de kanalen
+hebben geen eigen lamp meer.
+
+**UI:** vul in de kanaalstap van de dimmer **Kleurgroepen (RGB / RGBW)** in met
+de kanalen in de volgorde rood, groen, blauw (en wit). Voor een
+`HDL-MDLED0605.432` op `1.40` met een RGBW-strip op de kanalen 1-4:
+
+- Kleurgroepen: `1, 2, 3, 4`
+
+**Resultaat:**
+- `light.hdl_buspro_color_light_1_40_1_2_3_4` ("Kitchen RGBW", RGBW-kleur)
+- `light.hdl_buspro_dimmer_1_40_5` en `_6` (gewone dimmerkanalen)
+
+Scheid meerdere groepen met `;`, bijv. `1, 2, 3; 4, 5, 6` voor twee RGB-strips.
+
+**Apparaatgericht:**
+
+```yaml
+buspro:
+  devices:
+    - address: "1.40"
+      name: "Kitchen"
+      model: "HDL-MDLED0605.432"
+      device_type: "dimmer"
+      color_groups:
+        - channels: [1, 2, 3, 4]   # rood, groen, blauw, wit
+          name: "Under cabinet"
+```
+
+Een ongeldige groep (verkeerde grootte, onbekend of dubbel gebruikt kanaal)
+wordt overgeslagen met een waarschuwing in het log.
+
 ---
 
 <a id="cover-devices"></a>

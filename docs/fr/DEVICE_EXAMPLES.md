@@ -324,6 +324,45 @@ light:
         running_time: 0
 ```
 
+<a id="colour-lights"></a>
+
+### Lumières couleur (RGB / RGBW)
+
+Regroupez trois (RGB) ou quatre (RGBW) canaux d'un variateur qui pilotent un
+ruban LED couleur. Le groupe devient une seule entité `light` avec un sélecteur
+de couleur ; ses canaux n'ont plus leur propre lumière.
+
+**Interface :** à l'étape des canaux du variateur, remplissez **Groupes de
+couleur (RGB / RGBW)** avec les canaux dans l'ordre rouge, vert, bleu (et
+blanc). Pour un `HDL-MDLED0605.432` à l'adresse `1.40` avec un ruban RGBW sur
+les canaux 1-4 :
+
+- Groupes de couleur : `1, 2, 3, 4`
+
+**Résultat :**
+- `light.hdl_buspro_color_light_1_40_1_2_3_4` (« Kitchen RGBW », couleur RGBW)
+- `light.hdl_buspro_dimmer_1_40_5` et `_6` (canaux de variateur ordinaires)
+
+Séparez plusieurs groupes par `;`, p. ex. `1, 2, 3; 4, 5, 6` pour deux rubans
+RGB.
+
+**Centré sur les appareils :**
+
+```yaml
+buspro:
+  devices:
+    - address: "1.40"
+      name: "Kitchen"
+      model: "HDL-MDLED0605.432"
+      device_type: "dimmer"
+      color_groups:
+        - channels: [1, 2, 3, 4]   # rouge, vert, bleu, blanc
+          name: "Under cabinet"
+```
+
+Un groupe invalide (taille incorrecte, canal inconnu ou réutilisé) est ignoré
+avec un avertissement dans le journal.
+
 ---
 
 <a id="cover-devices"></a>

@@ -386,7 +386,7 @@ channels in **Colour groups** on the channel step of the dimmer, in the order
 red, green, blue (and white), separating groups with `;`, for example
 `1, 2, 3; 4, 5, 6`. Grouped channels no longer have their own light. Each
 colour is sent as a normal channel level, so any dimmer works. See
-[DEVICE_EXAMPLES.md](docs/en/DEVICE_EXAMPLES.md#colour-lights-rgb--rgbw).
+[DEVICE_EXAMPLES.md](docs/en/DEVICE_EXAMPLES.md#colour-lights).
 
 **DALI:** on an `SB-DN-DALI64`, a fixture that uses one DALI address per
 colour (multi-channel DT6 drivers) is grouped the same way, with its DALI

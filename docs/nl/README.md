@@ -370,6 +370,25 @@ dat het apparaat de sentinelwaarde van het protocol teruggaf in plaats van een b
 waarde. Dimmers met instellingen in de modeltabel tonen die als getal- en keuzelijstentiteiten.
 Ze worden bij het opstarten gelezen en na elke bevestigde schrijfactie opnieuw gelezen.
 
+### Kleurlampen (RGB / RGBW)
+
+Drie of vier kanalen van een dimmer die een gekleurde ledstrip aansturen, kunnen
+worden gegroepeerd tot één `light` met een RGB- of RGBW-kleurkiezer. Vul de
+kanalen in bij **Kleurgroepen (RGB / RGBW)** in de kanaalstap van de dimmer, in
+de volgorde rood, groen, blauw (en wit), en scheid groepen met `;`, bijvoorbeeld
+`1, 2, 3; 4, 5, 6`. Gegroepeerde kanalen hebben geen eigen lamp meer. Elke kleur
+wordt als een normaal kanaalniveau verzonden, dus elke dimmer werkt. Zie
+[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md#colour-lights).
+
+**DALI:** op een `SB-DN-DALI64` wordt een armatuur die per kleur een eigen
+DALI-adres gebruikt (meerkanaals DT6-drivers) op dezelfde manier gegroepeerd,
+met zijn DALI-kanalen. Armaturen die kleur of kleurtemperatuur op één adres
+ontvangen (DALI-2 DT8, bijv. achter een HDL-MDL64-BP.53) worden niet
+ondersteund: het Buspro-kleurcommando is niet openbaar gedocumenteerd. Heeft u
+zo'n controller, open dan een issue **Unsupported device** met een
+`buspro.telegram`-debuglog terwijl u in de HDL-software enkele kleuren en
+kleurtemperaturen instelt.
+
 ### Multisensoren
 
 Multisensoren met instellingen in de modeltabel tonen die als getal- en schakelaarentiteiten
@@ -384,6 +403,12 @@ niet; in dat geval blijft de firmware-entiteit niet beschikbaar. Logicablokken z
 schrijfbaar, omdat wijzigingen de programmering van de controller kunnen overschrijven.
 
 ## Services
+
+Met meer dan één Buspro-gateway voegt u `gateway` toe aan de serviceaanroep:
+de ID van de configuratie-invoer, de titel ervan, de host van de gateway of
+`yaml`. Een aanroep die naar meerdere gateways kan gaan, wordt geweigerd en
+verzendt niets. Paneelservices vinden de gateway van het paneel zelf als maar
+één gateway het paneel heeft.
 
 - `buspro.activate_scene` — voert een scène uit: `address` (`[subnet, device]`),
   `scene_address` (`[area, scene]`).

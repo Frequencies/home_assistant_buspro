@@ -393,6 +393,26 @@ protocolo en lugar de un valor utilizable. Los reguladores con ajustes en la
 tabla de modelos los exponen como entidades de número y de selección, que se
 leen al iniciar y se vuelven a leer después de cada escritura confirmada.
 
+### Luces de color (RGB / RGBW)
+
+Tres o cuatro canales de un regulador que controlan una tira LED de color se
+pueden agrupar en una sola entidad `light` con selector de color RGB o RGBW.
+Introduzca los canales en **Grupos de color (RGB / RGBW)** en el paso de canales
+del regulador, en el orden rojo, verde, azul (y blanco), separando los grupos
+con `;`, por ejemplo `1, 2, 3; 4, 5, 6`. Los canales agrupados dejan de tener
+una luz propia. Cada color se envía como un nivel de canal normal, por lo que
+funciona con cualquier regulador. Consulte
+[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md#colour-lights).
+
+**DALI:** en un `SB-DN-DALI64`, una luminaria que usa una dirección DALI por
+color (drivers DT6 multicanal) se agrupa del mismo modo, con sus canales DALI.
+Las luminarias que reciben el color o la temperatura de color en una sola
+dirección (DALI-2 DT8, p. ej. detrás de un HDL-MDL64-BP.53) no son
+compatibles: el comando de color de Buspro no está documentado públicamente.
+Si tiene un controlador de este tipo, abra una incidencia **Unsupported
+device** con un registro de depuración de `buspro.telegram` mientras ajusta
+algunos colores y temperaturas de color desde el software de HDL.
+
 ### Multisensores
 
 Los multisensores con ajustes en la tabla de modelos los exponen como entidades
@@ -408,6 +428,12 @@ disponible. Los bloques lógicos no se pueden escribir, porque cambiarlos puede
 sobrescribir la programación del controlador.
 
 ## Servicios
+
+Con más de una pasarela Buspro, añada `gateway` a la llamada del servicio: el
+ID de la entrada de configuración, su título, el host de la pasarela o `yaml`.
+Una llamada que podría ir a varias pasarelas se rechaza y no envía nada. Los
+servicios de paneles encuentran por sí mismos la pasarela del panel cuando
+solo una lo tiene.
 
 - `buspro.activate_scene`: ejecuta una escena: `address` (`[subnet, device]`),
   `scene_address` (`[area, scene]`).

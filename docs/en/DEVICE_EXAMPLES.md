@@ -319,6 +319,8 @@ light:
         running_time: 0
 ```
 
+<a id="colour-lights"></a>
+
 ### Colour lights (RGB / RGBW)
 
 Group three (RGB) or four (RGBW) channels of a dimmer that drive one colour

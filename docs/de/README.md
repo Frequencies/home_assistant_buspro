@@ -380,6 +380,26 @@ eines verwertbaren Wertes zurückgegeben hat. Dimmer mit Einstellungen in der
 Modelltabelle stellen diese als Zahlen- und Auswahlentitäten bereit. Sie werden
 beim Start gelesen und nach jedem bestätigten Schreibvorgang erneut gelesen.
 
+### Farblichter (RGB / RGBW)
+
+Drei oder vier Kanäle eines Dimmers, die einen farbigen LED-Streifen ansteuern,
+lassen sich zu einem einzigen `light` mit RGB- oder RGBW-Farbwähler
+zusammenfassen. Tragen Sie die Kanäle im Kanalschritt des Dimmers unter
+**Farbgruppen (RGB / RGBW)** in der Reihenfolge Rot, Grün, Blau (und Weiß) ein
+und trennen Sie Gruppen mit `;`, zum Beispiel `1, 2, 3; 4, 5, 6`. Gruppierte
+Kanäle haben kein eigenes Licht mehr. Jede Farbe wird als normaler Kanalpegel
+gesendet, daher funktioniert jeder Dimmer. Siehe
+[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md#colour-lights).
+
+**DALI:** Am `SB-DN-DALI64` wird eine Leuchte, die je Farbe eine eigene
+DALI-Adresse nutzt (mehrkanalige DT6-Treiber), auf dieselbe Weise mit ihren
+DALI-Kanälen gruppiert. Leuchten, die Farbe oder Farbtemperatur über eine
+einzige Adresse erhalten (DALI-2 DT8, z. B. an einem HDL-MDL64-BP.53), werden
+nicht unterstützt: Der Buspro-Farbbefehl ist nicht öffentlich dokumentiert.
+Wenn Sie einen solchen Controller haben, eröffnen Sie ein Issue
+**Unsupported device** mit einem `buspro.telegram`-Debug-Log, während Sie in
+der HDL-Software einige Farben und Farbtemperaturen einstellen.
+
 ### Multisensoren
 
 Multisensoren mit Einstellungen in der Modelltabelle stellen diese als Zahlen-
@@ -395,6 +415,12 @@ Firmware-Entität nicht verfügbar. Logikblöcke sind nicht beschreibbar, weil
 ihre Änderung die Programmierung des Controllers überschreiben kann.
 
 ## Dienste
+
+Bei mehr als einem Buspro-Gateway fügen Sie dem Dienstaufruf `gateway` hinzu:
+die ID des Konfigurationseintrags, seinen Titel, den Host des Gateways oder
+`yaml`. Ein Aufruf, der an mehrere Gateways gehen könnte, wird abgelehnt und
+sendet nichts. Panel-Dienste finden das Gateway des Panels selbst, wenn nur
+eines es hat.
 
 - `buspro.activate_scene` — eine Szene ausführen: `address` (`[subnet, device]`),
   `scene_address` (`[area, scene]`).

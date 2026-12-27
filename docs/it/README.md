@@ -382,6 +382,26 @@ del protocollo invece di un valore utilizzabile. I dimmer con impostazioni
 nella tabella dei modelli le espongono come entità numero e selettore, lette
 all'avvio e rilette dopo ogni scrittura confermata.
 
+### Luci a colori (RGB / RGBW)
+
+Tre o quattro canali di un dimmer che pilotano una striscia LED a colori possono
+essere raggruppati in un'unica entità `light` con selettore di colore RGB o
+RGBW. Inserisci i canali in **Gruppi colore (RGB / RGBW)** nel passaggio dei
+canali del dimmer, nell'ordine rosso, verde, blu (e bianco), separando i gruppi
+con `;`, ad esempio `1, 2, 3; 4, 5, 6`. I canali raggruppati non hanno più una
+luce propria. Ogni colore viene inviato come un normale livello di canale,
+quindi funziona con qualsiasi dimmer. Vedi
+[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md#colour-lights).
+
+**DALI:** su un `SB-DN-DALI64`, un apparecchio che usa un indirizzo DALI per
+colore (driver DT6 multicanale) si raggruppa allo stesso modo, con i suoi canali
+DALI. Gli apparecchi che ricevono il colore o la temperatura di colore su un
+unico indirizzo (DALI-2 DT8, ad es. dietro un HDL-MDL64-BP.53) non sono
+supportati: il comando colore Buspro non è documentato pubblicamente. Se hai un
+controller di questo tipo, apri una issue **Unsupported device** con un log di
+debug `buspro.telegram` mentre imposti alcuni colori e temperature di colore dal
+software HDL.
+
 ### Multisensori
 
 I multisensori con impostazioni nella tabella dei modelli le espongono come
@@ -397,6 +417,12 @@ resta non disponibile. I blocchi logici non sono scrivibili, perché modificarli
 può sovrascrivere la programmazione del controller.
 
 ## Servizi
+
+Con più di un gateway Buspro, aggiungi `gateway` alla chiamata del servizio:
+l'ID della voce di configurazione, il suo titolo, l'host del gateway o `yaml`.
+Una chiamata che potrebbe andare a più gateway viene rifiutata e non invia
+nulla. I servizi dei pannelli trovano da soli il gateway del pannello quando
+solo uno lo ha.
 
 - `buspro.activate_scene` — esegue uno scenario: `address` (`[subnet, device]`),
   `scene_address` (`[area, scene]`).

@@ -373,6 +373,24 @@ returnerte protokollens markørverdi i stedet for en brukbar verdi. Dimmere med
 innstillinger i modelltabellen viser dem som tall- og valgentiteter, som leses
 ved oppstart og leses på nytt etter hver bekreftet skriving.
 
+### Fargelys (RGB / RGBW)
+
+Tre eller fire kanaler på en dimmer som styrer en farget LED-stripe, kan
+grupperes til ett enkelt `light` med RGB- eller RGBW-fargevelger. Skriv inn
+kanalene i **Fargegrupper (RGB / RGBW)** i kanaltrinnet for dimmeren, i
+rekkefølgen rød, grønn, blå (og hvit), og skill grupper med `;`, for eksempel
+`1, 2, 3; 4, 5, 6`. Grupperte kanaler har ikke lenger sitt eget lys. Hver farge
+sendes som et vanlig kanalnivå, så alle dimmere fungerer. Se
+[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md#colour-lights).
+
+**DALI:** på en `SB-DN-DALI64` grupperes en armatur som bruker én DALI-adresse
+per farge (flerkanals DT6-drivere) på samme måte, med sine DALI-kanaler.
+Armaturer som får farge eller fargetemperatur på én enkelt adresse (DALI-2 DT8,
+f.eks. bak en HDL-MDL64-BP.53) støttes ikke: Buspro-fargekommandoen er ikke
+offentlig dokumentert. Har du en slik kontroller, åpne en sak
+**Unsupported device** med en `buspro.telegram`-feilsøkingslogg mens du stiller
+inn noen farger og fargetemperaturer fra HDL-programvaren.
+
 ### Multisensorer
 
 Multisensorer med innstillinger i modelltabellen viser dem som tall- og
@@ -388,6 +406,11 @@ Logikkblokker kan ikke skrives, fordi endringer i dem kan overskrive
 programmeringen av kontrolleren.
 
 ## Tjenester
+
+Med mer enn én Buspro-gateway legger du til `gateway` i tjenestekallet: ID-en
+til konfigurasjonsoppføringen, tittelen, gatewayens vert eller `yaml`. Et kall
+som kan gå til flere gatewayer, avvises og sender ingenting. Paneltjenester
+finner selv gatewayen til panelet når bare én har det.
 
 - `buspro.activate_scene` — kjør en scene: `address` (`[subnet, device]`),
   `scene_address` (`[area, scene]`).

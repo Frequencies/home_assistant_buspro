@@ -382,6 +382,26 @@ du protocole et non une valeur utilisable. Les variateurs qui ont des réglages
 dans le tableau des modèles les exposent sous forme d'entités nombre et liste de
 sélection, lues au démarrage et relues après chaque écriture confirmée.
 
+### Lumières couleur (RGB / RGBW)
+
+Trois ou quatre canaux d'un variateur qui pilotent un ruban LED couleur peuvent
+être regroupés en une seule entité `light` avec un sélecteur de couleur RGB ou
+RGBW. Saisissez les canaux dans **Groupes de couleur (RGB / RGBW)** à l'étape
+des canaux du variateur, dans l'ordre rouge, vert, bleu (et blanc), en séparant
+les groupes par `;`, par exemple `1, 2, 3; 4, 5, 6`. Les canaux regroupés n'ont
+plus leur propre lumière. Chaque couleur est envoyée comme un niveau de canal
+normal, donc n'importe quel variateur fonctionne. Voir
+[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md#colour-lights).
+
+**DALI :** sur un `SB-DN-DALI64`, un luminaire qui utilise une adresse DALI par
+couleur (drivers DT6 multicanaux) se regroupe de la même façon, avec ses canaux
+DALI. Les luminaires qui reçoivent la couleur ou la température de couleur sur
+une seule adresse (DALI-2 DT8, p. ex. derrière un HDL-MDL64-BP.53) ne sont pas
+pris en charge : la commande couleur Buspro n'est pas documentée publiquement.
+Si vous disposez d'un tel contrôleur, ouvrez une issue **Unsupported device**
+avec un journal de débogage `buspro.telegram` pendant que vous réglez quelques
+couleurs et températures de couleur depuis le logiciel HDL.
+
 ### Multicapteurs
 
 Les multicapteurs qui ont des réglages dans le tableau des modèles les exposent
@@ -397,6 +417,12 @@ l'entité du micrologiciel reste indisponible. Les blocs logiques ne sont pas
 modifiables, car les changer peut écraser la programmation du contrôleur.
 
 ## Services
+
+Avec plusieurs passerelles Buspro, ajoutez `gateway` à l'appel du service :
+l'ID de l'entrée de configuration, son titre, l'hôte de la passerelle ou
+`yaml`. Un appel qui pourrait aller vers plusieurs passerelles est refusé et
+n'envoie rien. Les services de panneau trouvent eux-mêmes la passerelle du
+panneau lorsqu'une seule l'a.
 
 - `buspro.activate_scene` — exécute une scène : `address` (`[subnet, device]`),
   `scene_address` (`[area, scene]`).

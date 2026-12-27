@@ -322,6 +322,44 @@ light:
         running_time: 0
 ```
 
+<a id="colour-lights"></a>
+
+### Farblichter (RGB / RGBW)
+
+Fassen Sie drei (RGB) oder vier (RGBW) Kanäle eines Dimmers zusammen, die einen
+farbigen LED-Streifen ansteuern. Die Gruppe wird zu einem `light` mit
+Farbwähler; ihre Kanäle haben kein eigenes Licht mehr.
+
+**UI:** Füllen Sie im Kanalschritt des Dimmers **Farbgruppen (RGB / RGBW)** mit
+den Kanälen in der Reihenfolge Rot, Grün, Blau (und Weiß) aus. Für ein
+`HDL-MDLED0605.432` an `1.40` mit einem RGBW-Streifen an den Kanälen 1-4:
+
+- Farbgruppen: `1, 2, 3, 4`
+
+**Ergebnis:**
+- `light.hdl_buspro_color_light_1_40_1_2_3_4` ("Kitchen RGBW", RGBW-Farbe)
+- `light.hdl_buspro_dimmer_1_40_5` und `_6` (normale Dimmerkanäle)
+
+Mehrere Gruppen werden mit `;` getrennt, z. B. `1, 2, 3; 4, 5, 6` für zwei
+RGB-Streifen.
+
+**Gerätezentriert:**
+
+```yaml
+buspro:
+  devices:
+    - address: "1.40"
+      name: "Kitchen"
+      model: "HDL-MDLED0605.432"
+      device_type: "dimmer"
+      color_groups:
+        - channels: [1, 2, 3, 4]   # Rot, Grün, Blau, Weiß
+          name: "Under cabinet"
+```
+
+Eine ungültige Gruppe (falsche Größe, unbekannter oder doppelt verwendeter
+Kanal) wird mit einer Warnung im Log übersprungen.
+
 ---
 
 <a id="cover-devices"></a>

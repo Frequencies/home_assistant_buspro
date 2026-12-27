@@ -319,6 +319,43 @@ light:
         running_time: 0
 ```
 
+<a id="colour-lights"></a>
+
+### Fargelys (RGB / RGBW)
+
+Grupper tre (RGB) eller fire (RGBW) kanaler på en dimmer som styrer én farget
+LED-stripe. Gruppen blir ett `light` med fargevelger; kanalene har ikke lenger
+sitt eget lys.
+
+**UI:** fyll ut **Fargegrupper (RGB / RGBW)** i kanaltrinnet for dimmeren med
+kanalene i rekkefølgen rød, grønn, blå (og hvit). For en `HDL-MDLED0605.432` på
+`1.40` med en RGBW-stripe på kanal 1-4:
+
+- Fargegrupper: `1, 2, 3, 4`
+
+**Resultat:**
+- `light.hdl_buspro_color_light_1_40_1_2_3_4` ("Kitchen RGBW", RGBW-farge)
+- `light.hdl_buspro_dimmer_1_40_5` og `_6` (vanlige dimmerkanaler)
+
+Skill flere grupper med `;`, f.eks. `1, 2, 3; 4, 5, 6` for to RGB-striper.
+
+**Enhetssentrert:**
+
+```yaml
+buspro:
+  devices:
+    - address: "1.40"
+      name: "Kitchen"
+      model: "HDL-MDLED0605.432"
+      device_type: "dimmer"
+      color_groups:
+        - channels: [1, 2, 3, 4]   # rød, grønn, blå, hvit
+          name: "Under cabinet"
+```
+
+En ugyldig gruppe (feil størrelse, ukjent eller gjenbrukt kanal) hoppes over med
+en advarsel i loggen.
+
 ---
 
 <a id="cover-devices"></a>
