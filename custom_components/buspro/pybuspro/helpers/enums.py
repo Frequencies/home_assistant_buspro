@@ -171,6 +171,42 @@ class OperateCode(Enum):
     WriteConstantLighting = b'\x16\xAB'
     WriteConstantLightingResponse = b'\x16\xAC'
 
+    # Smart-panel (HDL-MP2B/TILE.48) configuration blocks, as used by HDL
+    # Buspro Setup Tool. Decoded from a bus capture, see
+    # devices/panel_settings.py.
+    ReadPanelLevels = b'\xE0\x10'
+    ReadPanelLevelsResponse = b'\xE0\x11'
+    WritePanelLevels = b'\xE0\x12'
+    WritePanelLevelsResponse = b'\xE0\x13'
+    ReadPanelPressTimes = b'\xE0\xE0'
+    ReadPanelPressTimesResponse = b'\xE0\xE1'
+    WritePanelPressTimes = b'\xE0\xE2'
+    WritePanelPressTimesResponse = b'\xE0\xE3'
+    ReadPanelTemperatureBroadcast = b'\xE0\xF8'
+    ReadPanelTemperatureBroadcastResponse = b'\xE0\xF9'
+    WritePanelTemperatureBroadcast = b'\xE0\xFA'
+    WritePanelTemperatureBroadcastResponse = b'\xE0\xFB'
+    ReadPanelBehaviour = b'\xE1\x38'
+    ReadPanelBehaviourResponse = b'\xE1\x39'
+    WritePanelBehaviour = b'\xE1\x3A'
+    WritePanelBehaviourResponse = b'\xE1\x3B'
+    WritePanelIndicator = b'\x35\x49'
+    WritePanelIndicatorResponse = b'\x35\x4A'
+    ReadPanelIndicator = b'\x35\x4B'
+    ReadPanelIndicatorResponse = b'\x35\x4C'
+    ReadPanelButtonModes = b'\xE0\x08'
+    ReadPanelButtonModesResponse = b'\xE0\x09'
+    WritePanelButtonModes = b'\xE0\x0A'
+    WritePanelButtonModesResponse = b'\xE0\x0B'
+    WritePanelButtonTarget = b'\xE0\x02'
+    WritePanelButtonTargetResponse = b'\xE0\x03'
+    ReadPanelButtonTarget = b'\xE0\x00'
+    ReadPanelButtonTargetResponse = b'\xE0\x01'
+    ReadPanelButtonName = b'\xE0\x04'
+    ReadPanelButtonNameResponse = b'\xE0\x05'
+    PanelBeginWrite = b'\x35\x4D'
+    PanelBeginWriteResponse = b'\x35\x4E'
+
     """
     # 
     # 

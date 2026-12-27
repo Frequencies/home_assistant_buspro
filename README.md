@@ -278,10 +278,10 @@ Registry entry.
 | `HDL-MS12M.4C` | Temperature, illuminance, humidity, motion, two contacts |
 | `HDL-MPTL3C.48`, `HDL-MPTL4C.48` | Temperature and panel actions |
 | `HDL-MPTL4.460` | Temperature and panel actions |
-| `HDL-MP4S/TILE.48` | Temperature, four button events, panel actions |
-| `HDL-MP2B/TILE.48` | Temperature, two button events, panel actions |
-| `HDL-MP4B-A/TILE.48` | Temperature, four button events, panel actions |
-| `HDL-MP4B/TILE.48` | Temperature, four button events, panel actions |
+| `HDL-MP4S/TILE.48` | Temperature, four button events, panel actions; settings: same as `HDL-MP2B/TILE.48` |
+| `HDL-MP2B/TILE.48` | Temperature, two button events, panel actions; settings: indicator brightness / colors / RGB mode, backlight, eco mode, press times, min dimming, lock, wake up, proximity, temperature broadcast / compensation |
+| `HDL-MP4B-A/TILE.48` | Temperature, four button events, panel actions; settings: same as `HDL-MP2B/TILE.48` |
+| `HDL-MP4B/TILE.48` | Temperature, four button events, panel actions; settings: same as `HDL-MP2B/TILE.48` |
 | `HDL-MP2B.480` | Temperature, two button events, panel actions |
 | `HDL-MP4B.480` | Temperature, four button events, panel actions |
 | `HDL-MPL8.431` | Temperature, eight button events, panel actions |

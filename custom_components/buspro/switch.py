@@ -21,7 +21,15 @@ from .helpers.entity import (
     device_info_for_address,
     parse_device_address,
 )
+from .helpers.panel_settings import panel_settings_definitions
 from .helpers.sensor_settings import sensor_settings_definitions
+from .pybuspro.devices.panel_settings import (
+    BROADCAST_TEMPERATURE,
+    ECO_MODE,
+    LOCK,
+    PROXIMITY_SENSING,
+    WAKE_UP,
+)
 from .const import (
     CONF_CHANNEL_NUMBER,
     CONF_MANAGED_DEVICES,
@@ -157,6 +165,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                 )
             )
     entities.extend(_sensor_settings_switches(module, hass, config_entry))
+    entities.extend(_panel_settings_switches(module, hass, config_entry))
     async_add_entities(entities)
 
 
@@ -199,12 +208,40 @@ def _sensor_settings_switches(module, hass, config_entry):
     return entities
 
 
+PANEL_SETTING_SWITCHES = (
+    (LOCK, "Lock panel"),
+    (ECO_MODE, "Eco mode"),
+    (WAKE_UP, "Wake up and trigger"),
+    (PROXIMITY_SENSING, "Proximity sensing"),
+    (BROADCAST_TEMPERATURE, "Broadcast temperature"),
+)
+
+
+def _panel_settings_switches(module, hass, config_entry):
+    """On/off configuration options stored in supported smart panels."""
+    entities = []
+    for address, (spec, device_info) in panel_settings_definitions(
+        hass, config_entry
+    ).items():
+        settings = module.get_panel_settings(
+            parse_device_address(address), button_count=spec["button_count"]
+        )
+        for field, name in PANEL_SETTING_SWITCHES:
+            entities.append(
+                BusproPanelSettingSwitch(
+                    settings, address, field, name, device_info, module
+                )
+            )
+    return entities
+
+
 class BusproSensorSettingSwitch(SwitchEntity):
     """One on/off option stored in a multisensor (HDL Setup Tool checkbox)."""
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_has_entity_name = True
     _attr_should_poll = False
+    _device_label = "Sensor"
 
     def __init__(self, settings, address, field, name, device_info, module):
         self._settings = settings
@@ -246,11 +283,17 @@ class BusproSensorSettingSwitch(SwitchEntity):
 
     async def _write(self, value):
         if not self._settings.loaded(self._field):
-            raise HomeAssistantError("Sensor settings have not been read yet")
+            raise HomeAssistantError(f"{self._device_label} settings have not been read yet")
         if not await self._settings.write(self._field, value):
             raise HomeAssistantError(
-                f"Sensor did not confirm the change to {self._attr_name}"
+                f"{self._device_label} did not confirm the change to {self._attr_name}"
             )
+
+
+class BusproPanelSettingSwitch(BusproSensorSettingSwitch):
+    """One on/off option stored in a smart panel."""
+
+    _device_label = "Panel"
 
 
 def _sync_registry_enabled_state(entity_registry, unique_id, channel_enabled):

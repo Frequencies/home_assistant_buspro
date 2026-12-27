@@ -5,6 +5,75 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0] - 2026-12-27
+
+### Added
+
+- **Smart-panel settings for the HDL TILE.48 panels** (MP2B, MP4B, MP4S,
+  MP4B-A), decoded from HDL Buspro Setup Tool captures of an MP2B and an
+  MP4B (MP4S and MP4B-A share the family and are enabled without a capture
+  of their own) and shown as configuration entities on the device:
+  - numbers: indicator brightness (off / on / eco), eco mode delay
+    (10-99 s), temperature compensation (-8..+8 °C), backlight brightness
+    (0-10), long press (0.3-25.0 s) and double click (0.1-2.0 s) time, min
+    dimming brightness, proximity sensitivity, temperature broadcast target
+    subnet / device;
+  - switches: lock panel, eco mode, wake up and trigger, proximity sensing,
+    broadcast temperature;
+  - selects, per button: indicator RGB mode (no action / flash once / last
+    status), on / off indicator color (black, red, green, blue, yellow,
+    cyan, magenta, white; other colors set in the Setup Tool show as
+    unknown) and button mode (Invalid, Single ON / OFF / ON/OFF,
+    Combination ON / OFF / ON/OFF, Dblclick/Single, Dblclick/Combined,
+    Momentary, Short / Long Press, Short Press / Long Jog).
+  Every write is preceded by the same `0x354D` prelude the Setup Tool sends,
+  waits for the panel's confirmation and is read back.
+- **Button names and targets** (opcodes 0xE000-0xE00B): a diagnostic sensor
+  per button whose state is the button name (Windows cp1251) and whose
+  attributes list its targets (slot, subnet, device, channel, level, time),
+  the button mode and how many targets that mode supports (Invalid 0,
+  Combination 99, Dblclick / Short-Long modes 49 per action, others 1).
+  In the two-action modes the second action's targets (slots 50 and up) are
+  read too and tagged with an `action` (`single_click` / `double_click`,
+  `combination`, `short_press` / `long_press` / `long_jog`).
+- **Button targets can be edited.** Each panel button (up to four) gets a
+  configuration text entity "Button N targets" holding the whole list as
+  `subnet.device:channel` separated by commas, with an optional `=level`
+  (100 is ON): `2.5:4, 2.5:5=50`. Editing it rewrites only the slots that
+  changed and keeps the time of unchanged targets; an empty text removes all
+  targets. The two-action modes also get "Button N second action targets"
+  (unavailable otherwise). A target of another type or with a time is shown
+  as `#` plus its raw bytes and is kept when the text is saved unchanged.
+  Changing a button's mode reads its targets again.
+- **Services `buspro.set_panel_button_target` and
+  `buspro.clear_panel_button_target`** do the same for automations: `action`
+  picks the first or second action, the first free position is used unless
+  `position` is given, and clearing one target moves the later ones up. The
+  target time (Param 3) is kept when replacing and 0:00 for new targets.
+- **A panel's Action event and Last action sensor say which button caused a
+  channel command.** The command's target (module, channel) is matched with
+  the targets read from the panel: `button` and `button_name` are added to the
+  attributes, plus `button_action` in the two-action modes. When several
+  buttons control the same output only `buttons` (the list) is set. The
+  sensor's state text is unchanged.
+
+### Fixed
+
+- **A panel's Button 1 / Button 2 events no longer stay "Unknown" when the
+  keys send channel commands.** They only reacted to Universal Switch
+  commands, but keys set up as single channel control (the Setup Tool
+  default) send the command straight to the output. The button now fires
+  `on` / `off` when such a command goes to one of its targets (read from the
+  panel, so after the first read at startup) and no other button shares that
+  output. A press that controls several outputs fires once. The event carries
+  `channel` and, in the two-action modes, `button_action`.
+- **Setup could fail with `_DeadlockError ... pybuspro.devices`** (and then
+  `KeyError: 'buspro'` in the light / climate platforms). Config-entry setup
+  and the platform modules imported the protocol library from different
+  threads in opposite order. The integration now imports it once when the
+  package loads. The hazard existed before; the new platform modules made it
+  more likely.
+
 ## [3.7.0] - 2026-12-26
 
 ### Added

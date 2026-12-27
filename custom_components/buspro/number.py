@@ -1,8 +1,10 @@
-"""Configuration numbers for HDL Buspro multisensors.
+"""Configuration numbers for HDL Buspro multisensors and smart panels.
 
-Temperature / illuminance compensation, PIR sensitivity and constant
-lighting parameters, stored in the sensor itself (the same values HDL Buspro
-Setup Tool edits).
+Multisensors: temperature / illuminance compensation, PIR sensitivity and
+constant lighting parameters. Panels: indicator / backlight brightness, press
+times, minimum dimming brightness, proximity sensitivity and temperature
+broadcast target. All are stored in the device itself (the same values HDL
+Buspro Setup Tool edits).
 """
 
 import logging
@@ -13,7 +15,24 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import DATA_BUSPRO_CONFIG
 from .helpers.entity import parse_device_address
+from .helpers.panel_settings import panel_settings_definitions
 from .helpers.sensor_settings import sensor_settings_definitions
+from .pybuspro.devices.panel_settings import (
+    BACKLIGHT_BRIGHTNESS,
+    BROADCAST_DEVICE,
+    BROADCAST_COMPENSATION,
+    BROADCAST_SUBNET,
+    COMPENSATION_RANGE,
+    DOUBLE_CLICK,
+    ECO_DELAY,
+    ECO_DELAY_RANGE,
+    ECO_INDICATOR_BRIGHTNESS,
+    LONG_PRESS,
+    MIN_DIMMING_BRIGHTNESS,
+    OFF_BRIGHTNESS,
+    ON_BRIGHTNESS,
+    PROXIMITY_SENSITIVITY,
+)
 from .pybuspro.devices.sensor_settings import (
     CONSTANT_LIGHTING_CYCLE,
     CONSTANT_LIGHTING_KI,
@@ -49,9 +68,66 @@ CONSTANT_LIGHTING_NUMBERS = (
 )
 
 
+# (field, name, (min, max), unit, step); ranges as shown by HDL Buspro Setup Tool.
+PANEL_NUMBERS = (
+    (OFF_BRIGHTNESS, "Indicator brightness (off)", (0, 100), PERCENTAGE, 1),
+    (ON_BRIGHTNESS, "Indicator brightness (on)", (0, 100), PERCENTAGE, 1),
+    (ECO_DELAY, "Eco mode delay", ECO_DELAY_RANGE, UnitOfTime.SECONDS, 1),
+    (BACKLIGHT_BRIGHTNESS, "Backlight brightness", (0, 10), None, 1),
+    (
+        ECO_INDICATOR_BRIGHTNESS,
+        "Eco indicator brightness",
+        (0, 100),
+        PERCENTAGE,
+        1,
+    ),
+    (LONG_PRESS, "Long press time", (0.3, 25.0), UnitOfTime.SECONDS, 0.1),
+    (DOUBLE_CLICK, "Double click time", (0.1, 2.0), UnitOfTime.SECONDS, 0.1),
+    (MIN_DIMMING_BRIGHTNESS, "Min dimming brightness", (0, 100), PERCENTAGE, 1),
+    (PROXIMITY_SENSITIVITY, "Proximity sensitivity", (0, 100), PERCENTAGE, 1),
+    (
+        BROADCAST_COMPENSATION,
+        "Temperature compensation",
+        COMPENSATION_RANGE,
+        "°C",
+        1,
+    ),
+    (BROADCAST_SUBNET, "Temperature broadcast subnet", (0, 254), None, 1),
+    (BROADCAST_DEVICE, "Temperature broadcast device", (0, 254), None, 1),
+)
+
+
 async def async_setup_entry(hass, config_entry, async_add_entities):
     module = hass.data[DATA_BUSPRO_CONFIG]["entry_modules"][config_entry.entry_id]
-    async_add_entities(_sensor_settings_entities(module, hass, config_entry))
+    entities = _sensor_settings_entities(module, hass, config_entry)
+    entities.extend(_panel_settings_entities(module, hass, config_entry))
+    async_add_entities(entities)
+
+
+def _panel_settings_entities(module, hass, config_entry):
+    entities = []
+    for address, (spec, device_info) in panel_settings_definitions(
+        hass, config_entry
+    ).items():
+        settings = module.get_panel_settings(
+            parse_device_address(address), button_count=spec["button_count"]
+        )
+        for field, name, (minimum, maximum), unit, step in PANEL_NUMBERS:
+            entities.append(
+                BusproPanelSettingNumber(
+                    settings,
+                    address,
+                    field,
+                    name,
+                    minimum,
+                    maximum,
+                    unit,
+                    device_info,
+                    module,
+                    step,
+                )
+            )
+    return entities
 
 
 def _sensor_settings_entities(module, hass, config_entry):
@@ -110,6 +186,7 @@ class BusproSensorSettingNumber(NumberEntity):
     _attr_has_entity_name = True
     _attr_should_poll = False
     _attr_mode = NumberMode.BOX
+    _device_label = "Sensor"
 
     def __init__(
         self,
@@ -161,7 +238,7 @@ class BusproSensorSettingNumber(NumberEntity):
 
     async def async_set_native_value(self, value):
         if not self._settings.loaded(self._field):
-            raise HomeAssistantError("Sensor settings have not been read yet")
+            raise HomeAssistantError(f"{self._device_label} settings have not been read yet")
         try:
             ok = await self._settings.write(
                 self._field,
@@ -171,5 +248,11 @@ class BusproSensorSettingNumber(NumberEntity):
             raise HomeAssistantError(str(err)) from err
         if not ok:
             raise HomeAssistantError(
-                f"Sensor did not confirm the new {self.name.lower()}"
+                f"{self._device_label} did not confirm the new {self.name.lower()}"
             )
+
+
+class BusproPanelSettingNumber(BusproSensorSettingNumber):
+    """One configuration value stored in a smart panel."""
+
+    _device_label = "Panel"

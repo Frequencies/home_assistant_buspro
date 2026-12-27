@@ -1,1 +1,108 @@
+set_panel_button_target:
+  name: Set panel button target
+  description: >-
+    Add or replace a target (single channel control) of a smart panel button,
+    as in HDL Buspro Setup Tool's Button setting tab. Targets are numbered from
+    1 within each action; omit position to append. The number of targets
+    depends on the button mode (Single 1, Combination 99, double click / long
+    press modes 49 per action).
+  fields:
+    address:
+      name: Panel address
+      description: Subnet and device of the panel.
+      required: true
+      example: "[2, 103]"
+      selector:
+        object:
+    button:
+      name: Button
+      description: Button number, starting at 1.
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 1
+          max: 8
+    action:
+      name: Action
+      description: >-
+        "first" is the only action of most modes (for Dblclick/Single the
+        single click, for Short/Long Press the short press); "second" is the
+        double click, long press or long jog of the two-action modes.
+      default: first
+      selector:
+        select:
+          options:
+            - first
+            - second
+    position:
+      name: Position
+      description: Position in the action's list; the next free one by default.
+      selector:
+        number:
+          min: 1
+          max: 49
+    target_address:
+      name: Target address
+      description: Subnet and device of the module to control.
+      required: true
+      example: "[2, 5]"
+      selector:
+        object:
+    channel:
+      name: Channel
+      description: Channel number of the target module.
+      required: true
+      example: 4
+      selector:
+        number:
+          min: 1
+          max: 255
+    level:
+      name: Level
+      description: Brightness / state to set, 100 is ON.
+      default: 100
+      selector:
+        number:
+          min: 0
+          max: 100
 
+clear_panel_button_target:
+  name: Clear panel button target
+  description: >-
+    Remove a target of a smart panel button. The later targets of the action
+    move up so the list has no gap. Without a position all targets of the
+    action are removed.
+  fields:
+    address:
+      name: Panel address
+      description: Subnet and device of the panel.
+      required: true
+      example: "[2, 103]"
+      selector:
+        object:
+    button:
+      name: Button
+      description: Button number, starting at 1.
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 1
+          max: 8
+    action:
+      name: Action
+      description: See set_panel_button_target.
+      default: first
+      selector:
+        select:
+          options:
+            - first
+            - second
+    position:
+      name: Position
+      description: Position in the action's list; all targets by default.
+      selector:
+        number:
+          min: 1
+          max: 49
