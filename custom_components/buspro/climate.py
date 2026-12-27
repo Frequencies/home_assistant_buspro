@@ -537,11 +537,11 @@ class _BusproClimateBase(ClimateEntity):
         return self._channel_enabled and connected
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         return UnitOfTemperature.CELSIUS
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         return self._device.temperature
 
     @property
@@ -619,7 +619,7 @@ class BusproACClimate(_BusproClimateBase):
         return [HVACMode.COOL, HVACMode.OFF]
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self._device.target_temperature
 
     async def async_turn_off(self) -> None:
@@ -699,7 +699,7 @@ class BusproFloorHeatingClimate(_BusproClimateBase):
         self._attr_supported_features = features
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self._device.target_temperature
 
     @property
