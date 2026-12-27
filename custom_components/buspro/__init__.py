@@ -142,7 +142,7 @@ async def async_setup(hass: HomeAssistant, config: dict):
     )
     # Device-centric entries are set up like devices added in the UI.
     runtime_data["yaml_managed_devices"] = yaml_device_records(
-        raw_devices, DEVICE_CATALOG, _LOGGER
+        normalized_devices, DEVICE_CATALOG, _LOGGER
     )
     if runtime_data["yaml_managed_devices"] and not hass.config_entries.async_entries(DOMAIN):
         _LOGGER.warning(
