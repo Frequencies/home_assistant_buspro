@@ -106,3 +106,81 @@ clear_panel_button_target:
         number:
           min: 1
           max: 49
+
+activate_scene:
+  name: Activate scene
+  description: Run a scene stored in a Buspro module.
+  fields:
+    address:
+      name: Address
+      description: Subnet and device of the module holding the scene.
+      required: true
+      example: "[1, 74]"
+      selector:
+        object:
+    scene_address:
+      name: Scene
+      description: Area number and scene number.
+      required: true
+      example: "[3, 5]"
+      selector:
+        object:
+
+set_universal_switch:
+  name: Set universal switch
+  description: Switch a universal switch of a Buspro module on or off.
+  fields:
+    address:
+      name: Address
+      description: Subnet and device of the module.
+      required: true
+      example: "[1, 100]"
+      selector:
+        object:
+    switch_number:
+      name: Switch number
+      description: Universal switch number.
+      required: true
+      example: 100
+      selector:
+        number:
+          min: 0
+          max: 255
+    status:
+      name: Status
+      description: 1 switches on, 0 switches off.
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 0
+          max: 1
+
+send_message:
+  name: Send message
+  description: >-
+    Send a raw Buspro telegram. The operation code must be one the
+    integration knows. Only use a verified code and payload: a wrong one can
+    change the configuration of a module.
+  fields:
+    address:
+      name: Address
+      description: Subnet and device of the target module.
+      required: true
+      example: "[1, 74]"
+      selector:
+        object:
+    operate_code:
+      name: Operation code
+      description: The two bytes of the HDL operation code.
+      required: true
+      example: "[4, 12]"
+      selector:
+        object:
+    payload:
+      name: Payload
+      description: Payload bytes.
+      required: true
+      example: "[1, 75, 0, 3]"
+      selector:
+        object:
