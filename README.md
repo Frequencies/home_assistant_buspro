@@ -83,7 +83,10 @@ UI-managed devices support full editing. Legacy YAML devices can expose registry
 4. Channel names: "Ceiling light", "Wall lamp", "", "Fan"
 5. Click **Save**
 
-Home Assistant automatically creates entities: `light.room_relays_ceiling_light`, `light.room_relays_wall_lamp`, `switch.room_relays_fan`
+Home Assistant creates one switch per named channel: `switch.hdl_buspro_relay_1_10_1`,
+`switch.hdl_buspro_relay_1_10_2` and `switch.hdl_buspro_relay_1_10_4`, named
+"Ceiling light", "Wall lamp" and "Fan". Channel 3 has no name, so it stays
+disabled. Entity IDs can be renamed in Home Assistant.
 
 For complete UI and YAML examples for all device types, see **[DEVICE_EXAMPLES.md](docs/en/DEVICE_EXAMPLES.md)**.
 
@@ -101,26 +104,29 @@ The integration supports two complementary YAML approaches:
 
 **For complete YAML documentation, examples, and best practices, see [DUAL_MODE_YAML.md](docs/en/DUAL_MODE_YAML.md)** (also available in [Беларуская](docs/be/DUAL_MODE_YAML.md) | [Deutsch](docs/de/DUAL_MODE_YAML.md) | [Español](docs/es/DUAL_MODE_YAML.md) | [Français](docs/fr/DUAL_MODE_YAML.md) | [Italiano](docs/it/DUAL_MODE_YAML.md) | [Nederlands](docs/nl/DUAL_MODE_YAML.md) | [Norsk](docs/no/DUAL_MODE_YAML.md) | [Русский](docs/ru/DUAL_MODE_YAML.md) | [Українська](docs/uk/DUAL_MODE_YAML.md))
 
-## Command Confirmation (NEW!)
+## Command confirmation
 
-The integration now supports **optional command confirmation** to ensure device state changes are only reflected in Home Assistant after the physical device confirms receipt and execution.
+YAML-configured devices can wait for the device to confirm each command.
 
-### What is it?
+- **Without confirmation** (default): a command is sent once and Home
+  Assistant shows the new state right away. Lights and fans resend a command
+  once if the device has not answered within 0.8 s (`ack_retry_enabled`).
+- **With confirmation:** the action waits until the device answers. A command
+  counts as confirmed when the device sends its response for it: the channel
+  response with success for lights, switches and fans, the curtain response
+  for the commanded channel for covers, and the control response for AC
+  panels and floor heating. Without an answer within `confirmation_timeout`
+  the command is sent again, up to `confirmation_retries` more times. If it
+  is still not confirmed, the action fails with an error in Home Assistant
+  and the entity goes back to the last state the device reported.
 
-- **Without confirmation:** Commands are sent and the UI updates immediately (~5ms), but if the device doesn't receive the command due to network interference, the UI state will be wrong.
-- **With confirmation:** The system waits for the device to confirm receipt (100-500ms), ensuring perfect synchronization between Home Assistant and the physical device.
-
-### When to use it?
-
-Enable confirmation for:
-- **Critical devices** — Emergency relays, main power switches
-- **Unreliable networks** — High interference, packet loss
-- **Automation dependencies** — When automations depend on accurate state
-- **Safety-critical systems** — HVAC, floor heating, important loads
+Use it where a lost command matters: important loads, heating, or a bus with
+interference.
 
 ### Configuration
 
-Add confirmation to any device in YAML:
+Available for YAML `light`, `switch`, `cover`, `fan` and `climate` devices
+(devices added in the UI do not have these options):
 
 ```yaml
 light:
@@ -130,33 +136,20 @@ light:
         name: "Critical Light"
         enable_confirmation: true
         confirmation_timeout: 5.0        # seconds
-        confirmation_retries: 3          # retry attempts
+        confirmation_retries: 3          # extra attempts
 ```
 
 **Parameters:**
 - `enable_confirmation` (boolean, default: `false`) — Enable/disable confirmation
-- `confirmation_timeout` (float, default: `5.0`) — Timeout in seconds (0.1-60)
-- `confirmation_retries` (integer, default: `3`) — Retry count (0-10)
+- `confirmation_timeout` (float, default: `5.0`) — Seconds to wait for each answer (0.1-60)
+- `confirmation_retries` (integer, default: `3`) — Extra attempts after the first (0-10)
 
-**Behavior:**
-- A command counts as confirmed when the device sends its response for it:
-  the channel response with success for lights, switches and fans, the
-  curtain response for the commanded channel for covers, and the control
-  response for AC panels and floor heating.
-- Without a response within `confirmation_timeout`, the command is sent
-  again, up to `confirmation_retries` more times. If it is still not
-  confirmed, the action fails with an error in Home Assistant and the entity
-  goes back to the last state the device reported.
-- Available for YAML-configured `light`, `switch`, `cover`, `fan` and
-  `climate` devices. Devices added in the UI do not have these options.
-
-**Recommended settings by device type:**
-- Relay/Switch/Light: `timeout: 5.0`, `retries: 3`
+**Suggested settings:**
+- Relay/Switch/Light/Fan: `timeout: 5.0`, `retries: 3`
 - Cover/Curtain: `timeout: 10.0`, `retries: 2` (mechanical, slower)
 - Climate: `timeout: 5.0`, `retries: 3`
-- Fan: `timeout: 5.0`, `retries: 3`
 
-For complete examples and best practices, see **[DEVICE_EXAMPLES.md](docs/en/DEVICE_EXAMPLES.md)**.
+For complete examples, see **[DEVICE_EXAMPLES.md](docs/en/DEVICE_EXAMPLES.md)**.
 
 ## Breaking changes in 2.2.0
 
@@ -203,7 +196,7 @@ Read this section before upgrading from 2.1.x.
 
 8. **The embedded Python API changed.**
    Direct `pybuspro.Buspro` users must provide `client_address`; see
-   [pybuspro/README.md](pybuspro/README.md).
+   [pybuspro/README.md](custom_components/buspro/pybuspro/README.md).
 
 The integration still reads legacy YAML entities during migration. Do not keep
 the same physical channel in both YAML and UI-managed configuration, because
@@ -328,7 +321,7 @@ run:
 python3 custom_components/buspro/tools/check_catalog_models.py
 ```
 
-The helper reads `custom_components/buspro/devices/official_models.json` and
+The helper reads `custom_components/buspro/catalog/official_models.json` and
 prints:
 
 - official models missing in `DEVICE_CATALOG`
@@ -356,11 +349,28 @@ Known button panels create one `event` entity per physical button, an `Action`
 event, and a `Last action` sensor. UI button event entities represent received
 physical Buspro button telegrams; they do not simulate a hardware press.
 
+Panels with settings in the model table also get configuration entities
+(numbers, switches and selects for brightness, colors, eco mode, press times
+and so on), one diagnostic sensor per button with its name and targets, and
+one text entity per button action holding its target list, for example
+`2.5:4, 2.5:5=50` (`subnet.device:channel`, optional `=level`). Editing the
+text rewrites the panel's targets, like the Button setting tab of HDL Buspro
+Setup Tool. The `buspro.set_panel_button_target` and
+`buspro.clear_panel_button_target` actions change single targets.
+
 ### Dimmers
 
 Supported dimmers can expose connectivity, per-channel maximum brightness,
 load type, and protocol-reported minimum brightness. `Not reported` means the
-device returned the protocol sentinel rather than a usable value.
+device returned the protocol sentinel rather than a usable value. Dimmers with
+settings in the model table expose them as number and select entities, read
+at startup and re-read after every confirmed write.
+
+### Multisensors
+
+Multisensors with settings in the model table expose them as number and switch
+entities (PIR sensitivity, compensation, sensor enables, LEDs, constant
+lighting).
 
 ### Logic controller
 
@@ -371,9 +381,18 @@ not writable because changing them can overwrite controller programming.
 
 ## Services
 
-- `buspro.activate_scene`
-- `buspro.set_universal_switch`
-- `buspro.send_message`
+- `buspro.activate_scene` — run a scene: `address` (`[subnet, device]`),
+  `scene_address` (`[area, scene]`).
+- `buspro.set_universal_switch` — set a universal switch: `address`,
+  `switch_number`, `status` (`1` on, `0` off).
+- `buspro.send_message` — send a raw telegram: `address`, `operate_code`
+  (two bytes), `payload` (list of bytes).
+- `buspro.set_panel_button_target` — set one target of a panel button:
+  `address`, `button`, `action` (`first`/`second`), `position` (1-based;
+  without it the target is added at the end), `target_address`, `channel`,
+  `level` (default 100).
+- `buspro.clear_panel_button_target` — remove the target at `position` (later
+  targets move up), or without `position` all targets of that action.
 
 `buspro.send_message` sends a raw protocol command and should only be used with
 a verified HDL operation code and payload.
@@ -394,73 +413,102 @@ Add to your `configuration.yaml`:
 ```yaml
 light:
   - platform: buspro
+    running_time: 2              # default transition, seconds
     devices:
       "1.5.1":
         name: "Ceiling light"
-        dimmable: true
       "1.5.2":
         name: "Wall lamp"
         dimmable: false
+        running_time: 0
+
+switch:
+  - platform: buspro
+    devices:
+      "1.6.3":
+        name: "Pump"
 
 cover:
   - platform: buspro
     devices:
       "2.10.1":
         name: "Living room curtain"
-        running_time: 45
+        invert: false
+
+fan:
+  - platform: buspro
+    devices:
+      "1.7.1":
+        name: "Bathroom fan"
+        dimmable: false
 
 climate:
   - platform: buspro
     devices:
-      "3.1":
-        name: "Bedroom climate"
-        profile: "ac"
+      - address: "3.1"
+        name: "Bedroom AC"
+        type: ac
+      - address: "3.2"
+        name: "Bathroom floor"
+        type: floor_heating
+        preset_modes: [home, away, sleep]
+        relay_address: "1.6.4"
+
+sensor:
+  - platform: buspro
+    devices:
+      - address: "1.20"
+        name: "Hall temperature"
+        type: temperature
+
+binary_sensor:
+  - platform: buspro
+    devices:
+      - address: "1.20"
+        name: "Hall motion"
+        type: motion
+      - address: "1.21.5"
+        name: "Scene switch 5"
+        type: universal_switch
 ```
 
 ### Platform configuration
 
-Each platform (`light`, `cover`, `fan`, `climate`, `sensor`, `binary_sensor`, `switch`) accepts:
+`light`, `switch`, `cover` and `fan` take a `devices` mapping keyed by
+`subnet.device.channel` (for example `"1.5.2"`). `climate`, `sensor` and
+`binary_sensor` take a `devices` list whose items have an `address`.
 
-| Key | Type | Description |
-| --- | --- | --- |
-| `devices` | dict | Required. Mapping of Buspro addresses to device configs. |
-| `running_time` | int | Default transition time in seconds (0 = no transition). Overridden per-device. |
-| `ack_retry_enabled` | bool | Retry sends on no ACK (platform default; per-device overrides). |
+| Platform | Options |
+| --- | --- |
+| `light`, `fan` | Platform: `running_time` (default transition, seconds), `ack_retry_enabled` (default `true`). Device: `name`, `running_time`, `dimmable` (default `true`), `ack_retry_enabled`. |
+| `switch` | Device: `name`. |
+| `cover` | Device: `name`, `invert` (swap open and close). |
+| `climate` | `address` (`subnet.device`), `name`, `type` (`floor_heating` default, or `ac`), `floor_heating_device_type` (`dlp` or `module`), `channel` (1-6, module channel), `preset_modes` (`none`, `home`, `sleep`, `away`), `relay_address` (`subnet.device.channel` of the heating relay, for the heating/idle state), `min_temp`, `max_temp`, `precision` (`1`, `0.5` or `0.1`). |
+| `sensor` | `address`, `name`, `type` (`temperature`, `illuminance`, `humidity`), `device` (sensor profile, e.g. `12in1`, `sensors_in_one`, `dlp`), `offset`, `unit_of_measurement`, `device_class`, `scan_interval` (seconds, `0` = no polling). |
+| `binary_sensor` | `address`, `name`, `type` (`motion`, `dry_contact_1`, `dry_contact_2`, or `universal_switch`, `single_channel`, `dry_contact` with `address` `subnet.device.number`), `device`, `device_class`, `scan_interval`. |
 
-Each device key is the **Buspro address** in format:
-- **Light, cover, fan, switch**: `subnet.device.channel` (e.g., `1.5.2`)
-- **Climate, sensor, binary_sensor**: `subnet.device` (e.g., `3.1`)
-
-Each device config supports:
-- `name` (required): Display name
-- `running_time`, `dimmable`, `ack_retry_enabled` (platform-specific, optional)
-- `profile` (optional, for climate sensors — e.g., `"ac"`, `"floor_heating"`)
-- `object_id` (optional): Entity ID slug
-- `unique_id` (optional): For manual entity registry control
+All devices also accept `object_id` (entity ID slug) and `unique_id`;
+`light`, `switch`, `cover`, `fan` and `climate` accept the
+[command confirmation](#command-confirmation) options.
 
 ## Development
 
 ### Run the test suites
 
-From the Home Assistant configuration root:
+The tests run without Home Assistant installed (they use lightweight stubs).
+Each file runs as its own script, as CI does; from the repository root:
 
 ```bash
-# Run all protocol tests (19 tests)
-python3 -m unittest discover -s custom_components/buspro/tests/buspro_protocol -v
+export PYTHONPATH="$PWD:$PWD/custom_components/buspro"
+for f in $(find custom_components/buspro/tests -name 'test_*.py' | sort); do
+  python3 "$f" || echo "FAIL: $f"
+done
 
-# Run all integration tests (18 tests)
-python3 -m unittest discover -s custom_components/buspro/tests/buspro_integration -v
-
-# Or run individual test files
-python3 custom_components/buspro/tests/buspro_protocol/test_sensor_protocol.py
-python3 custom_components/buspro/tests/buspro_protocol/test_relay_coordinator.py
-python3 custom_components/buspro/tests/buspro_protocol/test_logic_controller_protocol.py
-python3 custom_components/buspro/tests/buspro_protocol/test_config_isolation.py
-python3 custom_components/buspro/tests/buspro_protocol/test_device_lifecycle.py
-python3 custom_components/buspro/tests/buspro_integration/test_device_catalog.py
-python3 custom_components/buspro/tests/buspro_integration/test_managed_device_logic.py
-python3 custom_components/buspro/tests/buspro_integration/test_model_notes_logging.py
-python3 custom_components/buspro/tests/buspro_integration/test_yaml_normalization.py
+# Or a single file
+python3 custom_components/buspro/tests/buspro_protocol/test_command_confirmation.py
 ```
 
-Protocol tests cover telegram parsing, device coordination, and core task/callback safety. Integration tests cover device catalog, managed-device logic, YAML normalization, and model support tracking.
+`tests/buspro_protocol/` covers the `pybuspro` library: telegram parsing,
+settings protocols, command confirmation and transport. `tests/buspro_integration/`
+covers the Home Assistant side: config flow, setup, platforms, services, the
+device catalog and YAML normalization.
