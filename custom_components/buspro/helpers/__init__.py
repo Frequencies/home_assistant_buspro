@@ -11,7 +11,7 @@ from .entity import (
     registry_device_metadata,
 )
 from .network import local_ip_for_gateway
-from .dimmer import dimmer_diagnostic_definitions
+from .dimmer import dimmer_diagnostic_definitions, dimmer_settings_definitions
 from .logic_controller import (
     LOGIC_CONTROLLER_MODEL,
     logic_controller_coordinator,

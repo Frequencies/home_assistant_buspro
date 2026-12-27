@@ -2,6 +2,7 @@ from .climate import Climate, FloorHeating, ControlFloorHeatingStatus, ControlPa
 from .control import *
 from .device import Device
 from .dimmer import DimmerDiagnostics
+from .dimmer_settings import DimmerSettings
 from .cover import Cover
 from .light import Light
 from .panel_settings import PanelSettings

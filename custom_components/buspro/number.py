@@ -14,9 +14,15 @@ from homeassistant.const import EntityCategory, PERCENTAGE, UnitOfTime
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DATA_BUSPRO_CONFIG
+from .helpers.dimmer import dimmer_settings_definitions
 from .helpers.entity import parse_device_address
 from .helpers.panel_settings import panel_settings_definitions
 from .helpers.sensor_settings import sensor_settings_definitions
+from .pybuspro.devices.dimmer_settings import (
+    high_limit_field,
+    low_limit_field,
+    max_dimming_field,
+)
 from .pybuspro.devices.panel_settings import (
     BACKLIGHT_BRIGHTNESS,
     BROADCAST_DEVICE,
@@ -101,6 +107,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     module = hass.data[DATA_BUSPRO_CONFIG]["entry_modules"][config_entry.entry_id]
     entities = _sensor_settings_entities(module, hass, config_entry)
     entities.extend(_panel_settings_entities(module, hass, config_entry))
+    entities.extend(_dimmer_settings_entities(module, hass, config_entry))
     async_add_entities(entities)
 
 
@@ -127,6 +134,36 @@ def _panel_settings_entities(module, hass, config_entry):
                     step,
                 )
             )
+    return entities
+
+
+def _dimmer_settings_entities(module, hass, config_entry):
+    entities = []
+    for address, (channel_count, device_info) in dimmer_settings_definitions(
+        hass, config_entry
+    ).items():
+        settings = module.get_dimmer_settings(
+            parse_device_address(address), channel_count
+        )
+        for channel in range(1, channel_count + 1):
+            for field, name in (
+                (low_limit_field(channel), "low limit"),
+                (high_limit_field(channel), "high limit"),
+                (max_dimming_field(channel), "max dimming"),
+            ):
+                entities.append(
+                    BusproDimmerSettingNumber(
+                        settings,
+                        address,
+                        field,
+                        f"Channel {channel} {name}",
+                        0,
+                        100,
+                        PERCENTAGE,
+                        device_info,
+                        module,
+                    )
+                )
     return entities
 
 
@@ -256,3 +293,9 @@ class BusproPanelSettingNumber(BusproSensorSettingNumber):
     """One configuration value stored in a smart panel."""
 
     _device_label = "Panel"
+
+
+class BusproDimmerSettingNumber(BusproSensorSettingNumber):
+    """One per-channel configuration value stored in a dimmer."""
+
+    _device_label = "Dimmer"

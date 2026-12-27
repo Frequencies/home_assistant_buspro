@@ -449,6 +449,7 @@ class BusproModule:
         self._sensor_devices = {}
         self._dimmer_diagnostics = {}
         self._sensor_settings = {}
+        self._dimmer_settings = {}
         self._panel_settings = {}
         self._logic_controllers = {}
         self._diagnostics = None  # Initialize diagnostics
@@ -514,8 +515,25 @@ class BusproModule:
                 self.hdl,
                 key,
                 channel_count,
+                # The settings object owns the limit blocks; the legacy
+                # untyped limit read would only confuse it.
+                read_limits=key not in self._dimmer_settings,
             )
         return self._dimmer_diagnostics[key]
+
+    def get_dimmer_settings(self, device_address, channel_count):
+        """Return the shared per-channel configuration of a dimmer."""
+        from .pybuspro.devices import DimmerSettings
+
+        key = tuple(device_address)
+        if key not in self._dimmer_settings:
+            self._dimmer_settings[key] = DimmerSettings(
+                self.hdl, key, channel_count
+            )
+            diagnostics = self._dimmer_diagnostics.get(key)
+            if diagnostics is not None:
+                diagnostics.read_limits = False
+        return self._dimmer_settings[key]
 
     def get_sensor_settings(self, device_address, write_flag=0):
         """Return the shared configuration reader/writer for a multisensor."""
@@ -618,6 +636,7 @@ class BusproModule:
                 self._sensor_devices,
                 self._dimmer_diagnostics,
                 self._sensor_settings,
+                self._dimmer_settings,
                 self._panel_settings,
                 self._logic_controllers,
             ):

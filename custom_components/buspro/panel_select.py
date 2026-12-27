@@ -9,8 +9,10 @@ from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DATA_BUSPRO_CONFIG
+from .helpers.dimmer import dimmer_settings_definitions
 from .helpers.entity import parse_device_address
 from .helpers.panel_settings import panel_settings_definitions
+from .pybuspro.devices.dimmer_settings import CURVES, dimming_curve_field
 from .pybuspro.devices.panel_settings import (
     BUTTON_MODES,
     COLORS,
@@ -78,7 +80,32 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                         module,
                     )
                 )
+    entities.extend(_dimmer_curve_selects(module, hass, config_entry))
     async_add_entities(entities)
+
+
+def _dimmer_curve_selects(module, hass, config_entry):
+    entities = []
+    curve_options = {label: code for code, label in CURVES.items()}
+    for address, (channel_count, device_info) in dimmer_settings_definitions(
+        hass, config_entry
+    ).items():
+        settings = module.get_dimmer_settings(
+            parse_device_address(address), channel_count
+        )
+        for channel in range(1, channel_count + 1):
+            entities.append(
+                BusproDimmerSettingSelect(
+                    settings,
+                    address,
+                    dimming_curve_field(channel),
+                    f"Channel {channel} dimming curve",
+                    curve_options,
+                    device_info,
+                    module,
+                )
+            )
+    return entities
 
 
 class BusproPanelSettingSelect(SelectEntity):
@@ -87,6 +114,7 @@ class BusproPanelSettingSelect(SelectEntity):
     _attr_entity_category = EntityCategory.CONFIG
     _attr_has_entity_name = True
     _attr_should_poll = False
+    _device_label = "Panel"
 
     def __init__(self, settings, address, field, name, options, device_info, module):
         self._settings = settings
@@ -127,12 +155,18 @@ class BusproPanelSettingSelect(SelectEntity):
 
     async def async_select_option(self, option):
         if not self._settings.loaded(self._field):
-            raise HomeAssistantError("Panel settings have not been read yet")
+            raise HomeAssistantError(f"{self._device_label} settings have not been read yet")
         try:
             ok = await self._settings.write(self._field, self._options_by_label[option])
         except (KeyError, ValueError) as err:
             raise HomeAssistantError(f"Invalid option {option!r}") from err
         if not ok:
             raise HomeAssistantError(
-                f"Panel did not confirm the new {self._attr_name.lower()}"
+                f"{self._device_label} did not confirm the new {self._attr_name.lower()}"
             )
+
+
+class BusproDimmerSettingSelect(BusproPanelSettingSelect):
+    """One per-channel option list stored in a dimmer."""
+
+    _device_label = "Dimmer"

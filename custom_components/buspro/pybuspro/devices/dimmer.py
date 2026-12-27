@@ -11,8 +11,9 @@ from ..helpers.enums import OperateCode
 class DimmerDiagnostics(Device):
     """Shared status and configuration reader for one dimmer module."""
 
-    def __init__(self, buspro, device_address, channel_count):
+    def __init__(self, buspro, device_address, channel_count, read_limits=True):
         super().__init__(buspro, device_address)
+        self.read_limits = read_limits
         self._channel_count = channel_count
         self._minimum_brightness = None
         self._maximum_brightness = [None] * channel_count
@@ -29,6 +30,8 @@ class DimmerDiagnostics(Device):
             self._online = True
             self._last_online_response = time.monotonic()
         if telegram.operate_code == OperateCode.ReadLimitOfEveryChannelResponse:
+            if not self.read_limits:
+                return
             if len(payload) < self._channel_count + 1:
                 return
             self._minimum_brightness = payload[0]
@@ -56,8 +59,9 @@ class DimmerDiagnostics(Device):
             self._call_device_updated()
         await self._send_query(OperateCode.IsDeviceOnline)
         await asyncio.sleep(1)
-        await self._send_query(OperateCode.ReadLimitOfEveryChannel)
-        await asyncio.sleep(1)
+        if self.read_limits:
+            await self._send_query(OperateCode.ReadLimitOfEveryChannel)
+            await asyncio.sleep(1)
         await self._send_query(OperateCode.ReadChannelLoadType)
 
     async def _refresh_loop(self):
