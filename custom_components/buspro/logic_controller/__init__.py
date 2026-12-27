@@ -1,6 +1,6 @@
-"""Shared helpers for HDL logic-controller entities."""
+"""HDL logic controllers (HDL-MCLog.431): discovery and shared coordinator."""
 
-from .entity import parse_device_address, registry_device_definitions
+from ..helpers.entity import parse_device_address, registry_device_definitions
 
 
 LOGIC_CONTROLLER_MODEL = "HDL-MCLog.431"

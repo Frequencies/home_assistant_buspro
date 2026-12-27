@@ -102,15 +102,14 @@ class DimmerSettingsSetupTest(unittest.TestCase):
         added = []
         entry = _Entry(devices)
         with patch(
-            "custom_components.buspro.helpers.dimmer.registry_device_definitions",
+            "custom_components.buspro.dimmer.registry_device_definitions",
             return_value=[],
         ), patch(
             "custom_components.buspro.helpers.sensor_settings.registry_device_definitions",
             return_value=[],
         ), patch(
-            "custom_components.buspro.helpers.panel_settings.registry_device_definitions",
+            "custom_components.buspro.panel.registry_device_definitions",
             return_value=[],
-            create=True,
         ):
             if platform == "number":
                 added.extend(

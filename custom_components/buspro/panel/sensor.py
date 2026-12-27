@@ -8,9 +8,11 @@ same data HDL Buspro Setup Tool shows.
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.const import EntityCategory
 
-from .helpers.entity import parse_device_address
-from .helpers.panel_settings import panel_settings_definitions
-from .pybuspro.devices.panel_settings import BUTTON_MODES
+from ..helpers.entity import parse_device_address
+from . import panel_definitions, panel_settings_definitions
+from ..pybuspro.devices.panel_settings import BUTTON_MODES
+from ..const import DOMAIN
+from ..helpers.actions import decode_action
 
 
 def panel_button_entities(module, hass, config_entry):
@@ -84,3 +86,77 @@ class BusproPanelButtonSensor(SensorEntity):
             attributes["target_count"] = len(targets)
             attributes["targets"] = targets
         return attributes
+
+
+class BusproPanelLastActionSensor(SensorEntity):
+    """Readable summary of the most recent command transmitted by a panel."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Last action"
+    _attr_should_poll = False
+
+    def __init__(
+        self, hass, buspro, device_address, address, device_info, settings_lookup=None
+    ):
+        self._hass = hass
+        self._buspro = buspro
+        self._device_address = device_address
+        self._settings_lookup = settings_lookup
+        self._telegram_cb = self._handle_telegram
+        self._attr_unique_id = f"{DOMAIN}-{address}-last-action"
+        self._attr_device_info = device_info
+
+    async def async_added_to_hass(self):
+        """Subscribe to telegrams involving this physical panel."""
+        await super().async_added_to_hass()
+        self._buspro.register_telegram_received_device_cb(
+            self._telegram_cb, self._device_address
+        )
+
+    async def async_will_remove_from_hass(self):
+        """Unsubscribe from panel telegrams."""
+        self._buspro.unregister_telegram_received_device_cb(
+            self._telegram_cb, self._device_address
+        )
+        await super().async_will_remove_from_hass()
+
+    def _handle_telegram(self, telegram):
+        if tuple(telegram.source_address or ()) != self._device_address:
+            return
+        decoded = decode_action(
+            telegram,
+            self._hass,
+            self._settings_lookup(self._device_address)
+            if self._settings_lookup
+            else None,
+        )
+        if decoded is None:
+            return
+        event_type, attributes = decoded
+        self._attr_native_value = attributes["summary"]
+        self._attr_extra_state_attributes = {
+            "action_type": event_type,
+            **attributes,
+        }
+        self.async_write_ha_state()
+
+
+def panel_sensors(hass, module, config_entry):
+    """Create the last-action sensor and the button sensors of every panel."""
+    entities = []
+    for address, (_name, _button_count, device_info) in panel_definitions(
+        hass, config_entry
+    ).items():
+        device_address = tuple(int(part) for part in address.split("."))
+        entities.append(
+            BusproPanelLastActionSensor(
+                hass,
+                module.hdl,
+                device_address,
+                address,
+                device_info,
+                settings_lookup=module.find_panel_settings,
+            )
+        )
+    entities.extend(panel_button_entities(module, hass, config_entry))
+    return entities

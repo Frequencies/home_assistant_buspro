@@ -45,11 +45,23 @@ class PanelActionButtonTest(unittest.TestCase):
         patcher = patch.dict(sys.modules, _stubs())
         patcher.start()
         self.addCleanup(patcher.stop)
-        sys.modules.pop("custom_components.buspro.event", None)
-        self.addCleanup(sys.modules.pop, "custom_components.buspro.event", None)
+        import homeassistant.const as ha_const
+
+        if not hasattr(ha_const, "EntityCategory"):
+            ha_const.EntityCategory = enum.Enum("EntityCategory", "CONFIG DIAGNOSTIC")
+            self.addCleanup(delattr, ha_const, "EntityCategory")
         import importlib
 
-        self.event = importlib.import_module("custom_components.buspro.event")
+        # Re-import so the entity classes bind to the stubbed HA modules.
+        for attr, name in (
+            ("actions", "helpers.actions"),
+            ("panel_event", "panel.event"),
+            ("panel_sensor", "panel.sensor"),
+        ):
+            full = f"custom_components.buspro.{name}"
+            sys.modules.pop(full, None)
+            self.addCleanup(sys.modules.pop, full, None)
+            setattr(self, attr, importlib.import_module(full))
         from custom_components.buspro.pybuspro.helpers.enums import OperateCode
 
         self.OperateCode = OperateCode
@@ -64,7 +76,7 @@ class PanelActionButtonTest(unittest.TestCase):
 
     def test_unique_button_is_reported_with_its_name(self):
         settings = _Settings({(2, 5, 4): [(1, None)]}, {1: "Люстра"})
-        event_type, attrs = self.event._decode_action(
+        event_type, attrs = self.actions.decode_action(
             self._telegram((2, 5), 4, 100), None, settings
         )
         self.assertEqual(event_type, "channel_on")
@@ -77,14 +89,14 @@ class PanelActionButtonTest(unittest.TestCase):
 
     def test_two_action_mode_reports_the_action(self):
         settings = _Settings({(2, 5, 5): [(1, "long_press")]}, {1: "Люстра"})
-        _type, attrs = self.event._decode_action(
+        _type, attrs = self.actions.decode_action(
             self._telegram((2, 5), 5, 0), None, settings
         )
         self.assertEqual(attrs["button_action"], "long_press")
 
     def test_shared_output_lists_every_button_only(self):
         settings = _Settings({(2, 5, 4): [(1, None), (2, None)]}, {1: "A", 2: "B"})
-        _type, attrs = self.event._decode_action(
+        _type, attrs = self.actions.decode_action(
             self._telegram((2, 5), 4, 100), None, settings
         )
         self.assertEqual(attrs["buttons"], [1, 2])
@@ -93,7 +105,7 @@ class PanelActionButtonTest(unittest.TestCase):
 
     def test_no_match_or_no_settings_changes_nothing(self):
         for settings in (None, _Settings({}, {})):
-            _type, attrs = self.event._decode_action(
+            _type, attrs = self.actions.decode_action(
                 self._telegram((2, 5), 4, 100), None, settings
             )
             for key in ("button", "buttons", "button_name", "button_action"):
@@ -101,7 +113,7 @@ class PanelActionButtonTest(unittest.TestCase):
 
     def test_button_without_a_name(self):
         settings = _Settings({(2, 5, 4): [(1, None)]}, {})
-        _type, attrs = self.event._decode_action(
+        _type, attrs = self.actions.decode_action(
             self._telegram((2, 5), 4, 100), None, settings
         )
         self.assertEqual(attrs["button"], 1)
@@ -115,7 +127,7 @@ class PanelActionButtonTest(unittest.TestCase):
             lookups.append(address)
             return settings
 
-        sensor = self.event.BusproPanelLastActionSensor(
+        sensor = self.panel_sensor.BusproPanelLastActionSensor(
             None, MagicMock(), (2, 103), "2.103", None, settings_lookup=lookup
         )
         sensor.async_write_ha_state = MagicMock()
@@ -124,7 +136,7 @@ class PanelActionButtonTest(unittest.TestCase):
         self.assertEqual(sensor._attr_extra_state_attributes["button_name"], "Люстра")
         self.assertEqual(sensor._attr_native_value, "HDL Buspro 2.5, channel 4: on")
 
-        action = self.event.BusproPanelActionEvent(
+        action = self.panel_event.BusproPanelActionEvent(
             None, MagicMock(), (2, 103), "2.103", None, settings_lookup=lookup
         )
         action._trigger_event = MagicMock()
@@ -134,7 +146,7 @@ class PanelActionButtonTest(unittest.TestCase):
         self.assertEqual((event_type, attrs["button"]), ("channel_off", 1))
 
         # Without a lookup (panel models without settings) nothing is added.
-        plain = self.event.BusproPanelLastActionSensor(
+        plain = self.panel_sensor.BusproPanelLastActionSensor(
             None, MagicMock(), (2, 103), "2.103", None
         )
         plain.async_write_ha_state = MagicMock()
@@ -142,7 +154,7 @@ class PanelActionButtonTest(unittest.TestCase):
         self.assertNotIn("button", plain._attr_extra_state_attributes)
 
     def _button(self, number, settings):
-        entity = self.event.BusproPanelButtonEvent(
+        entity = self.panel_event.BusproPanelButtonEvent(
             MagicMock(),
             (2, 103),
             "2.103",
@@ -185,7 +197,7 @@ class PanelActionButtonTest(unittest.TestCase):
             {(2, 5, 1): [(2, None)], (2, 5, 2): [(2, None)]}, {}
         )
         button = self._button(2, settings)
-        with patch.object(self.event.time, "monotonic") as clock:
+        with patch.object(self.panel_event.time, "monotonic") as clock:
             clock.return_value = 100.0
             button._handle_telegram(self._telegram((2, 5), 1, 0))
             clock.return_value = 100.05
@@ -237,7 +249,7 @@ class PanelActionButtonTest(unittest.TestCase):
         button._trigger_event.assert_not_called()
 
     def test_logic_controller_decoding_is_unaffected(self):
-        _type, attrs = self.event._decode_action(
+        _type, attrs = self.actions.decode_action(
             self._telegram((2, 5), 4, 100), None
         )
         self.assertNotIn("button", attrs)

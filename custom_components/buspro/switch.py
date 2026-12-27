@@ -20,7 +20,7 @@ from .helpers.entity import (
     parse_device_address,
     sync_registry_enabled_state,
 )
-from .helpers.panel_settings import panel_settings_definitions
+from .panel import panel_settings_definitions
 from .helpers.sensor_settings import sensor_settings_definitions
 from .pybuspro.devices.panel_settings import (
     BROADCAST_TEMPERATURE,

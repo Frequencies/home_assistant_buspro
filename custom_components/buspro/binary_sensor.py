@@ -15,13 +15,12 @@ from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
 )
 from homeassistant.const import (
-    CONF_NAME, 
-    CONF_DEVICES, 
-    CONF_ADDRESS, 
-    CONF_TYPE, 
-    CONF_DEVICE_CLASS, 
+    CONF_NAME,
+    CONF_DEVICES,
+    CONF_ADDRESS,
+    CONF_TYPE,
+    CONF_DEVICE_CLASS,
     CONF_SCAN_INTERVAL,
-    EntityCategory,
 )
 from homeassistant.core import callback
 from homeassistant.helpers.entity import generate_entity_id
@@ -43,7 +42,6 @@ from .const import (
     DEVICE_TYPE_MULTISENSOR,
     DEVICE_TYPE_UNIVERSAL_SWITCH,
 )
-from .helpers.dimmer import dimmer_diagnostic_definitions
 from .entity import BusproDeviceEntity
 from .helpers.entity import (
     catalog_sensor,
@@ -52,10 +50,8 @@ from .helpers.entity import (
     parse_device_address,
 )
 from .managed import managed_device_info
-from .helpers.logic_controller import (
-    logic_controller_coordinator,
-    logic_controller_definitions,
-)
+from .dimmer.binary_sensor import dimmer_connectivity_sensors
+from .logic_controller.binary_sensor import logic_controller_connectivity_sensors
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -177,124 +173,9 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     module = hass.data[DATA_BUSPRO_CONFIG]["entry_modules"][config_entry.entry_id]
     entities = _compound_binary_sensor_entities(hass, module)
     entities.extend(_managed_binary_sensor_entities(hass, module, config_entry))
-    entities.extend(_dimmer_connectivity_entities(hass, module, config_entry))
-    entities.extend(_logic_controller_connectivity_entities(hass, module, config_entry))
+    entities.extend(dimmer_connectivity_sensors(hass, module, config_entry))
+    entities.extend(logic_controller_connectivity_sensors(hass, module, config_entry))
     async_add_entities(entities)
-
-
-def _logic_controller_connectivity_entities(hass, module, config_entry):
-    """Create connectivity diagnostics for registered logic controllers."""
-    return [
-        BusproLogicControllerConnectivitySensor(
-            logic_controller_coordinator(module, address), address, device_info,
-            module=module,
-        )
-        for address, device_info in logic_controller_definitions(
-            hass, config_entry
-        ).items()
-    ]
-
-
-class BusproLogicControllerConnectivitySensor(BinarySensorEntity):
-    """Connectivity status of an HDL logic controller."""
-
-    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_has_entity_name = True
-    _attr_name = "Connectivity"
-    _attr_should_poll = False
-
-    def __init__(self, coordinator, address, device_info, module=None):
-        self._coordinator = coordinator
-        self._module = module
-        self._device_update_cb = None
-        self._attr_device_info = device_info
-        self._attr_unique_id = f"buspro-{address}-logic-connectivity"
-
-    async def async_added_to_hass(self):
-        await super().async_added_to_hass()
-
-        async def _updated(_device):
-            self.async_write_ha_state()
-
-        self._device_update_cb = _updated
-        self._coordinator.register_device_updated_cb(_updated)
-
-    async def async_will_remove_from_hass(self):
-        if self._device_update_cb is not None:
-            self._coordinator.unregister_device_updated_cb(
-                self._device_update_cb
-            )
-            self._device_update_cb = None
-        await super().async_will_remove_from_hass()
-
-    @property
-    def available(self):
-        connected = self._module.connected if self._module is not None else True
-        return connected and self._coordinator.online is not None
-
-    @property
-    def is_on(self):
-        return self._coordinator.online
-
-
-def _dimmer_connectivity_entities(hass, module, config_entry):
-    """Create device-connectivity diagnostics for supported dimmers."""
-    entities = []
-    for address, (channel_count, device_info) in dimmer_diagnostic_definitions(
-        hass, config_entry
-    ).items():
-        diagnostics = module.get_dimmer_diagnostics(
-            parse_device_address(address), channel_count
-        )
-        entities.append(
-            BusproDimmerConnectivitySensor(
-                hass, diagnostics, address, device_info, module=module,
-            )
-        )
-    return entities
-
-
-class BusproDimmerConnectivitySensor(BinarySensorEntity):
-    """Connectivity status reported by an HDL dimmer."""
-
-    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_has_entity_name = True
-    _attr_name = "Connectivity"
-    _attr_should_poll = False
-
-    def __init__(self, hass, diagnostics, address, device_info, module=None):
-        self._hass = hass
-        self._diagnostics = diagnostics
-        self._module = module
-        self._device_update_cb = None
-        self._attr_device_info = device_info
-        self._attr_unique_id = f"buspro-{address}-dimmer-connectivity"
-
-    async def async_added_to_hass(self):
-        await super().async_added_to_hass()
-
-        async def _updated(_device):
-            self.async_write_ha_state()
-
-        self._device_update_cb = _updated
-        self._diagnostics.register_device_updated_cb(_updated)
-
-    async def async_will_remove_from_hass(self):
-        if self._device_update_cb is not None:
-            self._diagnostics.unregister_device_updated_cb(self._device_update_cb)
-            self._device_update_cb = None
-        await super().async_will_remove_from_hass()
-
-    @property
-    def available(self):
-        connected = self._module.connected if self._module is not None else True
-        return connected and self._diagnostics.online is not None
-
-    @property
-    def is_on(self):
-        return self._diagnostics.online
 
 
 def _compound_binary_sensor_entities(hass, module):

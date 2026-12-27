@@ -92,11 +92,11 @@ class PanelSettingsSetupTest(unittest.TestCase):
             if not hasattr(ha_const, attr):
                 setattr(ha_const, attr, value)
                 self.addCleanup(delattr, ha_const, attr)
-        for name in ("number", "switch", "panel_select", "panel_buttons", "text"):
+        for name in ("number", "switch", "panel_select", "panel.sensor", "text"):
             full = f"custom_components.buspro.{name}"
             sys.modules.pop(full, None)
             self.addCleanup(sys.modules.pop, full, None)
-            setattr(self, name, importlib.import_module(full))
+            setattr(self, name.replace(".", "_"), importlib.import_module(full))
 
         self.settings = {}
         self.module = MagicMock(connected=True)
@@ -152,7 +152,7 @@ class PanelSettingsSetupTest(unittest.TestCase):
             "custom_components.buspro.helpers.sensor_settings.registry_device_definitions",
             return_value=[],
         ):
-            added = self.panel_buttons.panel_button_entities(
+            added = self.panel_sensor.panel_button_entities(
                 self.module, self.hass, _Entry([_device("2.103", "HDL-MP2B/TILE.48")])
             )
         self.assertEqual(

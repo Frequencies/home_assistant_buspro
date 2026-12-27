@@ -1,8 +1,8 @@
-"""Helpers shared by HDL dimmer diagnostic and settings platforms."""
+"""HDL dimmers: which configured devices support diagnostics and settings."""
 
 from ..const import CONF_MANAGED_DEVICES
 from ..catalog import DEVICE_CATALOG
-from .entity import registry_device_definitions
+from ..helpers.entity import registry_device_definitions
 from ..managed import managed_device_info
 
 
