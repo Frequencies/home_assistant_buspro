@@ -328,7 +328,7 @@ class BusproACClimate(_BusproClimateBase):
             _LOGGER.error("Unsupported AC hvac mode: %s", hvac_mode)
             return
 
-        await self._device.control_ac_status(control)
+        await self._async_send(self._device.control_ac_status(control))
         self.async_write_ha_state()
 
     async def async_set_temperature(self, **kwargs):
@@ -337,7 +337,7 @@ class BusproACClimate(_BusproClimateBase):
             return
         control = ControlPanelAC()
         control.normal_temperature = int(round(temperature))
-        await self._device.control_ac_temperature(control)
+        await self._async_send(self._device.control_ac_temperature(control))
         self.async_write_ha_state()
 
 
@@ -407,7 +407,7 @@ class BusproFloorHeatingClimate(_BusproClimateBase):
             preset_mode = PRESET_NONE
         control = ControlFloorHeatingStatus()
         control.mode = HA_PRESET_TO_HDL[preset_mode]
-        await self._device.control_heating_status(control)
+        await self._async_send(self._device.control_heating_status(control))
         self.async_write_ha_state()
 
     @property
@@ -455,7 +455,7 @@ class BusproFloorHeatingClimate(_BusproClimateBase):
             _LOGGER.error("Unsupported floor heating hvac mode: %s", hvac_mode)
             return
 
-        await self._device.control_heating_status(control)
+        await self._async_send(self._device.control_heating_status(control))
         self.async_write_ha_state()
 
     async def async_set_temperature(self, **kwargs):
@@ -480,5 +480,5 @@ class BusproFloorHeatingClimate(_BusproClimateBase):
         else:
             control.normal_temperature = target_temperature
 
-        await self._device.control_heating_status(control)
+        await self._async_send(self._device.control_heating_status(control))
         self.async_write_ha_state()

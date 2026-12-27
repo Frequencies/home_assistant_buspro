@@ -258,12 +258,12 @@ class BusproSwitch(BusproDeviceEntity, SwitchEntity):
         """Instruct the switch to turn on."""
         if not self._channel_enabled:
             raise HomeAssistantError("Buspro channel is not configured")
-        await self._device.set_on()
+        await self._async_send(self._device.set_on())
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs):
         """Instruct the switch to turn off."""
         if not self._channel_enabled:
             raise HomeAssistantError("Buspro channel is not configured")
-        await self._device.set_off()
+        await self._async_send(self._device.set_off())
         self.async_write_ha_state()

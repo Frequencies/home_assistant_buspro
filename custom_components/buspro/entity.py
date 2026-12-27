@@ -95,6 +95,24 @@ class BusproDeviceEntity:
             close()
         await super().async_will_remove_from_hass()
 
+    async def _async_send(self, command):
+        """Await a device command; one the device never confirms (only
+        possible with confirmation enabled) fails the Home Assistant action.
+        """
+        from homeassistant.exceptions import HomeAssistantError
+
+        from .pybuspro.devices.device import CommandNotConfirmed
+
+        try:
+            await command
+        except CommandNotConfirmed as err:
+            self._command_not_confirmed()
+            self.async_write_ha_state()
+            raise HomeAssistantError(str(err)) from err
+
+    def _command_not_confirmed(self):
+        """Drop optimistic state after an unconfirmed command."""
+
     @property
     def should_poll(self):
         """Buspro pushes state; polling is driven by our own timer."""

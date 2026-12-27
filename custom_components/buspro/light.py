@@ -202,7 +202,7 @@ class BusproLight(BusproDeviceEntity, RestoreEntity, LightEntity):
 
         self._optimistic_brightness = int(brightness / 100 * 255)
         self._optimistic_timeout = time.time() + max(2.0, running_time + 2.0)
-        await self._device.set_brightness(brightness, running_time)
+        await self._async_send(self._device.set_brightness(brightness, running_time))
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs):
@@ -212,8 +212,11 @@ class BusproLight(BusproDeviceEntity, RestoreEntity, LightEntity):
         running_time = self._transition_seconds(kwargs)
         self._optimistic_brightness = 0
         self._optimistic_timeout = time.time() + max(2.0, running_time + 2.0)
-        await self._device.set_off(running_time)
+        await self._async_send(self._device.set_off(running_time))
         self.async_write_ha_state()
+
+    def _command_not_confirmed(self):
+        self._optimistic_brightness = None
 
     def _transition_seconds(self, kwargs):
         """Return a Buspro-compatible transition duration."""

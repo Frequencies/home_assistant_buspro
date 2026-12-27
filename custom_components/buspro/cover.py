@@ -109,36 +109,36 @@ class BusproCover(BusproDeviceEntity, CoverEntity):
 
     async def async_open_cover(self, **kwargs):
         if self._invert:
-            await self._device.close_cover()
+            await self._async_send(self._device.close_cover())
         else:
-            await self._device.open_cover()
+            await self._async_send(self._device.open_cover())
         self.async_write_ha_state()
 
     async def async_close_cover(self, **kwargs):
         if self._invert:
-            await self._device.open_cover()
+            await self._async_send(self._device.open_cover())
         else:
-            await self._device.close_cover()
+            await self._async_send(self._device.close_cover())
         self.async_write_ha_state()
 
     async def async_stop_cover(self, **kwargs):
-        await self._device.stop_cover()
+        await self._async_send(self._device.stop_cover())
         self.async_write_ha_state()
 
     async def async_open_cover_tilt(self, **kwargs):
         if self._invert:
-            await self._device.close_cover_tilt()
+            await self._async_send(self._device.close_cover_tilt())
         else:
-            await self._device.open_cover_tilt()
+            await self._async_send(self._device.open_cover_tilt())
         self.async_write_ha_state()
 
     async def async_close_cover_tilt(self, **kwargs):
         if self._invert:
-            await self._device.open_cover_tilt()
+            await self._async_send(self._device.open_cover_tilt())
         else:
-            await self._device.close_cover_tilt()
+            await self._async_send(self._device.close_cover_tilt())
         self.async_write_ha_state()
 
     async def async_stop_cover_tilt(self, **kwargs):
-        await self._device.stop_cover_tilt()
+        await self._async_send(self._device.stop_cover_tilt())
         self.async_write_ha_state()

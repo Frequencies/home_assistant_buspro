@@ -14,6 +14,10 @@ def startup_read_delay(device_address, base=0.0, window=15.0):
     return base + jitter
 
 
+class CommandNotConfirmed(Exception):
+    """The device did not confirm a command within the configured retries."""
+
+
 class Device(object):
     def __init__(self, buspro, device_address, name=""):
         # device_address = (subnet_id, device_id, ...)
@@ -27,6 +31,10 @@ class Device(object):
         # this the loop may garbage-collect the task before it completes and a
         # state update or init read is silently dropped.
         self._pending_tasks = set()
+        # (timeout, retries) when commands wait for the device's response.
+        self._confirmation = None
+        self._confirmation_waiters = []
+        self._confirmation_cb_registered = False
 
     def _spawn(self, coro):
         task = asyncio.ensure_future(coro)
@@ -85,6 +93,70 @@ class Device(object):
         """Release loop tasks held by this device. Subclasses also detach bus
         callbacks."""
         self._cancel_pending_tasks()
+        if self._confirmation_cb_registered:
+            self._confirmation_cb_registered = False
+            try:
+                self.unregister_telegram_received_cb(self._confirmation_telegram_cb)
+            except ValueError:
+                pass
+
+    def configure_confirmation(self, enabled=False, timeout=5.0, retries=3):
+        """Make commands wait until the device confirms them.
+
+        When enabled, a command whose response telegram does not arrive
+        within ``timeout`` seconds is sent again, up to ``retries`` more
+        times; then ``CommandNotConfirmed`` is raised. Disabled (the
+        default), commands are sent once without waiting.
+        """
+        if not enabled:
+            self._confirmation = None
+            return
+        self._confirmation = (max(0.1, float(timeout)), max(0, int(retries)))
+        if not self._confirmation_cb_registered:
+            self._confirmation_cb_registered = True
+            self.register_telegram_received_cb(self._confirmation_telegram_cb)
+
+    @property
+    def confirmation_enabled(self):
+        return self._confirmation is not None
+
+    async def _send_confirmed(self, description, send, matches):
+        """Run ``send``; with confirmation enabled, wait for a telegram from
+        this device for which ``matches(telegram)`` is true, resending on
+        timeout.
+
+        The waiter is registered before sending so a fast reply is not lost.
+        """
+        if self._confirmation is None:
+            await send()
+            return
+        timeout, retries = self._confirmation
+        attempts = retries + 1
+        for _attempt in range(attempts):
+            waiter = (matches, asyncio.get_running_loop().create_future())
+            self._confirmation_waiters.append(waiter)
+            try:
+                await send()
+                await asyncio.wait_for(waiter[1], timeout)
+                return
+            except asyncio.TimeoutError:
+                continue
+            finally:
+                self._confirmation_waiters.remove(waiter)
+        raise CommandNotConfirmed(
+            f"{self._name or self._device_address} did not confirm {description} "
+            f"(sent {attempts} times, waited {timeout:g} s each)"
+        )
+
+    def _confirmation_telegram_cb(self, telegram):
+        if not self._confirmation_waiters:
+            return
+        source = telegram.source_address
+        if source is None or tuple(source)[:2] != tuple(self._device_address)[:2]:
+            return
+        for matches, future in tuple(self._confirmation_waiters):
+            if not future.done() and matches(telegram):
+                future.set_result(telegram)
 
     def _call_read_current_status_of_channels(self, run_from_init=False):
 

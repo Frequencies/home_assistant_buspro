@@ -113,14 +113,27 @@ class Climate(Device):
         req.subnet_id, req.device_id = self._device_address
         req.command = 3
         req.mode = panel_status.status if panel_status.status is not None else panel_status.mode
-        await req.send()
+        await self._send_confirmed("AC status", req.send, self._ac_confirmation(3))
 
     async def control_ac_temperature(self, panel_status: ControlPanelAC):
         req = _ControlPanelAC(self._buspro)
         req.subnet_id, req.device_id = self._device_address
         req.command = 4
         req.mode = panel_status.normal_temperature
-        await req.send()
+        await self._send_confirmed("AC temperature", req.send, self._ac_confirmation(4))
+
+    @staticmethod
+    def _ac_confirmation(command):
+        def matches(telegram):
+            payload = telegram.payload
+            return (
+                telegram.operate_code == OperateCode.ControlPanelACResponse
+                and payload is not None
+                and len(payload) >= 2
+                and payload[0] == command
+            )
+
+        return matches
 
     def _call_read_current_panel_status(self, run_from_init=False):
         async def read_current_panel_status():
@@ -315,17 +328,58 @@ class FloorHeating(Device):
             await req.send()
 
     async def control_heating_status(self, floor_heating_status: ControlFloorHeatingStatus):
+        """Read the current status, then write it back with the requested
+        changes applied (the write is sent from the read response).
+
+        With confirmation enabled this waits for the device's control
+        response, repeating the read and write on timeout.
+        """
+        await self._send_confirmed(
+            "floor heating status",
+            lambda: self._start_heating_control(floor_heating_status),
+            self._is_heating_confirmation,
+        )
+
+    def _is_heating_confirmation(self, telegram):
+        payload = telegram.payload
+        if payload is None:
+            return False
+        if self._device_type == FloorHeatingDeviceType.Module:
+            return (
+                telegram.operate_code == OperateCode.ControlFloorHeatingModuleStatusResponse
+                and len(payload) >= 10
+                and (self._channel_number is None or payload[0] == self._channel_number)
+            )
+        return (
+            telegram.operate_code == OperateCode.ControlFloorHeatingStatusResponse
+            and len(payload) >= 8
+            and payload[0] == SuccessOrFailure.Success.value[0]
+        )
+
+    async def _start_heating_control(self, floor_heating_status):
+        # A retry must not leave the previous attempt's read callback behind:
+        # a late read response would then trigger a second write.
+        for callback in (
+            self._telegram_received_control_module_cb,
+            self._telegram_received_control_dlp_cb,
+        ):
+            try:
+                self.unregister_telegram_received_cb(callback, floor_heating_status)
+            except ValueError:
+                pass
+        # The read drives the write, so it must not be dropped as a repeat
+        # of a recent status read.
         if self._device_type == FloorHeatingDeviceType.Module:
             self.register_telegram_received_cb(self._telegram_received_control_module_cb, floor_heating_status)
             req = _ReadFloorHeatingModuleStatus(self._buspro)
             req.subnet_id, req.device_id = self._device_address
             req.channel_number = self._channel_number
-            await req.send()
+            await req.send(dedup=False)
         else:
             self.register_telegram_received_cb(self._telegram_received_control_dlp_cb, floor_heating_status)
             req = _ReadFloorHeatingStatus(self._buspro)
             req.subnet_id, req.device_id = self._device_address
-            await req.send()
+            await req.send(dedup=False)
 
     def _telegram_received_control_dlp_cb(self, telegram, floor_heating_status):
         if telegram.operate_code != OperateCode.ReadFloorHeatingStatusResponse:

@@ -67,18 +67,10 @@ async def async_setup_platform(hass, config, async_add_entites, discovery_info=N
 
         switch = Switch(hdl, device_address, channel_number, name)
 
-        # Pass confirmation configuration to device
-        switch.enable_confirmation = device_config.get(
-            CONF_ENABLE_CONFIRMATION,
-            DEFAULT_ENABLE_CONFIRMATION
-        )
-        switch.confirmation_timeout = device_config.get(
-            CONF_CONFIRMATION_TIMEOUT,
-            DEFAULT_CONFIRMATION_TIMEOUT
-        )
-        switch.confirmation_retries = device_config.get(
-            CONF_CONFIRMATION_RETRIES,
-            DEFAULT_CONFIRMATION_RETRIES
+        switch.configure_confirmation(
+            enabled=device_config.get(CONF_ENABLE_CONFIRMATION, DEFAULT_ENABLE_CONFIRMATION),
+            timeout=device_config.get(CONF_CONFIRMATION_TIMEOUT, DEFAULT_CONFIRMATION_TIMEOUT),
+            retries=device_config.get(CONF_CONFIRMATION_RETRIES, DEFAULT_CONFIRMATION_RETRIES),
         )
 
         object_id = device_config[CONF_OBJECT_ID]

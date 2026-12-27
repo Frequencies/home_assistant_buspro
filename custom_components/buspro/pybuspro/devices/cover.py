@@ -75,7 +75,19 @@ class Cover(Device):
         gc.subnet_id, gc.device_id = self._device_address
         gc.operate_code = OperateCode.CurtainSwitchControl
         gc.payload = [channel, command]
-        await gc.send()
+
+        def matches(telegram):
+            payload = telegram.payload
+            return (
+                telegram.operate_code == OperateCode.CurtainSwitchControlResponse
+                and payload is not None
+                and len(payload) >= 1
+                and payload[0] == channel
+            )
+
+        await self._send_confirmed(
+            f"curtain channel {channel} command {command}", gc.send, matches
+        )
 
     def _call_read_status(self, run_from_init=False):
         async def read_current_state():

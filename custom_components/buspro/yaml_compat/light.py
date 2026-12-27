@@ -94,18 +94,10 @@ async def async_setup_platform(hass, config, async_add_entites, discovery_info=N
             ack_retry_enabled=ack_retry_enabled,
         )
 
-        # Pass confirmation configuration to device
-        light.enable_confirmation = device_config.get(
-            CONF_ENABLE_CONFIRMATION,
-            DEFAULT_ENABLE_CONFIRMATION
-        )
-        light.confirmation_timeout = device_config.get(
-            CONF_CONFIRMATION_TIMEOUT,
-            DEFAULT_CONFIRMATION_TIMEOUT
-        )
-        light.confirmation_retries = device_config.get(
-            CONF_CONFIRMATION_RETRIES,
-            DEFAULT_CONFIRMATION_RETRIES
+        light.configure_confirmation(
+            enabled=device_config.get(CONF_ENABLE_CONFIRMATION, DEFAULT_ENABLE_CONFIRMATION),
+            timeout=device_config.get(CONF_CONFIRMATION_TIMEOUT, DEFAULT_CONFIRMATION_TIMEOUT),
+            retries=device_config.get(CONF_CONFIRMATION_RETRIES, DEFAULT_CONFIRMATION_RETRIES),
         )
 
         object_id = device_config[CONF_OBJECT_ID]

@@ -114,6 +114,9 @@ class BusproFan(BusproDeviceEntity, RestoreEntity, FanEntity):
     async def async_update(self, *args):
         await self._device.read_status()
 
+    def _command_not_confirmed(self):
+        self._optimistic_percentage = None
+
     @property
     def percentage(self) -> Optional[int]:
         # Non-dimmable fans are on/off only; HA expects no percentage.
@@ -164,7 +167,7 @@ class BusproFan(BusproDeviceEntity, RestoreEntity, FanEntity):
         brightness = max(0, min(100, int(percentage)))
         self._optimistic_percentage = brightness
         self._optimistic_timeout = time.time() + 2.0
-        await self._device.set_brightness(brightness, self._running_time)
+        await self._async_send(self._device.set_brightness(brightness, self._running_time))
         self.async_write_ha_state()
 
     async def async_turn_on(
@@ -185,11 +188,11 @@ class BusproFan(BusproDeviceEntity, RestoreEntity, FanEntity):
 
         self._optimistic_percentage = brightness
         self._optimistic_timeout = time.time() + 2.0
-        await self._device.set_brightness(brightness, self._running_time)
+        await self._async_send(self._device.set_brightness(brightness, self._running_time))
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs):
         self._optimistic_percentage = 0
         self._optimistic_timeout = time.time() + 2.0
-        await self._device.set_off(self._running_time)
+        await self._async_send(self._device.set_off(self._running_time))
         self.async_write_ha_state()

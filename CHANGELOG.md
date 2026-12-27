@@ -14,6 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   do not have, so climate entities failed to load there. Both the old and the
   `native_*` names are now provided; 2026.12 and later use the native ones
   without a deprecation warning.
+- **The YAML options `enable_confirmation`, `confirmation_timeout` and
+  `confirmation_retries` now work.** They were stored on the devices but
+  never read. With confirmation enabled, a light, switch, fan, cover or
+  climate command waits for the device's response, is resent on timeout,
+  and the action fails with an error if the device never confirms. Off by
+  default; nothing changes for configurations that do not set it.
+- **Floor heating changes made less than 4 seconds apart are no longer
+  lost.** A change first reads the current status and writes it back from
+  the reply; that read was dropped as a repeat of a recent read, so the
+  write was never sent.
 
 ### Changed
 

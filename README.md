@@ -138,6 +138,18 @@ light:
 - `confirmation_timeout` (float, default: `5.0`) — Timeout in seconds (0.1-60)
 - `confirmation_retries` (integer, default: `3`) — Retry count (0-10)
 
+**Behavior:**
+- A command counts as confirmed when the device sends its response for it:
+  the channel response with success for lights, switches and fans, the
+  curtain response for the commanded channel for covers, and the control
+  response for AC panels and floor heating.
+- Without a response within `confirmation_timeout`, the command is sent
+  again, up to `confirmation_retries` more times. If it is still not
+  confirmed, the action fails with an error in Home Assistant and the entity
+  goes back to the last state the device reported.
+- Available for YAML-configured `light`, `switch`, `cover`, `fan` and
+  `climate` devices. Devices added in the UI do not have these options.
+
 **Recommended settings by device type:**
 - Relay/Switch/Light: `timeout: 5.0`, `retries: 3`
 - Cover/Curtain: `timeout: 10.0`, `retries: 2` (mechanical, slower)
