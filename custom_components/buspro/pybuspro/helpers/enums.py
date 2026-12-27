@@ -218,6 +218,12 @@ class OperateCode(Enum):
     ReadPanelButtonNameResponse = b'\xE0\x05'
     PanelBeginWrite = b'\x35\x4D'
     PanelBeginWriteResponse = b'\x35\x4E'
+    ReadGraniteParameterList = b'\x2F\x00'
+    ReadGraniteParameterListResponse = b'\x2F\x01'
+    ReadGraniteParameter = b'\x2F\x02'
+    ReadGraniteParameterResponse = b'\x2F\x03'
+    WriteGraniteParameter = b'\x2F\x04'
+    WriteGraniteParameterResponse = b'\x2F\x05'
 
     """
     # 

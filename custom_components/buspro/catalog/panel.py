@@ -17,6 +17,9 @@ PANEL_MODELS = {
     },
     "HDL-MPTL4C.48": {
         **_PANEL_TEMPERATURE_ONLY,
+        # Granite Display Panel: parameter protocol decoded from an HDL Buspro
+        # Setup Tool capture (see pybuspro/devices/granite/).
+        "granite_settings": {"profile": "granite"},
     },
     "HDL-MPTL4.460": {
         **_PANEL_TEMPERATURE_ONLY,

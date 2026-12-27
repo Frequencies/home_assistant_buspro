@@ -44,6 +44,7 @@ class BusproModule:
         self._sensor_settings = {}
         self._dimmer_settings = {}
         self._panel_settings = {}
+        self._granite_settings = {}
         self._logic_controllers = {}
         self._diagnostics = None  # Initialize diagnostics
         self.init_hdl()
@@ -150,6 +151,15 @@ class BusproModule:
             )
         return self._panel_settings[key]
 
+    def get_granite_settings(self, device_address):
+        """Return the shared configuration reader/writer for a Granite panel."""
+        from .pybuspro.devices import GraniteSettings
+
+        key = tuple(device_address)
+        if key not in self._granite_settings:
+            self._granite_settings[key] = GraniteSettings(self.hdl, key)
+        return self._granite_settings[key]
+
     def find_panel_settings(self, device_address):
         """The panel settings object for an address, or None if it has none."""
         return self._panel_settings.get(tuple(device_address))
@@ -231,6 +241,7 @@ class BusproModule:
                 self._sensor_settings,
                 self._dimmer_settings,
                 self._panel_settings,
+                self._granite_settings,
                 self._logic_controllers,
             ):
                 for device in collection.values():

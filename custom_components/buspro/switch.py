@@ -18,8 +18,9 @@ from .helpers.entity import (
     parse_device_address,
     sync_registry_enabled_state,
 )
-from .panel import panel_settings_definitions
+from .panel import granite_settings_definitions, panel_settings_definitions
 from .helpers.sensor_settings import sensor_settings_definitions
+from .pybuspro.devices import granite
 from .pybuspro.devices.panel import (
     BROADCAST_TEMPERATURE,
     ECO_MODE,
@@ -90,6 +91,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             )
     entities.extend(_sensor_settings_switches(module, hass, config_entry))
     entities.extend(_panel_settings_switches(module, hass, config_entry))
+    entities.extend(_granite_settings_switches(module, hass, config_entry))
     async_add_entities(entities)
 
 
@@ -151,6 +153,42 @@ def _panel_settings_switches(module, hass, config_entry):
             parse_device_address(address), button_count=spec["button_count"]
         )
         for field, name in PANEL_SETTING_SWITCHES:
+            entities.append(
+                BusproPanelSettingSwitch(
+                    settings, address, field, name, device_info, module
+                )
+            )
+    return entities
+
+
+GRANITE_SETTING_SWITCHES = (
+    (granite.ECO_MODE, "Eco mode"),
+    (granite.PROXIMITY_SENSING, "Proximity sensing"),
+    (granite.BROADCAST_TEMPERATURE, "Broadcast temperature"),
+    (granite.DISPLAY_HUMIDITY, "Display humidity"),
+    (granite.DISPLAY_TEMPERATURE, "Display indoor temperature"),
+    (granite.BROADCAST_VOLTAGE, "Broadcast voltage"),
+    (granite.SCREENSAVER_PASSWORD, "Screensaver password"),
+    (granite.UNIVERSAL_PASSWORD, "Universal password"),
+    *(
+        (granite.page_field(page), f"Page {page.replace('_', ' ')}")
+        for page in granite.PAGE_NAMES
+    ),
+    *(
+        (granite.scene_shortcut_field(number), f"Scene shortcut {number}")
+        for number in range(1, granite.SCENE_SHORTCUT_COUNT + 1)
+    ),
+)
+
+
+def _granite_settings_switches(module, hass, config_entry):
+    """On/off configuration options stored in Granite panels."""
+    entities = []
+    for address, (_spec, device_info) in granite_settings_definitions(
+        hass, config_entry
+    ).items():
+        settings = module.get_granite_settings(parse_device_address(address))
+        for field, name in GRANITE_SETTING_SWITCHES:
             entities.append(
                 BusproPanelSettingSwitch(
                     settings, address, field, name, device_info, module
