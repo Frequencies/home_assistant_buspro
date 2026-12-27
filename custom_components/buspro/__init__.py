@@ -77,11 +77,14 @@ ENTRY_PLATFORMS = [
     Platform.EVENT,
     Platform.FAN,
     Platform.NUMBER,
+    Platform.SELECT,
 ]
 
 SERVICE_BUSPRO_SEND_MESSAGE = "send_message"
 SERVICE_BUSPRO_ACTIVATE_SCENE = "activate_scene"
 SERVICE_BUSPRO_UNIVERSAL_SWITCH = "set_universal_switch"
+SERVICE_BUSPRO_SET_PANEL_BUTTON_TARGET = "set_panel_button_target"
+SERVICE_BUSPRO_CLEAR_PANEL_BUTTON_TARGET = "clear_panel_button_target"
 
 SERVICE_BUSPRO_ATTR_OPERATE_CODE = "operate_code"
 SERVICE_BUSPRO_ATTR_ADDRESS = "address"
@@ -126,6 +129,29 @@ SERVICE_BUSPRO_UNIVERSAL_SWITCH_SCHEMA = vol.Schema({
     vol.Required(SERVICE_BUSPRO_ATTR_ADDRESS): vol.Any([cv.positive_int]),
     vol.Required(SERVICE_BUSPRO_ATTR_SWITCH_NUMBER): vol.Any(cv.positive_int),
     vol.Required(SERVICE_BUSPRO_ATTR_STATUS): vol.Any(cv.positive_int),
+})
+
+_PANEL_ADDRESS = vol.All([cv.positive_int], vol.Length(min=2, max=2))
+_PANEL_ACTION = vol.In(["first", "second"])
+
+"""{ "address": [2,103], "button": 1, "action": "second", "position": 1,
+     "target_address": [2,5], "channel": 4, "level": 100 }"""
+SERVICE_BUSPRO_SET_PANEL_BUTTON_TARGET_SCHEMA = vol.Schema({
+    vol.Required(SERVICE_BUSPRO_ATTR_ADDRESS): _PANEL_ADDRESS,
+    vol.Required("button"): vol.All(cv.positive_int, vol.Range(min=1, max=8)),
+    vol.Optional("action", default="first"): _PANEL_ACTION,
+    vol.Optional("position"): vol.All(cv.positive_int, vol.Range(min=1, max=49)),
+    vol.Required("target_address"): _PANEL_ADDRESS,
+    vol.Required("channel"): vol.All(cv.positive_int, vol.Range(min=1, max=255)),
+    vol.Optional("level", default=100): vol.All(cv.positive_int, vol.Range(max=100)),
+})
+
+"""{ "address": [2,103], "button": 1, "action": "first", "position": 2 }"""
+SERVICE_BUSPRO_CLEAR_PANEL_BUTTON_TARGET_SCHEMA = vol.Schema({
+    vol.Required(SERVICE_BUSPRO_ATTR_ADDRESS): _PANEL_ADDRESS,
+    vol.Required("button"): vol.All(cv.positive_int, vol.Range(min=1, max=8)),
+    vol.Optional("action", default="first"): _PANEL_ACTION,
+    vol.Optional("position"): vol.All(cv.positive_int, vol.Range(min=1, max=49)),
 })
 
 COMPOUND_ENTITY_SCHEMA = vol.Schema({
@@ -412,6 +438,7 @@ class BusproModule:
         self._sensor_devices = {}
         self._dimmer_diagnostics = {}
         self._sensor_settings = {}
+        self._panel_settings = {}
         self._logic_controllers = {}
         self._diagnostics = None  # Initialize diagnostics
         self.init_hdl()
@@ -490,6 +517,17 @@ class BusproModule:
             )
         return self._sensor_settings[key]
 
+    def get_panel_settings(self, device_address, button_count=2):
+        """Return the shared configuration reader/writer for a smart panel."""
+        from .pybuspro.devices import PanelSettings
+
+        key = tuple(device_address)
+        if key not in self._panel_settings:
+            self._panel_settings[key] = PanelSettings(
+                self.hdl, key, button_count=button_count
+            )
+        return self._panel_settings[key]
+
     def get_logic_controller(self, device_address):
         """Return shared diagnostics for a physical logic controller."""
         from .pybuspro.devices import LogicControllerDiagnostics
@@ -565,6 +603,7 @@ class BusproModule:
                 self._sensor_devices,
                 self._dimmer_diagnostics,
                 self._sensor_settings,
+                self._panel_settings,
                 self._logic_controllers,
             ):
                 for device in collection.values():
@@ -617,6 +656,56 @@ class BusproModule:
             # service call does not leak a registered listener.
             universal_switch.close()
 
+    def _panel_settings_for_call(self, call):
+        from homeassistant.exceptions import HomeAssistantError
+
+        address = tuple(call.data[SERVICE_BUSPRO_ATTR_ADDRESS])
+        settings = self._panel_settings.get(address)
+        if settings is None or not settings.has_field(
+            "button_mode_%d" % call.data["button"]
+        ):
+            raise HomeAssistantError(
+                f"{address[0]}.{address[1]} is not a smart panel with settings "
+                f"or has no button {call.data['button']}"
+            )
+        return settings
+
+    async def _panel_target_call(self, call, operation):
+        from homeassistant.exceptions import HomeAssistantError
+        from .pybuspro.devices.panel_settings import FIRST_ACTION, SECOND_ACTION
+
+        settings = self._panel_settings_for_call(call)
+        action = SECOND_ACTION if call.data["action"] == "second" else FIRST_ACTION
+        try:
+            ok = await operation(settings, action)
+        except (ValueError, RuntimeError) as err:
+            raise HomeAssistantError(str(err)) from err
+        if not ok:
+            raise HomeAssistantError("The panel did not confirm the change")
+
+    async def service_set_panel_button_target(self, call):
+        data = call.data
+        await self._panel_target_call(
+            call,
+            lambda settings, action: settings.set_button_target(
+                data["button"],
+                action,
+                data.get("position"),
+                tuple(data["target_address"]),
+                data["channel"],
+                data["level"],
+            ),
+        )
+
+    async def service_clear_panel_button_target(self, call):
+        data = call.data
+        await self._panel_target_call(
+            call,
+            lambda settings, action: settings.clear_button_target(
+                data["button"], action, data.get("position")
+            ),
+        )
+
     def register_services(self, force=False):
         if force:
             self.unregister_services(self.hass)
@@ -641,12 +730,24 @@ class BusproModule:
             self.service_set_universal_switch,
             schema=SERVICE_BUSPRO_UNIVERSAL_SWITCH_SCHEMA)
 
+        """ panel button targets """
+        self.hass.services.async_register(
+            DOMAIN, SERVICE_BUSPRO_SET_PANEL_BUTTON_TARGET,
+            self.service_set_panel_button_target,
+            schema=SERVICE_BUSPRO_SET_PANEL_BUTTON_TARGET_SCHEMA)
+        self.hass.services.async_register(
+            DOMAIN, SERVICE_BUSPRO_CLEAR_PANEL_BUTTON_TARGET,
+            self.service_clear_panel_button_target,
+            schema=SERVICE_BUSPRO_CLEAR_PANEL_BUTTON_TARGET_SCHEMA)
+
     @staticmethod
     def unregister_services(hass: HomeAssistant):
         for service in (
             SERVICE_BUSPRO_ACTIVATE_SCENE,
             SERVICE_BUSPRO_SEND_MESSAGE,
             SERVICE_BUSPRO_UNIVERSAL_SWITCH,
+            SERVICE_BUSPRO_SET_PANEL_BUTTON_TARGET,
+            SERVICE_BUSPRO_CLEAR_PANEL_BUTTON_TARGET,
         ):
             if hass.services.has_service(DOMAIN, service):
                 hass.services.async_remove(DOMAIN, service)

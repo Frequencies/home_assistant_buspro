@@ -39,6 +39,7 @@ def ensure_homeassistant_stubs():
         FAN = 'fan'
         EVENT = 'event'
         NUMBER = 'number'
+        SELECT = 'select'
     ha_const.Platform = _Platform
 
     ha_core = types.ModuleType('homeassistant.core')

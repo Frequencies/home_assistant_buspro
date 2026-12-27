@@ -159,6 +159,7 @@ async def async_setup_platform(hass, config, async_add_entites, discovery_info=N
 async def async_setup_entry(hass, config_entry, async_add_entities):
     """Set up sensors generated from physical Buspro devices."""
     from .event import BusproPanelLastActionSensor, panel_definitions
+    from .panel_buttons import panel_button_entities
 
     module = hass.data[DATA_BUSPRO_CONFIG]["entry_modules"][config_entry.entry_id]
     entities = _compound_sensor_entities(hass, module)
@@ -178,6 +179,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                 device_info,
             )
         )
+    entities.extend(panel_button_entities(module, hass, config_entry))
     async_add_entities(entities)
 
 

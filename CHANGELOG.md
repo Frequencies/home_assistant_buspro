@@ -5,6 +5,52 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0-beta.1] - 2026-12-27
+
+### Added
+
+- **Smart-panel settings for the HDL TILE.48 panels** (MP2B and
+  MP4B captured; MP4S and MP4B-A share the family and are enabled without a
+  capture of their own), decoded from an HDL
+  Buspro Setup Tool capture and shown as configuration entities on the
+  device:
+  - numbers: indicator brightness (off / on / eco), eco mode delay
+    (10-99 s), temperature compensation (-8..+8 °C), backlight brightness
+    (0-10), long press (0.3-25.0 s) and double click (0.1-2.0 s) time, min
+    dimming brightness, proximity sensitivity, temperature broadcast target
+    subnet / device;
+  - switches: lock panel, eco mode, wake up and trigger, proximity sensing, broadcast
+    temperature;
+  - selects, per button: indicator RGB mode (no action / flash once / last
+    status) and on / off indicator color (black, red, green, blue, yellow,
+    cyan, magenta, white; other colors set in the Setup Tool show as
+    unknown).
+  Every write is preceded by the same `0x354D` prelude the Setup Tool sends,
+  waits for the panel's confirmation and is read back.
+- **Read-only button information on the same panels:** a diagnostic sensor
+  per button whose state is the button name and whose attributes list its
+  targets (subnet, device, channel, level, time; opcodes 0xE000-0xE005).
+  Names are decoded as Windows cp1251. The sensor also shows the button's
+  mode and how many targets that mode supports (Invalid 0, Combination 99,
+  Dblclick / Short-Long modes 49 per action, others 1); targets are not read
+  beyond that limit. For the two-action modes (Dblclick/Single,
+  Dblclick/Combined, Short/Long Press, Short Press/Long Jog) the second
+  action's targets (slots 50 and up) are read too and tagged with an
+  `action` (e.g. `short_press` / `long_press`).
+- **Services `buspro.set_panel_button_target` and
+  `buspro.clear_panel_button_target`** edit a panel button's targets (single
+  channel control: target module, channel, level) like the Setup Tool's Button
+  setting tab. `action` picks the first or second action of the two-action
+  modes (targets in slots 1-49 / 50-98); the first free position is used
+  unless `position` is given, and clearing one target moves the later ones
+  up. Every write waits for the panel's confirmation, then the button is read
+  back. The target time (Param 3) is kept when replacing and 0:00 for new
+  targets.
+- **Button mode select** per button (up to four) on the same panels: Invalid,
+  Single ON / OFF / ON/OFF, Combination ON / OFF / ON/OFF, Dblclick/Single,
+  Dblclick/Combined, Momentary, Short / Long Press, Short Press / Long Jog
+  (opcodes 0xE008-0xE00B).
+
 ## [3.7.0] - 2026-12-26
 
 ### Added
