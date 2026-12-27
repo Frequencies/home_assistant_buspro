@@ -11,6 +11,7 @@ from tests.bootstrap import ensure_homeassistant_stubs
 ensure_homeassistant_stubs()
 
 import custom_components.buspro as buspro_init  # noqa: E402
+from custom_components.buspro import services  # noqa: E402
 from custom_components.buspro.pybuspro.devices.panel_settings import (  # noqa: E402
     FIRST_ACTION,
     SECOND_ACTION,
@@ -44,7 +45,8 @@ class PanelTargetServiceTest(unittest.TestCase):
 
     def test_set_passes_arguments(self):
         asyncio.run(
-            self.module.service_set_panel_button_target(
+            services.async_set_panel_button_target(
+                self.module,
                 _call(
                     address=[2, 103],
                     button=1,
@@ -62,7 +64,8 @@ class PanelTargetServiceTest(unittest.TestCase):
 
     def test_clear_passes_arguments(self):
         asyncio.run(
-            self.module.service_clear_panel_button_target(
+            services.async_clear_panel_button_target(
+                self.module,
                 _call(address=[2, 103], button=2, action="first", position=3)
             )
         )
@@ -76,19 +79,20 @@ class PanelTargetServiceTest(unittest.TestCase):
             self.settings.clear_button_target.side_effect = error
             with self.assertRaises(_HomeAssistantError) as ctx:
                 asyncio.run(
-                    self.module.service_clear_panel_button_target(_call(**base))
+                    services.async_clear_panel_button_target(self.module, _call(**base))
                 )
             self.assertEqual(str(ctx.exception), str(error))
         self.settings.clear_button_target.side_effect = None
         self.settings.clear_button_target.return_value = False
         with self.assertRaises(_HomeAssistantError):
-            asyncio.run(self.module.service_clear_panel_button_target(_call(**base)))
+            asyncio.run(services.async_clear_panel_button_target(self.module, _call(**base)))
 
     def test_unknown_panel_or_button(self):
         for address, button in (([2, 99], 1), ([2, 103], 3)):
             with self.assertRaises(_HomeAssistantError):
                 asyncio.run(
-                    self.module.service_clear_panel_button_target(
+                    services.async_clear_panel_button_target(
+                        self.module,
                         _call(address=address, button=button, action="first")
                     )
                 )
