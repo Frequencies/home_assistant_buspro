@@ -132,6 +132,8 @@ climate:
 
 ---
 
+<a id="relay-devices"></a>
+
 ## Relay Devices
 
 Relay channels are on/off outputs for lighting, fans and other loads. Each
@@ -235,6 +237,8 @@ switch:
 
 ---
 
+<a id="dimmer-devices"></a>
+
 ## Dimmer Devices
 
 Dimmer channels set a brightness of 0-100 %. Each channel becomes a `light`
@@ -317,6 +321,8 @@ light:
 
 ---
 
+<a id="cover-devices"></a>
+
 ## Cover Devices
 
 Cover channels drive motorized curtains, blinds and shutters (open, close,
@@ -380,6 +386,8 @@ cover:
 
 ---
 
+<a id="fan-devices"></a>
+
 ## Fan Devices
 
 Fan outputs are dimmer or relay channels that drive a fan. A variable-speed
@@ -436,6 +444,8 @@ fan:
 ```
 
 ---
+
+<a id="climate-devices"></a>
 
 ## Climate Devices
 
@@ -521,6 +531,8 @@ climate:
 ```
 
 ---
+
+<a id="sensor-devices"></a>
 
 ## Sensor Devices
 
@@ -649,6 +661,8 @@ binary_sensor:
 
 ---
 
+<a id="binary-sensor-devices"></a>
+
 ## Binary Sensor Devices
 
 Dry contact modules report on/off inputs, such as door and window contacts.
@@ -732,6 +746,8 @@ binary_sensor:
 
 ---
 
+<a id="complex-multi-device-example"></a>
+
 ## Complex Multi-Device Example
 
 A complete device-centric configuration with several device types. The gateway
@@ -812,6 +828,8 @@ buspro:
 ```
 
 ---
+
+<a id="tips--best-practices"></a>
 
 ## Tips & Best Practices
 
