@@ -265,11 +265,11 @@ Registry entry.
 | `HDL-MDT04015.532` | 4 trailing-edge dimmer channels |
 | `HDL-MDT06015.433` | 6 trailing-edge dimmer channels |
 | `HDL-MDT06015.533` | 6 trailing-edge dimmer channels |
-| `HDL-MDLED0605.432` | 6 dimmer channels and diagnostics |
+| `HDL-MDLED0605.432` | 6 dimmer channels and diagnostics; settings per channel: low limit, high limit, max dimming, dimming curve |
 | `HDL-MRDA0610.432` | 6 ballast-control dimmer channels |
 | `HDL-MRDA0610.433` | 6 ballast-control dimmer channels |
 | `HDL-MHIOU.432`, `HDL-MHIOU-II.432` | 2 dimmer channels (1-2) and 10 relay channels (3-12) |
-| `SB-DN-DALI64` | Up to 64 DALI channels |
+| `SB-DN-DALI64` | Up to 64 DALI channels; settings per channel (disabled by default, enable the ones you use): low limit, high limit, fail level, power-on level |
 | `HDL-MS04.432` | 4 dry-contact channels |
 | `HDL-MS24.232` | 24 dry-contact channels |
 | `HDL-MSP02.4C` | Temperature, illuminance, motion; settings: PIR sensitivity, temperature and illuminance compensation, sensor enables, PIR LED, constant lighting |

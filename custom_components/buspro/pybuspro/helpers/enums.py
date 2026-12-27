@@ -88,6 +88,18 @@ class OperateCode(Enum):
     ModifyChannelLoadTypeResponse = b'\xF0\x15'
     ReadLimitOfEveryChannel = b'\xF0\x16'
     ReadLimitOfEveryChannelResponse = b'\xF0\x17'
+    # Dimmer channel limits / curve as used by HDL Buspro Setup Tool, decoded
+    # from captures on HDL-MDLED0605.432 (see devices/dimmer_settings.py).
+    WriteLimitOfEveryChannel = b'\xF0\x18'
+    WriteLimitOfEveryChannelResponse = b'\xF0\x19'
+    ReadMaxDimmingOfEveryChannel = b'\xF0\x20'
+    ReadMaxDimmingOfEveryChannelResponse = b'\xF0\x21'
+    WriteMaxDimmingOfEveryChannel = b'\xF0\x22'
+    WriteMaxDimmingOfEveryChannelResponse = b'\xF0\x23'
+    ReadDimmingCurve = b'\x18\x02'
+    ReadDimmingCurveResponse = b'\x18\x03'
+    WriteDimmingCurve = b'\x18\x04'
+    WriteDimmingCurveResponse = b'\x18\x05'
     ReadSafeguardTimeOfChannel = b'\xF0\x3F'
     ReadSafeguardTimeOfChannelResponse = b'\xF0\x40'
     ModifySafeguardTimeOfChannel = b'\xF0\x41'

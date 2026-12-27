@@ -43,7 +43,7 @@ from .const import (
     DATA_BUSPRO_CONFIG,
     DEVICE_TYPE_MULTISENSOR,
 )
-from .helpers.dimmer import dimmer_diagnostic_definitions
+from .helpers.dimmer import dimmer_diagnostic_definitions, dimmer_settings_definitions
 from .helpers.entity import (
     attach_entity_to_physical_device,
     catalog_sensor,
@@ -270,35 +270,45 @@ class BusproLogicControllerDiagnosticSensor(SensorEntity):
 def _dimmer_diagnostic_entities(hass, module, config_entry):
     """Create read-only configuration diagnostics for supported dimmers."""
     entities = []
+    # Dimmers with editable settings expose the limits as numbers instead.
+    configurable = {
+        address
+        for address, (blocks, _channels, _info) in dimmer_settings_definitions(
+            hass, config_entry
+        ).items()
+        if "low" in blocks
+    }
     for address, (channel_count, device_info) in dimmer_diagnostic_definitions(
         hass, config_entry
     ).items():
         device_address = parse_device_address(address)
         diagnostics = module.get_dimmer_diagnostics(device_address, channel_count)
-        entities.append(
-            BusproDimmerDiagnosticSensor(
-                hass,
-                diagnostics,
-                address,
-                "minimum_brightness",
-                "Minimum brightness",
-                device_info,
-                module=module,
-            )
-        )
-        for channel in range(1, channel_count + 1):
+        if address not in configurable:
             entities.append(
                 BusproDimmerDiagnosticSensor(
                     hass,
                     diagnostics,
                     address,
-                    "maximum_brightness",
-                    f"Channel {channel} maximum brightness",
+                    "minimum_brightness",
+                    "Minimum brightness",
                     device_info,
-                    channel,
                     module=module,
                 )
             )
+        for channel in range(1, channel_count + 1):
+            if address not in configurable:
+                entities.append(
+                    BusproDimmerDiagnosticSensor(
+                        hass,
+                        diagnostics,
+                        address,
+                        "maximum_brightness",
+                        f"Channel {channel} maximum brightness",
+                        device_info,
+                        channel,
+                        module=module,
+                    )
+                )
             entities.append(
                 BusproDimmerDiagnosticSensor(
                     hass,
