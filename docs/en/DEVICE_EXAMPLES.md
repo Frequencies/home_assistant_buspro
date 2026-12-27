@@ -3,54 +3,69 @@
 
 ---
 
-This guide provides practical UI and YAML configuration examples for all supported device types in the HDL Buspro integration.
+This guide gives UI and YAML examples for every device type of the HDL Buspro
+integration.
 
 **Table of Contents:**
-- [Command Confirmation (NEW!)](#command-confirmation--new)
+- [Configuration formats](#configuration-formats)
+- [Command confirmation](#command-confirmation)
 - [Relay Devices](#relay-devices)
 - [Dimmer Devices](#dimmer-devices)
-- [Cover Devices (Blinds/Shutters)](#cover-devices)
+- [Cover Devices](#cover-devices)
 - [Fan Devices](#fan-devices)
 - [Climate Devices](#climate-devices)
 - [Sensor Devices](#sensor-devices)
 - [Binary Sensor Devices](#binary-sensor-devices)
+- [Complex Multi-Device Example](#complex-multi-device-example)
+- [Tips & Best Practices](#tips--best-practices)
 
 ---
 
-## Command Confirmation (NEW!)
+<a id="configuration-formats"></a>
 
-### What is Command Confirmation?
+## Configuration formats
 
-Command confirmation ensures that device state changes are only reflected in Home Assistant **after** the physical device confirms receipt and execution of the command. This prevents UI desynchronization when commands are lost due to network interference.
+Add the gateway in the UI first (**Settings > Devices & services > Add
+integration > HDL Buspro**). Devices can then be added in three ways:
 
-**Without Confirmation:**
-- User clicks "Turn ON"
-- UI updates immediately (~5ms)
-- Device receives command after ~100ms
-- If device doesn't receive → UI shows wrong state
+- **UI** — **Configure > Add device**. Recommended for new devices.
+- **Device-centric YAML** — a `buspro: devices:` entry with `device_type` and
+  `channels`. It is set up exactly like a device added in the UI, with the
+  same entity IDs. See [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md).
+- **Platform YAML** (legacy) — `light:`, `switch:`, `sensor:` … entries with
+  `platform: buspro`, one entity per entry. Needed for the
+  [command confirmation](#command-confirmation) options.
 
-**With Confirmation:**
-- User clicks "Turn ON"  
-- System waits for device confirmation (~100-500ms)
-- Device confirms receipt and execution
-- UI updates only after confirmation
-- If device doesn't respond → explicit timeout error
+A channel whose name is empty (UI), or that is missing or has
+`enabled: false` (device-centric YAML), is created as a disabled entity.
 
-### Why You Need It
+Entity IDs of UI and device-centric devices are
+`<domain>.hdl_buspro_<device_type>_<subnet>_<device>_<channel>`, for example
+`switch.hdl_buspro_relay_1_10_1`. You can rename them in Home Assistant, or set
+`object_id` per channel in YAML.
 
-Enable confirmation for:
-- **Critical devices** - Emergency relays, main power switches
-- **Unreliable networks** - High interference, many collisions
-- **Automation dependencies** - Automations that need guaranteed state
-- **Safety-critical devices** - HVAC systems, floor heating
+---
 
-### Configuration Examples
+<a id="command-confirmation"></a>
 
-#### For a Critical Relay
+## Command confirmation
+
+With confirmation enabled, an action waits until the device answers the
+command. Without an answer within `confirmation_timeout` the command is sent
+again, up to `confirmation_retries` more times; then the action fails with an
+error and the entity returns to the last state the device reported. Without
+confirmation (the default) a command is sent once and Home Assistant shows the
+new state right away. See the [README](../../README.md#command-confirmation)
+for what counts as an answer.
+
+The options are available for platform YAML `light`, `switch`, `cover`, `fan`
+and `climate` devices.
+
+### For a Critical Relay
 
 ```yaml
 # configuration.yaml
-light:
+switch:
   - platform: buspro
     devices:
       "1.10.1":
@@ -60,22 +75,21 @@ light:
         confirmation_retries: 3
 ```
 
-#### For Multiple Critical Devices
+### For Multiple Critical Devices
 
 ```yaml
 # configuration.yaml
 light:
   - platform: buspro
     devices:
-      # Critical - confirm receipt
-      "1.10.1":
+      # Critical - wait for the dimmer to confirm
+      "1.5.1":
         name: "Main Ceiling Light"
         enable_confirmation: true
-      
-      # Non-critical - keep fast (default)
-      "1.10.2":
+
+      # Non-critical - default, no confirmation
+      "1.5.2":
         name: "Ambient Light"
-        # enable_confirmation defaults to false
 
 cover:
   - platform: buspro
@@ -91,6 +105,7 @@ climate:
     devices:
       - address: "3.1"
         name: "Living Room AC"
+        type: ac
         enable_confirmation: true
         confirmation_timeout: 5.0
         confirmation_retries: 3
@@ -101,8 +116,8 @@ climate:
 | Parameter | Type | Default | Range | Purpose |
 |-----------|------|---------|-------|---------|
 | `enable_confirmation` | boolean | `false` | `true`/`false` | Enable/disable confirmation |
-| `confirmation_timeout` | float | `5.0` | 0.1-60 seconds | Max wait for device response |
-| `confirmation_retries` | integer | `3` | 0-10 | Retry attempts on timeout |
+| `confirmation_timeout` | float | `5.0` | 0.1-60 seconds | Wait for each answer |
+| `confirmation_retries` | integer | `3` | 0-10 | Extra attempts after the first |
 
 ### Device Type Recommendations
 
@@ -113,61 +128,71 @@ climate:
 | Fan | 5.0s | 3 | Fast electronic device |
 | Cover/Curtain | 10.0s | 2 | Mechanical device, slower |
 | Climate AC | 5.0s | 3 | Electronic device |
-| Floor Heating | 5.0s | 3 | Electronic device |
-
-### UI Impact
-
-When confirmation is enabled:
-- **Latency:** 100-500ms delay (vs. 5-10ms without)
-- **Feedback:** Clear success/failure indication
-- **Reliability:** Guaranteed state synchronization
-
-When confirmation is disabled (default):
-- **Latency:** ~5-10ms (unchanged)
-- **Behavior:** Fire-and-forget (current behavior)
-- **Risk:** Silent command failures possible
+| Floor Heating | 5.0s | 3 | Reads the status before each change |
 
 ---
 
 ## Relay Devices
 
-Relay devices are simple on/off switches used for lighting, fans, and other binary loads.
+Relay channels are on/off outputs for lighting, fans and other loads. Each
+channel becomes a `switch` entity.
 
 **Supported Models:**
 - `HDL-MR0410.431` - 4 relay channels
 - `HDL-MR0810.432` - 8 relay channels
 - `HDL-MR1210.433` - 12 relay channels
 - `HDL-MR1610.433` - 16 relay channels
-- HDL high-power relay variants (MR0416, MR0816, MR1216, MR1616, MR0420C, etc.)
+- HDL high-power and high-current relay variants (MR0416, MR0816, MR1216, MR1616, MR0420C, etc.)
 
 ### UI Configuration Example
 
 **Steps:**
 1. Go to **Settings > Devices & services > HDL Buspro > Configure**
-2. Click **Add device**
-3. Select device type: **Relay**
-4. Select exact model: **HDL-MR0410.431** (4 channels)
-5. Enter Buspro address: `1.10`
-6. Enter device name: "Living Room Lights"
-7. Name the channels:
+2. Choose **Add device**
+3. Device type: **Relay**
+4. Device name: "Living Room Lights", Buspro address: `1.10`,
+   model: **HDL-MR0410.431**
+5. Name the channels:
    - Channel 1: "Ceiling Light"
    - Channel 2: "Table Lamp"
    - Channel 3: "Wall Sconce"
-   - Channel 4: "" (leave empty to disable)
-8. Click **Save**
+   - Channel 4: leave empty (disabled)
+6. Select **Submit**
 
 **Result:**
-- `light.living_room_lights_ceiling_light`
-- `light.living_room_lights_table_lamp`
-- `light.living_room_lights_wall_sconce`
+- `switch.hdl_buspro_relay_1_10_1` ("Ceiling Light")
+- `switch.hdl_buspro_relay_1_10_2` ("Table Lamp")
+- `switch.hdl_buspro_relay_1_10_3` ("Wall Sconce")
+- `switch.hdl_buspro_relay_1_10_4` (disabled)
 
 ### YAML Configuration Example
 
-**Entity-Centric (Individual files):**
+**Device-centric:**
 
 ```yaml
 # configuration.yaml
-light:
+buspro:
+  devices:
+    - address: "1.10"
+      name: "Living Room Lights"
+      model: "HDL-MR0410.431"
+      device_type: "relay"
+      channels:
+        - number: 1
+          name: "Ceiling Light"
+        - number: 2
+          name: "Table Lamp"
+        - number: 3
+          name: "Wall Sconce"
+          object_id: "wall_sconce"   # switch.wall_sconce
+      # channel 4 is not listed, so it is disabled
+```
+
+**Platform YAML:**
+
+```yaml
+# configuration.yaml
+switch:
   - platform: buspro
     devices:
       "1.10.1":
@@ -181,11 +206,11 @@ light:
         object_id: "wall_sconce"
 ```
 
-**With Confirmation (Recommended for Critical Devices):**
+**Platform YAML with confirmation:**
 
 ```yaml
 # configuration.yaml
-light:
+switch:
   - platform: buspro
     devices:
       # Critical device - enable confirmation
@@ -193,13 +218,13 @@ light:
         name: "Living Room Ceiling Light"
         object_id: "ceiling_light"
         enable_confirmation: true
-      
-      # Non-critical - use default (no confirmation)
+
+      # Non-critical - default, no confirmation
       "1.10.2":
         name: "Living Room Table Lamp"
         object_id: "table_lamp"
-      
-      # With custom timeout for unreliable network
+
+      # Longer timeout for an unreliable bus
       "1.10.3":
         name: "Living Room Wall Sconce"
         object_id: "wall_sconce"
@@ -208,91 +233,47 @@ light:
         confirmation_retries: 5
 ```
 
-**Device-Centric (Complete device definition):**
-
-```yaml
-# configuration.yaml
-buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 200.200
-  devices:
-    - address: "1.10"
-      name: "Living Room Relays"
-      model: "HDL-MR0410.431"
-      device_type: "relay"
-      channels:
-        - number: 1
-          name: "Ceiling Light"
-          enabled: true
-          object_id: "hdl_light_ceiling"
-        - number: 2
-          name: "Table Lamp"
-          enabled: true
-          object_id: "hdl_light_table"
-        - number: 3
-          name: "Wall Sconce"
-          enabled: true
-          object_id: "hdl_light_sconce"
-        - number: 4
-          enabled: false
-```
-
 ---
 
 ## Dimmer Devices
 
-Dimmer devices control brightness levels (0-255) for dimmable lights.
+Dimmer channels set a brightness of 0-100 %. Each channel becomes a `light`
+entity.
 
 **Supported Models:**
 - `HDL-MD0206.432` - 2 dimmer channels
 - `HDL-MD0403.432` - 4 dimmer channels
 - `HDL-MD0602.432` - 6 dimmer channels
 - HDL trailing-edge dimmers (MDT0203, MDT04015, MDT06015, etc.)
-- `HDL-MDLED0605.432` - 6 dimmer channels with diagnostics
+- `HDL-MDLED0605.432` - 6 dimmer channels with diagnostics and channel settings
+- `HDL-MHIOU.432`, `HDL-MHIOU-II.432` - mixed modules: channels 1-2 are dimmers
+  (`light`), channels 3-12 relays (`switch`); device type
+  **Mixed dimmer / relay module**
 
 ### UI Configuration Example
 
 **Steps:**
 1. Go to **Settings > Devices & services > HDL Buspro > Configure**
-2. Click **Add device**
-3. Select device type: **Dimmer**
-4. Select exact model: **HDL-MD0602.432** (6 channels)
-5. Enter Buspro address: `1.5`
-6. Enter device name: "Bedroom Dimmers"
-7. Name the channels:
+2. Choose **Add device**
+3. Device type: **Dimmer**
+4. Device name: "Bedroom Dimmers", Buspro address: `1.5`,
+   model: **HDL-MD0602.432**
+5. Name the channels:
    - Channel 1: "Main Light"
    - Channel 2: "Bedside Left"
    - Channel 3: "Bedside Right"
-   - Channels 4-6: leave empty
-8. Click **Save**
+   - Channels 4-6: leave empty (disabled)
+6. Select **Submit**
 
 **Result:**
-- `light.bedroom_dimmers_main_light` (dimmable 0-255)
-- `light.bedroom_dimmers_bedside_left` (dimmable 0-255)
-- `light.bedroom_dimmers_bedside_right` (dimmable 0-255)
+- `light.hdl_buspro_dimmer_1_5_1` ("Main Light")
+- `light.hdl_buspro_dimmer_1_5_2` ("Bedside Left")
+- `light.hdl_buspro_dimmer_1_5_3` ("Bedside Right")
+- `light.hdl_buspro_dimmer_1_5_4` to `_6` (disabled)
 
 ### YAML Configuration Example
 
-**Entity-Centric:**
-
-```yaml
-# configuration.yaml
-light:
-  - platform: buspro
-    devices:
-      "1.5.1":
-        name: "Bedroom Main Light"
-        dimmable: true
-      "1.5.2":
-        name: "Bedroom Bedside Left"
-        dimmable: true
-      "1.5.3":
-        name: "Bedroom Bedside Right"
-        dimmable: true
-```
-
-**Device-Centric:**
+**Device-centric:**
 
 ```yaml
 # configuration.yaml
@@ -305,55 +286,66 @@ buspro:
       channels:
         - number: 1
           name: "Main Light"
-          enabled: true
           object_id: "hdl_dimmer_main"
         - number: 2
           name: "Bedside Left"
-          enabled: true
           object_id: "hdl_dimmer_left"
         - number: 3
           name: "Bedside Right"
-          enabled: true
           object_id: "hdl_dimmer_right"
         - number: 4
-          enabled: false
-        - number: 5
-          enabled: false
-        - number: 6
-          enabled: false
+          name: "Spare"
+          enabled: false        # disabled although it has a name
+```
+
+**Platform YAML:**
+
+```yaml
+# configuration.yaml
+light:
+  - platform: buspro
+    running_time: 1           # default transition, seconds
+    devices:
+      "1.5.1":
+        name: "Bedroom Main Light"
+      "1.5.2":
+        name: "Bedroom Bedside Left"
+      "1.5.3":
+        name: "Bedroom Bedside Right"
+        running_time: 0
 ```
 
 ---
 
 ## Cover Devices
 
-Cover devices control motorized blinds, shutters, and curtains.
+Cover channels drive motorized curtains, blinds and shutters (open, close,
+stop; no position).
 
 **Supported Models:**
 - `HDL-MW02.431` - 2 curtain/cover channels
-- `HDL-MWM45.431` - Curtain/cover entities (configurable channels)
+- `HDL-MWM45.431` - Curtain/cover outputs (enter the number of channels)
 
 ### UI Configuration Example
 
 **Steps:**
 1. Go to **Settings > Devices & services > HDL Buspro > Configure**
-2. Click **Add device**
-3. Select device type: **Cover**
-4. Select exact model: **HDL-MW02.431** (2 channels)
-5. Enter Buspro address: `2.10`
-6. Enter device name: "Living Room Blinds"
-7. Name the channels:
+2. Choose **Add device**
+3. Device type: **Curtain / cover controller**
+4. Device name: "Living Room Blinds", Buspro address: `2.10`,
+   model: **HDL-MW02.431**
+5. Name the channels:
    - Channel 1: "Windows"
    - Channel 2: "Patio Door"
-8. Click **Save**
+6. Select **Submit**
 
 **Result:**
-- `cover.living_room_blinds_windows`
-- `cover.living_room_blinds_patio_door`
+- `cover.hdl_buspro_cover_2_10_1` ("Windows")
+- `cover.hdl_buspro_cover_2_10_2` ("Patio Door")
 
 ### YAML Configuration Example
 
-**Device-Centric:**
+**Device-centric:**
 
 ```yaml
 # configuration.yaml
@@ -366,41 +358,54 @@ buspro:
       channels:
         - number: 1
           name: "Windows"
-          enabled: true
           object_id: "hdl_cover_windows"
         - number: 2
           name: "Patio Door"
-          enabled: true
           object_id: "hdl_cover_patio"
+```
+
+**Platform YAML:**
+
+```yaml
+# configuration.yaml
+cover:
+  - platform: buspro
+    devices:
+      "2.10.1":
+        name: "Living Room Windows"
+      "2.10.2":
+        name: "Patio Door"
+        invert: true            # swap open and close
 ```
 
 ---
 
 ## Fan Devices
 
-Fan devices control variable-speed fans.
+Fan outputs are dimmer or relay channels that drive a fan. A variable-speed
+output sets the speed in percent; an on/off output only switches.
 
 **Supported Models:**
-- Generic fan profile (variable-speed fans)
+- `HDL Buspro Variable-speed Fan Output` - generic variable-speed output
+- `HDL Buspro On/Off Fan Output` - generic on/off output
 
 ### UI Configuration Example
 
 **Steps:**
 1. Go to **Settings > Devices & services > HDL Buspro > Configure**
-2. Click **Add device**
-3. Select device type: **Fan**
-4. Select exact model: **Generic** (specify channel count)
-5. Enter Buspro address: `3.5`
-6. Enter device name: "Bathroom Exhaust Fan"
-7. Name the channel: "Main Fan"
-8. Click **Save**
+2. Choose **Add device**
+3. Device type: **Fan output**
+4. Device name: "Bathroom Exhaust Fan", Buspro address: `3.5`,
+   model: **HDL Buspro Variable-speed Fan Output**, number of channels: `1`
+5. Name channel 1: "Main Fan"
+6. Select **Submit**
 
 **Result:**
-- `fan.bathroom_exhaust_fan_main_fan` (0-255 speed control)
+- `fan.hdl_buspro_fan_3_5_1` ("Main Fan", speed in percent)
 
 ### YAML Configuration Example
 
-**Device-Centric:**
+**Device-centric:**
 
 ```yaml
 # configuration.yaml
@@ -408,45 +413,72 @@ buspro:
   devices:
     - address: "3.5"
       name: "Bathroom Exhaust Fan"
+      model: "HDL Buspro Variable-speed Fan Output"
       device_type: "fan"
       channels:
         - number: 1
           name: "Main Fan"
-          enabled: true
           object_id: "hdl_fan_exhaust"
+```
+
+**Platform YAML:**
+
+```yaml
+# configuration.yaml
+fan:
+  - platform: buspro
+    devices:
+      "3.5.1":
+        name: "Bathroom Exhaust Fan"
+      "3.5.2":
+        name: "Kitchen Hood"
+        dimmable: false         # on/off only
 ```
 
 ---
 
 ## Climate Devices
 
-Climate devices control temperature and HVAC systems.
+Climate devices control AC panels and floor heating.
 
 **Supported Models:**
 - `HDL-MFH04.432` - 4 floor heating channels
 - `HDL-MFH06.432` - 6 floor heating channels
 - `HDL-M/HVAC8.1` - AC climate control
 - `HDL-MPED4.431` - AC climate control
-- Generic AC profile
-- Generic floor heating profile
+- `HDL Buspro AC Controller` - generic AC profile
 
 ### UI Configuration Example - AC Unit
 
 **Steps:**
 1. Go to **Settings > Devices & services > HDL Buspro > Configure**
-2. Click **Add device**
-3. Select device type: **Climate**
-4. Select exact model: **HDL-M/HVAC8.1** (AC)
-5. Enter Buspro address: `3.1`
-6. Enter device name: "Living Room AC"
-7. Click **Save**
+2. Choose **Add device**
+3. Device type: **AC controller**
+4. Device name: "Living Room AC", Buspro address: `3.1`,
+   model: **HDL-M/HVAC8.1**
+5. Keep the suggested name of the **Climate** capability
+6. Select **Submit**
 
 **Result:**
-- `climate.living_room_ac` (target temp, mode, power control)
+- `climate.hdl_buspro_ac_3_1_climate` (target temperature, cooling, on/off)
+
+### UI Configuration Example - Floor Heating
+
+**Steps:**
+1. Device type: **Floor heating module**
+2. Device name: "Master Bedroom Floor Heating", Buspro address: `4.2`,
+   model: **HDL-MFH06.432**
+3. Name channel 1 "Zone 1" and channel 2 "Zone 2"; leave 3-6 empty
+4. Select **Submit**
+
+**Result:**
+- `climate.hdl_buspro_floor_heating_4_2_1` ("Zone 1")
+- `climate.hdl_buspro_floor_heating_4_2_2` ("Zone 2")
+- `climate.hdl_buspro_floor_heating_4_2_3` to `_6` (disabled)
 
 ### YAML Configuration Example
 
-**Device-Centric:**
+**Device-centric:**
 
 ```yaml
 # configuration.yaml
@@ -456,7 +488,7 @@ buspro:
       name: "Living Room AC"
       model: "HDL-M/HVAC8.1"
       device_type: "ac"
-      object_id: "hdl_climate_ac"
+      # no channels: the climate capability is created with a default name
 
     - address: "4.2"
       name: "Master Bedroom Floor Heating"
@@ -465,92 +497,65 @@ buspro:
       channels:
         - number: 1
           name: "Zone 1"
-          enabled: true
         - number: 2
           name: "Zone 2"
-          enabled: true
-        - number: 3
-          enabled: false
+```
+
+**Platform YAML:**
+
+```yaml
+# configuration.yaml
+climate:
+  - platform: buspro
+    devices:
+      - address: "3.1"
+        name: "Living Room AC"
+        type: ac
+      - address: "4.3"
+        name: "Bathroom Floor"
+        type: floor_heating
+        preset_modes: [home, away, sleep]
+        relay_address: "1.6.4"    # heating relay, shows heating / idle
+        min_temp: 15
+        max_temp: 30
 ```
 
 ---
 
 ## Sensor Devices
 
-Sensor devices provide temperature, humidity, illuminance, and motion data.
+Multisensors report temperature, illuminance, humidity and motion; some also
+have two dry contacts.
 
 **Supported Models:**
 - `HDL-MSP02.4C` - Temperature, illuminance, motion
 - `HDL-MSP07M.4C` - Temperature, illuminance, humidity, motion, 2 contacts
 - `HDL-MS08M.4C` - Temperature, illuminance, motion
 - `HDL-MS12M.4C` - Temperature, illuminance, humidity, motion, 2 contacts
-- `HDL-MCLog.431` - Logic controller (read-only)
+- `HDL-MCLog.431` - Logic controller (read-only diagnostics)
 - Panel temperature sensors (MPTL, MP2B, MP4B, MPL8, etc.)
 
 ### UI Configuration Example
 
 **Steps:**
 1. Go to **Settings > Devices & services > HDL Buspro > Configure**
-2. Click **Add device**
-3. Select device type: **Multisensor**
-4. Select exact model: **HDL-MSP07M.4C**
-5. Enter Buspro address: `2.5`
-6. Enter device name: "Living Room Sensor"
-7. Click **Save**
+2. Choose **Add device**
+3. Device type: **Multisensor / panel sensor**
+4. Device name: "Living Room Sensor", Buspro address: `2.5`,
+   model: **HDL-MSP07M.4C**
+5. Keep or change the suggested capability names; clear a name to disable it
+6. Select **Submit**
 
 **Result:**
-- `sensor.living_room_sensor_temperature`
-- `sensor.living_room_sensor_illuminance`
-- `sensor.living_room_sensor_humidity`
-- `binary_sensor.living_room_sensor_motion`
-- 2 additional dry contacts
+- `sensor.hdl_buspro_multisensor_2_5_temperature`
+- `sensor.hdl_buspro_multisensor_2_5_illuminance`
+- `sensor.hdl_buspro_multisensor_2_5_humidity`
+- `binary_sensor.hdl_buspro_multisensor_2_5_motion`
+- `binary_sensor.hdl_buspro_multisensor_2_5_dry_contact_1` and `_2`
 
 ### YAML Configuration Example
 
-**Entity-Centric:**
-
-```yaml
-# configuration.yaml
-sensor:
-  - platform: buspro
-    devices:
-      "2.5":
-        name: "Living Room Sensor"
-        model: "HDL-MSP07M.4C"
-        profile: "12in1"
-        entities:
-          - type: temperature
-            name: "Temperature"
-            object_id: "hdl_temp_living_room"
-          - type: illuminance
-            name: "Light Level"
-            object_id: "hdl_lux_living_room"
-          - type: humidity
-            name: "Humidity"
-            object_id: "hdl_humidity_living_room"
-
-binary_sensor:
-  - platform: buspro
-    devices:
-      "2.5":
-        name: "Living Room Sensor"
-        model: "HDL-MSP07M.4C"
-        profile: "12in1"
-        entities:
-          - type: motion
-            name: "Motion"
-            object_id: "hdl_motion_living_room"
-          - type: dry_contact
-            number: 1
-            name: "Door Contact"
-            object_id: "hdl_door_living_room"
-          - type: dry_contact
-            number: 2
-            name: "Window Contact"
-            object_id: "hdl_window_living_room"
-```
-
-**Device-Centric:**
+**Device-centric:**
 
 ```yaml
 # configuration.yaml
@@ -559,7 +564,30 @@ buspro:
     - address: "2.5"
       name: "Living Room Sensor"
       model: "HDL-MSP07M.4C"
-      profile: "12in1"
+      device_type: "multisensor"
+      channels:
+        - number: temperature
+          name: "Temperature"
+        - number: illuminance
+          name: "Illuminance"
+        - number: humidity
+          name: "Humidity"
+        - number: motion
+          name: "Motion"
+        - number: dry_contact_1
+          name: "Door Contact"
+      # dry_contact_2 is not listed, so it is disabled
+```
+
+**Entity-centric:**
+
+```yaml
+# configuration.yaml
+buspro:
+  devices:
+    - address: "2.5"
+      name: "Living Room Sensor"
+      model: "HDL-MSP07M.4C"
       entities:
         - type: temperature
           name: "Temperature"
@@ -573,51 +601,90 @@ buspro:
         - type: motion
           name: "Motion"
           object_id: "hdl_motion_living_room"
-        - type: dry_contact
-          number: 1
+        - type: dry_contact_1
           name: "Door Contact"
           object_id: "hdl_door_contact"
-        - type: dry_contact
-          number: 2
+        - type: dry_contact_2
           name: "Window Contact"
           object_id: "hdl_window_contact"
+```
+
+**Platform YAML:**
+
+```yaml
+# configuration.yaml
+sensor:
+  - platform: buspro
+    devices:
+      - address: "2.5"
+        name: "Living Room Temperature"
+        type: temperature
+        device: sensors_in_one
+        object_id: "hdl_temp_living_room"
+      - address: "2.5"
+        name: "Living Room Light Level"
+        type: illuminance
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Living Room Humidity"
+        type: humidity
+        device: sensors_in_one
+
+binary_sensor:
+  - platform: buspro
+    devices:
+      - address: "2.5"
+        name: "Living Room Motion"
+        type: motion
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Door Contact"
+        type: dry_contact_1
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Window Contact"
+        type: dry_contact_2
+        device: sensors_in_one
 ```
 
 ---
 
 ## Binary Sensor Devices
 
-Binary sensor devices provide on/off status from dry contacts and door/window sensors.
+Dry contact modules report on/off inputs, such as door and window contacts.
 
 **Supported Models:**
 - `HDL-MS04.432` - 4 dry contact channels
 - `HDL-MS24.232` - 24 dry contact channels
-- Multisensors with integrated contacts (MSP07M, MS12M, etc.)
+- Multisensors with integrated contacts (MSP07M, MS12M, see
+  [Sensor Devices](#sensor-devices))
+- `HDL Buspro Universal Switch` - universal switch inputs (device type
+  **Universal switch inputs**)
 
 ### UI Configuration Example
 
 **Steps:**
 1. Go to **Settings > Devices & services > HDL Buspro > Configure**
-2. Click **Add device**
-3. Select device type: **Dry Contact**
-4. Select exact model: **HDL-MS04.432** (4 channels)
-5. Enter Buspro address: `1.20`
-6. Enter device name: "Door & Window Sensors"
-7. Name the channels:
+2. Choose **Add device**
+3. Device type: **Dry contact module**
+4. Device name: "Door & Window Sensors", Buspro address: `1.20`,
+   model: **HDL-MS04.432**
+5. Name the channels:
    - Channel 1: "Front Door"
    - Channel 2: "Garage Door"
    - Channel 3: "Living Room Window"
-   - Channel 4: leave empty
-8. Click **Save**
+   - Channel 4: leave empty (disabled)
+6. Select **Submit**
 
 **Result:**
-- `binary_sensor.door_window_sensors_front_door`
-- `binary_sensor.door_window_sensors_garage_door`
-- `binary_sensor.door_window_sensors_living_room_window`
+- `binary_sensor.hdl_buspro_dry_contact_1_20_1` ("Front Door")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_2` ("Garage Door")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_3` ("Living Room Window")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_4` (disabled)
 
 ### YAML Configuration Example
 
-**Device-Centric:**
+**Device-centric:**
 
 ```yaml
 # configuration.yaml
@@ -630,34 +697,51 @@ buspro:
       channels:
         - number: 1
           name: "Front Door"
-          enabled: true
           object_id: "hdl_door_front"
         - number: 2
           name: "Garage Door"
-          enabled: true
           object_id: "hdl_door_garage"
         - number: 3
           name: "Living Room Window"
-          enabled: true
           object_id: "hdl_window_living_room"
-        - number: 4
-          enabled: false
+
+    - address: "1.21"
+      name: "Scene Switches"
+      model: "HDL Buspro Universal Switch"
+      device_type: "universal_switch"
+      channels:
+        - number: 5            # universal switch number (1-64)
+          name: "Night Mode"
+```
+
+**Platform YAML:**
+
+```yaml
+# configuration.yaml
+binary_sensor:
+  - platform: buspro
+    devices:
+      - address: "1.20.1"       # subnet.device.contact
+        name: "Front Door"
+        type: dry_contact
+        device_class: door
+      - address: "1.21.5"       # subnet.device.switch number
+        name: "Night Mode"
+        type: universal_switch
 ```
 
 ---
 
 ## Complex Multi-Device Example
 
-Here's a complete configuration file showing multiple device types working together:
+A complete device-centric configuration with several device types. The gateway
+is added in the UI.
 
 ```yaml
 # configuration.yaml
 buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 200.200
   devices:
-    # Relay devices
+    # Relay module
     - address: "1.10"
       name: "Living Room Lights"
       model: "HDL-MR0410.431"
@@ -665,17 +749,12 @@ buspro:
       channels:
         - number: 1
           name: "Ceiling Light"
-          enabled: true
         - number: 2
           name: "Table Lamp"
-          enabled: true
         - number: 3
           name: "Wall Sconce"
-          enabled: true
-        - number: 4
-          enabled: false
 
-    # Dimmer devices
+    # Dimmer module
     - address: "1.5"
       name: "Bedroom Dimmers"
       model: "HDL-MD0602.432"
@@ -683,21 +762,12 @@ buspro:
       channels:
         - number: 1
           name: "Main Light"
-          enabled: true
         - number: 2
           name: "Bedside Left"
-          enabled: true
         - number: 3
           name: "Bedside Right"
-          enabled: true
-        - number: 4
-          enabled: false
-        - number: 5
-          enabled: false
-        - number: 6
-          enabled: false
 
-    # Cover devices (blinds)
+    # Curtains
     - address: "2.10"
       name: "Blinds"
       model: "HDL-MW02.431"
@@ -705,37 +775,29 @@ buspro:
       channels:
         - number: 1
           name: "Living Room"
-          enabled: true
         - number: 2
           name: "Patio"
-          enabled: true
 
-    # Climate
+    # AC panel
     - address: "3.1"
       name: "AC Unit"
       model: "HDL-M/HVAC8.1"
       device_type: "ac"
 
-    # Sensors
+    # Multisensor
     - address: "2.5"
       name: "Living Room Sensor"
       model: "HDL-MSP07M.4C"
-      profile: "12in1"
-      entities:
-        - type: temperature
+      device_type: "multisensor"
+      channels:
+        - number: temperature
           name: "Temperature"
-        - type: illuminance
+        - number: illuminance
           name: "Illuminance"
-        - type: humidity
+        - number: humidity
           name: "Humidity"
-        - type: motion
+        - number: motion
           name: "Motion"
-        - type: dry_contact
-          number: 1
-          name: "Door"
-        - type: dry_contact
-          number: 2
-          name: "Window"
 
     # Dry contacts
     - address: "1.20"
@@ -745,14 +807,8 @@ buspro:
       channels:
         - number: 1
           name: "Front Door"
-          enabled: true
         - number: 2
           name: "Garage Door"
-          enabled: true
-        - number: 3
-          enabled: false
-        - number: 4
-          enabled: false
 ```
 
 ---
@@ -761,53 +817,71 @@ buspro:
 
 ### General Configuration
 
-1. **Use UI for simple setups** - The UI provides an intuitive way to add and manage devices without needing to write YAML.
+1. **Use the UI for new devices** - It needs no YAML and lets you rename,
+   enable or disable channels and change the model later.
 
-2. **Use YAML for complex or programmatic configurations** - YAML is better for large installations or when you need version control.
+2. **Use device-centric YAML for configuration in version control** - It
+   creates the same entities as the UI. Restart Home Assistant after editing
+   YAML. If an address is also added in the UI, the UI definition is used.
 
-3. **Address Naming** - Always use the format `subnet.device` for addresses (e.g., `1.5`, `2.10`). The `subnet` and `device` values must be valid Buspro addresses on your network.
+3. **Address format** - Device addresses are `subnet.device` (for example
+   `1.5`, `2.10`); platform YAML for single channels uses
+   `subnet.device.channel`.
 
-4. **Channel Numbering** - Channels are numbered starting from 1. Leave a channel's name empty in the UI to disable it, which prevents entity creation for unused channels.
+4. **Channel numbering** - Channels are numbered from 1. An empty name (UI), or
+   a missing channel or `enabled: false` (device-centric YAML), creates a
+   disabled entity.
 
-5. **Device Names** - Use descriptive, location-based names (e.g., "Living Room Lights" instead of "Relays"). This makes automations and scenes easier to understand.
+5. **Device names** - Use descriptive, location-based names (for example
+   "Living Room Lights" instead of "Relays"). This makes automations and scenes
+   easier to understand.
 
-6. **Object IDs** - In YAML, `object_id` is optional but recommended. It controls the entity's ID slug. If omitted, Home Assistant generates one from the channel name.
+6. **Object IDs** - In YAML, `object_id` is optional. It sets the entity ID
+   slug; without it the integration generates one
+   (`hdl_buspro_<type>_<subnet>_<device>_<channel>`).
 
-7. **Unique IDs** - For advanced cases where you need to manually control entity registry entries, use `unique_id` in YAML configuration. This allows Home Assistant to track the entity reliably even if the device name changes.
+7. **Unique IDs** - Set `unique_id` only if you need to keep the registry
+   identity of an existing entity, for example when moving it from another
+   configuration.
 
 ### Command Confirmation Best Practices
 
-8. **Start Conservative** - Begin with confirmation disabled (default) on all devices. Enable only where needed:
+8. **Start Conservative** - Leave confirmation disabled (default) and enable it
+   only where needed:
    - Critical automation devices (emergency stops, main power)
-   - Devices with unreliable network connectivity
-   - HVAC/Climate systems where state accuracy is important
+   - Devices on an unreliable bus
+   - Heating and climate devices where the state matters
 
-9. **Monitor Network Quality** - If you're experiencing command failures or timeouts, it likely indicates network issues. Consider:
-   - Increasing `confirmation_timeout` (default 5.0s)
+9. **Monitor the bus** - Frequent confirmation failures point to bus or
+   gateway problems. Consider:
+   - Increasing `confirmation_timeout` (default 5.0 s)
    - Increasing `confirmation_retries` (default 3)
-   - Investigating network interference
-   - Checking device power and connectivity
+   - Investigating interference on the bus
+   - Checking device power and wiring
 
-10. **Accept Latency Trade-off** - Confirmation adds 100-500ms latency. This is acceptable for:
-    - Manual controls (user expects slight delay)
-    - Automations (100ms is negligible)
-    - But unacceptable for real-time sensor reads (use without confirmation)
+10. **Latency** - With confirmation the action finishes only when the device
+    answers, usually within a fraction of a second. Automations that wait for
+    the action wait that long too.
 
 11. **Device Type Considerations**:
-    - **Mechanical devices** (covers, curtains): Use longer timeout (10s) and fewer retries (2)
-    - **Electronic devices** (relays, lights): Standard settings work well (5s timeout, 3 retries)
-    - **Complex devices** (AC, floor heating): May need custom timeout based on responsiveness
+    - **Mechanical devices** (covers, curtains): use a longer timeout (10 s)
+      and fewer retries (2)
+    - **Electronic devices** (relays, lights): the defaults work well (5 s, 3
+      retries)
+    - **Floor heating**: each change reads the current status first, so allow
+      the default 5 s or more
 
 12. **Testing Confirmation**:
-    - Enable on one non-critical device first
-    - Verify the device responds properly
-    - Check Home Assistant logs for timeouts
-    - Gradually enable on more devices if successful
+    - Enable it on one non-critical device first
+    - Check that actions succeed
+    - Check the Home Assistant log for "did not confirm" errors
+    - Then enable it on more devices
 
 13. **Troubleshooting**:
-    - **Device not responding**: Check device power and network connectivity
-    - **Frequent timeouts**: Increase timeout or retries, investigate network issues
-    - **Too slow**: Consider disabling confirmation on non-critical devices
-    - **Silent failures**: Enable confirmation to get explicit timeout errors
+    - **"did not confirm" errors**: check device power and the bus; increase
+      the timeout or retries
+    - **Actions too slow**: disable confirmation on non-critical devices
+    - **Lost commands without errors**: enable confirmation to get an error
+      when a device does not answer
 
-For more detailed information on YAML configuration formats, see [../en/DUAL_MODE_YAML.md](../en/DUAL_MODE_YAML.md).
+For more on the YAML formats, see [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md).

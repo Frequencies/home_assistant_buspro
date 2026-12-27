@@ -53,13 +53,14 @@ Home Assistant after each integration update.
 After gateway setup is complete:
 
 1. Open **Settings > Devices & services > HDL Buspro > Configure**.
-2. Click **Add device** to add a Buspro physical module.
-3. **Select device type** (Relay, Dimmer, Cover, Climate, Sensor, etc.).
-4. **Select exact model** matching your hardware.
-5. **Enter Buspro address** in `subnet.device` format (e.g., `1.5`).
-6. **Enter device name** (e.g., "Living room lights").
-7. **Name each channel** — leave empty to disable a channel.
-8. Click **Save**.
+2. Choose **Add device** to add a Buspro physical module.
+3. **Select the device type** (Relay, Dimmer, Curtain / cover controller, Floor
+   heating module, Multisensor / panel sensor, etc.).
+4. **Enter the device name** (e.g., "Living room lights"), the **Buspro
+   address** in `subnet.device` format (e.g., `1.5`) and the **exact model**
+   matching your hardware.
+5. **Name each channel** — leave empty to disable a channel.
+6. Select **Submit**.
 
 Home Assistant automatically groups entities by physical module in the Device Registry.
 
@@ -81,7 +82,7 @@ UI-managed devices support full editing. Legacy YAML devices can expose registry
 2. Buspro address: `1.10`
 3. Device name: "Room relays"
 4. Channel names: "Ceiling light", "Wall lamp", "", "Fan"
-5. Click **Save**
+5. Select **Submit**
 
 Home Assistant creates one switch per named channel: `switch.hdl_buspro_relay_1_10_1`,
 `switch.hdl_buspro_relay_1_10_2` and `switch.hdl_buspro_relay_1_10_4`, named
@@ -97,10 +98,16 @@ The buspro integration supports both **UI-based setup** and **YAML configuration
 ### UI Setup
 The easiest way to add devices — see **[DEVICE_EXAMPLES.md](docs/en/DEVICE_EXAMPLES.md)** for step-by-step examples of all device types.
 
-### YAML Configuration  
-The integration supports two complementary YAML approaches:
-- **Entity-Centric** (Legacy) — individual entity files organized by domain
-- **Device-Centric** (Modern) — complete device definitions with all channels
+### YAML Configuration
+Devices can also be listed under `buspro: devices:` in `configuration.yaml`,
+in two formats that can be mixed:
+- **Device-centric** — a device with its `device_type` and `channels`; set up
+  exactly like a device added in the UI, with the same entity IDs
+- **Entity-centric** — a sensor device with a list of `entities`
+  (temperature, illuminance, humidity, motion, dry contacts)
+
+The older platform entries (`light:` with `platform: buspro` …) are described
+under [Platform YAML configuration](#platform-yaml-configuration-legacy).
 
 **For complete YAML documentation, examples, and best practices, see [DUAL_MODE_YAML.md](docs/en/DUAL_MODE_YAML.md)** (also available in [Беларуская](docs/be/DUAL_MODE_YAML.md) | [Deutsch](docs/de/DUAL_MODE_YAML.md) | [Español](docs/es/DUAL_MODE_YAML.md) | [Français](docs/fr/DUAL_MODE_YAML.md) | [Italiano](docs/it/DUAL_MODE_YAML.md) | [Nederlands](docs/nl/DUAL_MODE_YAML.md) | [Norsk](docs/no/DUAL_MODE_YAML.md) | [Русский](docs/ru/DUAL_MODE_YAML.md) | [Українська](docs/uk/DUAL_MODE_YAML.md))
 
@@ -108,7 +115,8 @@ The integration supports two complementary YAML approaches:
 
 ## Command confirmation
 
-YAML-configured devices can wait for the device to confirm each command.
+Devices defined as platform YAML entries can wait for the device to confirm
+each command.
 
 - **Without confirmation** (default): a command is sent once and Home
   Assistant shows the new state right away. Lights and fans resend a command
@@ -127,8 +135,9 @@ interference.
 
 ### Configuration
 
-Available for YAML `light`, `switch`, `cover`, `fan` and `climate` devices
-(devices added in the UI do not have these options):
+Available for platform YAML `light`, `switch`, `cover`, `fan` and `climate`
+entries (devices added in the UI or as device-centric YAML do not have these
+options):
 
 ```yaml
 light:
@@ -399,14 +408,22 @@ not writable because changing them can overwrite controller programming.
 `buspro.send_message` sends a raw protocol command and should only be used with
 a verified HDL operation code and payload.
 
-## YAML configuration (legacy)
+<a id="platform-yaml-configuration-legacy"></a>
 
-YAML device configuration is fully supported alongside config-entry gateway management. You can define lights, covers, switches, fans, climate, sensors, and binary sensors via YAML while the gateway is managed by the integration UI.
+## Platform YAML configuration (legacy)
 
-**Note**: New devices should use the integration's **Configure > Add device** UI instead of YAML, as it provides device grouping, model-driven capabilities, and channel state management. YAML is recommended for:
+Platform entries define single entities under the Home Assistant domains
+(`light`, `switch`, `cover`, `fan`, `climate`, `sensor`, `binary_sensor`) while
+the gateway is managed in the UI.
+
+**Note**: New devices should use **Configure > Add device** or
+[device-centric YAML](docs/en/DUAL_MODE_YAML.md), which group the entities
+under their device and use the model's capabilities. Platform entries are
+useful for:
 - Devices with non-standard or legacy profiles
 - Migration from older Buspro integrations
-- Complex automation or sensor templates
+- The [command confirmation](#command-confirmation) options, which only
+  platform entries have
 
 ### YAML syntax example
 
