@@ -5,6 +5,25 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Internal code reorganized; no behavioral changes.**
+  - Entities share one lifecycle mixin (`entity.py`: attach to the physical
+    device, state callbacks, staggered polling, teardown) and one registry
+    helper instead of a copy per platform.
+  - `__init__.py` is split into `module.py` (gateway connection),
+    `services.py` and `schema.py`; `config_flow.py` keeps `ConfigFlow` and
+    moves the options flow and helpers to `flow/`.
+  - Dimmer, logic-controller and smart-panel code is grouped into `dimmer/`,
+    `logic_controller/` and `panel/`.
+  - Legacy YAML platform setup moves to `yaml_compat/<platform>.py`.
+  - In `pybuspro/devices/`, `panel_settings.py` is split into `panel/`, the
+    dimmer and sensor modules are grouped into `dimmer/` and `sensor/`, and
+    the confirmation variants into `confirmable/`.
+  - Tests are sorted into `buspro_protocol/` and `buspro_integration/`.
+
 ## [3.9.0] - 2026-12-27
 
 ### Added
