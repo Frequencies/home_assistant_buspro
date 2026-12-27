@@ -227,7 +227,7 @@
         "floor_heating": "Gulvvarmemodul",
         "ac": "Klimaanleggstyring",
         "cover": "Gardin-/rulleskoddstyring",
-        "fan": "VifteUtgang",
+        "fan": "Vifteutgang",
         "universal_switch": "Universalbryterinngang"
       }
     },

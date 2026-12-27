@@ -226,7 +226,7 @@
         "multisensor": "Multisensor / Panelsensor",
         "floor_heating": "Fußbodenheizungsmodul",
         "ac": "Klimaanlagesteuerung",
-        "cover": "Jalousie-/Rolladensteuerung",
+        "cover": "Jalousie-/Rollladensteuerung",
         "fan": "Lüfterausgang",
         "universal_switch": "Universalschalter-Eingänge"
       }

@@ -44,13 +44,14 @@ Redémarrez Home Assistant après chaque mise à jour de l'intégration.
 Une fois la configuration de la passerelle terminée :
 
 1. Ouvrez **Paramètres > Appareils et services > HDL Buspro > Configurer**.
-2. Cliquez sur **Ajouter un appareil** pour ajouter un module physique Buspro.
-3. **Sélectionnez le type d'appareil** (Relais, Variateur, Volet, Climatisation, Capteur, etc.).
-4. **Sélectionnez le modèle exact** correspondant à votre matériel.
-5. **Saisissez l'adresse Buspro** au format `subnet.device` (p. ex. `1.5`).
-6. **Saisissez le nom de l'appareil** (p. ex. « Lumières du salon »).
-7. **Nommez chaque canal** — laissez le champ vide pour désactiver un canal.
-8. Cliquez sur **Enregistrer**.
+2. Choisissez **Ajouter un appareil** pour ajouter un module physique Buspro.
+3. **Sélectionnez le type d'appareil** (Relais, Variateur, Contrôleur de volet /
+   store, Module plancher chauffant, Multicapteur / capteur de panneau, etc.).
+4. **Saisissez le nom de l'appareil** (p. ex. « Lumières du salon »), l'**adresse
+   Buspro** au format `subnet.device` (p. ex. `1.5`) et le **modèle exact**
+   correspondant à votre matériel.
+5. **Nommez chaque canal** — laissez le champ vide pour désactiver un canal.
+6. Sélectionnez **Valider**.
 
 Home Assistant regroupe automatiquement les entités par module physique dans le registre des appareils.
 
@@ -72,7 +73,7 @@ Les appareils gérés par l'interface peuvent être entièrement modifiés. Les 
 2. Adresse Buspro : `1.10`
 3. Nom de l'appareil : « Relais de la pièce »
 4. Noms des canaux : « Plafonnier », « Applique murale », « », « Ventilateur »
-5. Cliquez sur **Enregistrer**
+5. Sélectionnez **Valider**
 
 Home Assistant crée un interrupteur par canal nommé : `switch.hdl_buspro_relay_1_10_1`,
 `switch.hdl_buspro_relay_1_10_2` et `switch.hdl_buspro_relay_1_10_4`, nommés
@@ -89,9 +90,16 @@ L'intégration buspro prend en charge la **configuration par l'interface** et la
 La façon la plus simple d'ajouter des appareils — consultez **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)** pour des exemples pas à pas de tous les types d'appareils.
 
 ### Configuration YAML
-L'intégration prend en charge deux approches YAML complémentaires :
-- **Centrée sur les entités** (héritée) — des fichiers d'entités individuels organisés par domaine
-- **Centrée sur les appareils** (moderne) — des définitions d'appareils complètes avec tous leurs canaux
+Les appareils peuvent aussi être listés sous `buspro: devices:` dans
+`configuration.yaml`, dans deux formats combinables :
+- **Centré sur les appareils** — un appareil avec son `device_type` et ses
+  `channels` ; configuré exactement comme un appareil ajouté dans l'interface,
+  avec les mêmes ID d'entité
+- **Centré sur les entités** — un appareil capteur avec une liste d'`entities`
+  (température, éclairement, humidité, mouvement, contacts secs)
+
+Les anciennes entrées de plateforme (`light:` avec `platform: buspro` …) sont
+décrites sous [Configuration YAML de plateforme](#platform-yaml-configuration-legacy).
 
 **Pour la documentation YAML complète, des exemples et les bonnes pratiques, consultez [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md)** (également disponible en [Беларуская](../be/DUAL_MODE_YAML.md) | [Deutsch](../de/DUAL_MODE_YAML.md) | [Español](../es/DUAL_MODE_YAML.md) | [Français](DUAL_MODE_YAML.md) | [Italiano](../it/DUAL_MODE_YAML.md) | [Nederlands](../nl/DUAL_MODE_YAML.md) | [Norsk](../no/DUAL_MODE_YAML.md) | [Русский](../ru/DUAL_MODE_YAML.md) | [Українська](../uk/DUAL_MODE_YAML.md))
 
@@ -99,7 +107,8 @@ L'intégration prend en charge deux approches YAML complémentaires :
 
 ## Confirmation des commandes
 
-Les appareils configurés en YAML peuvent attendre que l'appareil confirme chaque commande.
+Les appareils définis comme entrées YAML de plateforme peuvent attendre que
+l'appareil confirme chaque commande.
 
 - **Sans confirmation** (par défaut) : une commande est envoyée une fois et Home
   Assistant affiche immédiatement le nouvel état. Les lumières et les
@@ -120,8 +129,9 @@ chauffage, ou bus soumis à des interférences.
 
 ### Configuration
 
-Disponible pour les appareils YAML `light`, `switch`, `cover`, `fan` et `climate`
-(les appareils ajoutés par l'interface n'ont pas ces options) :
+Disponible pour les entrées YAML de plateforme `light`, `switch`, `cover`, `fan`
+et `climate` (les appareils ajoutés par l'interface ou en YAML centré sur les
+appareils n'ont pas ces options) :
 
 ```yaml
 light:
@@ -404,14 +414,22 @@ modifiables, car les changer peut écraser la programmation du contrôleur.
 `buspro.send_message` envoie une commande de protocole brute et ne doit être
 utilisé qu'avec un code d'opération HDL et une charge utile vérifiés.
 
-## Configuration YAML (héritée)
+<a id="platform-yaml-configuration-legacy"></a>
 
-La configuration YAML des appareils est entièrement prise en charge en parallèle de la gestion de la passerelle par entrée de configuration. Vous pouvez définir des lumières, volets, interrupteurs, ventilateurs, climatisations, capteurs et capteurs binaires en YAML pendant que la passerelle est gérée par l'interface de l'intégration.
+## Configuration YAML de plateforme (héritée)
 
-**Remarque** : les nouveaux appareils doivent passer par l'interface **Configurer > Ajouter un appareil** de l'intégration plutôt que par YAML, car elle fournit le regroupement des appareils, des capacités déterminées par le modèle et la gestion de l'état des canaux. YAML est recommandé pour :
+Les entrées de plateforme définissent des entités individuelles sous les
+domaines Home Assistant (`light`, `switch`, `cover`, `fan`, `climate`, `sensor`,
+`binary_sensor`) pendant que la passerelle est gérée dans l'interface.
+
+**Remarque** : les nouveaux appareils doivent passer par **Configurer > Ajouter
+un appareil** ou par le [YAML centré sur les appareils](DUAL_MODE_YAML.md), qui
+regroupent les entités sous leur appareil et utilisent les capacités du modèle.
+Les entrées de plateforme sont utiles pour :
 - Les appareils avec des profils non standard ou hérités
 - La migration depuis d'anciennes intégrations Buspro
-- Les automatisations ou modèles de capteurs complexes
+- Les options de [confirmation des commandes](#command-confirmation), que seules
+  les entrées de plateforme proposent
 
 ### Exemple de syntaxe YAML
 

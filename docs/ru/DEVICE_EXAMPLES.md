@@ -3,171 +3,198 @@
 
 ---
 
-Это руководство содержит практические примеры конфигурации интерфейса и YAML для всех поддерживаемых типов устройств в интеграции HDL Buspro.
+В этом руководстве приведены примеры настройки через интерфейс и YAML для всех
+типов устройств интеграции HDL Buspro.
 
 **Содержание:**
-- [Подтверждение Команды (НОВОЕ!)](#подтверждение-команды-новое)
-- [Релейные устройства](#релейные-устройства)
-- [Диммерные устройства](#диммерные-устройства)
-- [Устройства управления жалюзи](#устройства-управления-жалюзи)
-- [Вентиляторы](#вентиляторы)
-- [Климатические устройства](#климатические-устройства)
-- [Датчики](#датчики)
-- [Бинарные датчики](#бинарные-датчики)
+- [Форматы конфигурации](#configuration-formats)
+- [Подтверждение команд](#command-confirmation)
+- [Релейные устройства](#relay-devices)
+- [Диммеры](#dimmer-devices)
+- [Жалюзи и шторы](#cover-devices)
+- [Вентиляторы](#fan-devices)
+- [Климатические устройства](#climate-devices)
+- [Датчики](#sensor-devices)
+- [Бинарные датчики](#binary-sensor-devices)
+- [Комплексный пример с несколькими устройствами](#complex-multi-device-example)
+- [Советы и рекомендации](#tips--best-practices)
 
 ---
 
-## Подтверждение Команды (НОВОЕ!)
+<a id="configuration-formats"></a>
 
-### Что такое Подтверждение Команды?
+## Форматы конфигурации
 
-Подтверждение команды гарантирует, что изменения состояния устройства отражаются в Home Assistant только после физического подтверждения устройством получения и выполнения команды. Это предотвращает рассинхронизацию интерфейса, когда команды теряются из-за помех в сети.
+Сначала добавьте шлюз через интерфейс (**Настройки > Устройства и службы > Добавить
+интеграцию > HDL Buspro**). Затем устройства можно добавить тремя способами:
 
-**Без Подтверждения:**
-- Пользователь нажимает "Включить"
-- Интерфейс обновляется сразу же (~5ms)
-- Устройство получает команду примерно через ~100ms
-- Если устройство не получит → Интерфейс показывает неправильное состояние
+- **Интерфейс** — **Настроить > Добавить устройство**. Рекомендуется для новых устройств.
+- **YAML на основе устройств** — запись `buspro: devices:` с `device_type` и
+  `channels`. Она настраивается точно так же, как устройство, добавленное через
+  интерфейс, с теми же ID сущностей. См. [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md).
+- **YAML платформ** (устаревший) — записи `light:`, `switch:`, `sensor:` … с
+  `platform: buspro`, по одной сущности на запись. Нужен для параметров
+  [подтверждения команд](#command-confirmation).
 
-**С Подтверждением:**
-- Пользователь нажимает "Включить"
-- Система ожидает подтверждения устройства (~100-500ms)
-- Устройство подтверждает получение и выполнение
-- Интерфейс обновляется только после подтверждения
-- Если устройство не реагирует → Явная ошибка истечения времени ожидания
+Канал с пустым именем (интерфейс), а также канал, который не указан или имеет
+`enabled: false` (YAML на основе устройств), создаётся как отключённая сущность.
 
-### Зачем это нужно
+ID сущностей устройств из интерфейса и YAML на основе устройств имеют вид
+`<domain>.hdl_buspro_<device_type>_<subnet>_<device>_<channel>`, например
+`switch.hdl_buspro_relay_1_10_1`. Их можно переименовать в Home Assistant или
+задать `object_id` для каждого канала в YAML.
 
-Включите подтверждение для:
-- **Критических устройств** - Реле аварийной остановки, главные выключатели
-- **Ненадежных сетей** - Высокие помехи, много коллизий
-- **Зависимостей автоматизации** - Автоматизация, требующая гарантированного состояния
-- **Устройств, критических для безопасности** - Системы HVAC, тепловые полы
+---
 
-### Примеры Конфигурации
+<a id="command-confirmation"></a>
 
-#### Для Критического Реле
+## Подтверждение команд
+
+Если подтверждение включено, действие ждёт, пока устройство ответит на
+команду. Если ответа нет в течение `confirmation_timeout`, команда отправляется
+снова, ещё до `confirmation_retries` раз. После этого действие завершается
+ошибкой, а сущность возвращается к последнему состоянию, которое сообщило
+устройство. Без подтверждения (по умолчанию) команда отправляется один раз, и
+Home Assistant сразу показывает новое состояние. Что считается ответом, см. в
+[README](../../README.md#command-confirmation).
+
+Параметры доступны для устройств YAML платформ `light`, `switch`, `cover`, `fan`
+и `climate`.
+
+### Для критичного реле
 
 ```yaml
 # configuration.yaml
-light:
+switch:
   - platform: buspro
     devices:
       "1.10.1":
-        name: "Реле аварийной остановки"
+        name: "Emergency Stop Relay"
         enable_confirmation: true
         confirmation_timeout: 5.0
         confirmation_retries: 3
 ```
 
-#### Для Нескольких Критических Устройств
+### Для нескольких критичных устройств
 
 ```yaml
 # configuration.yaml
 light:
   - platform: buspro
     devices:
-      # Критическое - подтвердить получение
-      "1.10.1":
-        name: "Основной потолочный свет"
+      # Критичное — ждать подтверждения от диммера
+      "1.5.1":
+        name: "Main Ceiling Light"
         enable_confirmation: true
-      
-      # Некритическое - держать быстро (по умолчанию)
-      "1.10.2":
-        name: "Фоновое освещение"
-        # enable_confirmation по умолчанию false
+
+      # Некритичное — по умолчанию, без подтверждения
+      "1.5.2":
+        name: "Ambient Light"
 
 cover:
   - platform: buspro
     devices:
       "2.10.1":
-        name: "Спальные шторы"
+        name: "Bedroom Curtains"
         enable_confirmation: true
-        confirmation_timeout: 10.0  # Больше для механических устройств
+        confirmation_timeout: 10.0  # Дольше для механических устройств
         confirmation_retries: 2
 
 climate:
   - platform: buspro
     devices:
       - address: "3.1"
-        name: "Кондиционер гостиной"
+        name: "Living Room AC"
+        type: ac
         enable_confirmation: true
         confirmation_timeout: 5.0
         confirmation_retries: 3
 ```
 
-### Параметры Конфигурации
+### Параметры конфигурации
 
 | Параметр | Тип | По умолчанию | Диапазон | Назначение |
-|-----------|------|---------|-------|---------| 
-| `enable_confirmation` | boolean | `false` | `true`/`false` | Включить/отключить подтверждение |
-| `confirmation_timeout` | float | `5.0` | 0.1-60 секунд | Макс. время ожидания ответа устройства |
-| `confirmation_retries` | integer | `3` | 0-10 | Попытки повтора при истечении времени |
+|-----------|------|---------|-------|---------|
+| `enable_confirmation` | boolean | `false` | `true`/`false` | Включить или отключить подтверждение |
+| `confirmation_timeout` | float | `5.0` | 0.1-60 секунд | Ожидание каждого ответа |
+| `confirmation_retries` | integer | `3` | 0-10 | Дополнительные попытки после первой |
 
-### Рекомендации по Типам Устройств
+### Рекомендации по типам устройств
 
-| Тип Устройства | Время Ожидания | Повторы | Примечания |
+| Тип устройства | Тайм-аут | Повторы | Примечания |
 |------------|---------|---------|-------|
 | Реле/Выключатель | 5.0s | 3 | Быстрое электронное устройство |
 | Свет/Диммер | 5.0s | 3 | Быстрое электронное устройство |
 | Вентилятор | 5.0s | 3 | Быстрое электронное устройство |
-| Жалюзи/Штора | 10.0s | 2 | Механическое устройство, медленнее |
-| Климат AC | 5.0s | 3 | Электронное устройство |
-| Тепловой пол | 5.0s | 3 | Электронное устройство |
-
-### Влияние на Пользовательский Интерфейс
-
-Когда подтверждение включено:
-- **Задержка:** Отсрочка 100-500ms (против 5-10ms без)
-- **Обратная связь:** Четкое указание успеха/отказа
-- **Надежность:** Гарантированная синхронизация состояния
-
-Когда подтверждение отключено (по умолчанию):
-- **Задержка:** ~5-10ms (без изменений)
-- **Поведение:** Fire-and-forget (текущее поведение)
-- **Риск:** Возможны молчаливые сбои команд
+| Жалюзи/Шторы | 10.0s | 2 | Механическое устройство, работает медленнее |
+| Климат (кондиционер) | 5.0s | 3 | Электронное устройство |
+| Тёплый пол | 5.0s | 3 | Перед каждым изменением считывает состояние |
 
 ---
 
+<a id="relay-devices"></a>
+
 ## Релейные устройства
 
-Релейные устройства - это простые выключатели включения/выключения, используемые для освещения, вентиляторов и других двоичных нагрузок.
+Релейные каналы — это выходы вкл./выкл. для освещения, вентиляторов и других
+нагрузок. Каждый канал становится сущностью `switch`.
 
 **Поддерживаемые модели:**
 - `HDL-MR0410.431` - 4 релейных канала
 - `HDL-MR0810.432` - 8 релейных каналов
 - `HDL-MR1210.433` - 12 релейных каналов
 - `HDL-MR1610.433` - 16 релейных каналов
-- Варианты мощных реле HDL (MR0416, MR0816, MR1216, MR1616, MR0420C и т.д.)
+- Варианты реле HDL повышенной мощности и для больших токов (MR0416, MR0816, MR1216, MR1616, MR0420C и т. д.)
 
-### Пример конфигурации через интерфейс
+### Пример настройки через интерфейс
 
 **Шаги:**
-1. Перейдите в **Параметры > Устройства и услуги > HDL Buspro > Настроить**
-2. Нажмите **Добавить устройство**
-3. Выберите тип устройства: **Реле**
-4. Выберите точную модель: **HDL-MR0410.431** (4 канала)
-5. Введите адрес Buspro: `1.10`
-6. Введите название устройства: "Освещение гостиной"
-7. Назовите каналы:
-   - Канал 1: "Потолочный светильник"
-   - Канал 2: "Настольная лампа"
-   - Канал 3: "Настенный светильник"
-   - Канал 4: "" (оставьте пустым, чтобы отключить)
-8. Нажмите **Сохранить**
+1. Откройте **Настройки > Устройства и службы > HDL Buspro > Настроить**
+2. Выберите **Добавить устройство**
+3. Тип устройства: **Реле**
+4. Имя устройства: "Living Room Lights", адрес Buspro: `1.10`,
+   модель: **HDL-MR0410.431**
+5. Задайте имена каналов:
+   - Канал 1: "Ceiling Light"
+   - Канал 2: "Table Lamp"
+   - Канал 3: "Wall Sconce"
+   - Канал 4: оставьте пустым (отключён)
+6. Выберите **Подтвердить**
 
 **Результат:**
-- `light.living_room_lights_ceiling_light`
-- `light.living_room_lights_table_lamp`
-- `light.living_room_lights_wall_sconce`
+- `switch.hdl_buspro_relay_1_10_1` ("Ceiling Light")
+- `switch.hdl_buspro_relay_1_10_2` ("Table Lamp")
+- `switch.hdl_buspro_relay_1_10_3` ("Wall Sconce")
+- `switch.hdl_buspro_relay_1_10_4` (отключён)
 
 ### Пример конфигурации YAML
 
-**Ориентированный на сущности (отдельные файлы):**
+**На основе устройств:**
 
 ```yaml
 # configuration.yaml
-light:
+buspro:
+  devices:
+    - address: "1.10"
+      name: "Living Room Lights"
+      model: "HDL-MR0410.431"
+      device_type: "relay"
+      channels:
+        - number: 1
+          name: "Ceiling Light"
+        - number: 2
+          name: "Table Lamp"
+        - number: 3
+          name: "Wall Sconce"
+          object_id: "wall_sconce"   # switch.wall_sconce
+      # канал 4 не указан, поэтому он отключён
+```
+
+**YAML платформ:**
+
+```yaml
+# configuration.yaml
+switch:
   - platform: buspro
     devices:
       "1.10.1":
@@ -181,91 +208,76 @@ light:
         object_id: "wall_sconce"
 ```
 
-**Ориентированный на устройство (полное определение устройства):**
+**YAML платформ с подтверждением:**
 
 ```yaml
 # configuration.yaml
-buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 200.200
-  devices:
-    - address: "1.10"
-      name: "Living Room Relays"
-      model: "HDL-MR0410.431"
-      device_type: "relay"
-      channels:
-        - number: 1
-          name: "Ceiling Light"
-          enabled: true
-          object_id: "hdl_light_ceiling"
-        - number: 2
-          name: "Table Lamp"
-          enabled: true
-          object_id: "hdl_light_table"
-        - number: 3
-          name: "Wall Sconce"
-          enabled: true
-          object_id: "hdl_light_sconce"
-        - number: 4
-          enabled: false
+switch:
+  - platform: buspro
+    devices:
+      # Критичное устройство — включить подтверждение
+      "1.10.1":
+        name: "Living Room Ceiling Light"
+        object_id: "ceiling_light"
+        enable_confirmation: true
+
+      # Некритичное — по умолчанию, без подтверждения
+      "1.10.2":
+        name: "Living Room Table Lamp"
+        object_id: "table_lamp"
+
+      # Более долгий тайм-аут для ненадёжной шины
+      "1.10.3":
+        name: "Living Room Wall Sconce"
+        object_id: "wall_sconce"
+        enable_confirmation: true
+        confirmation_timeout: 10.0
+        confirmation_retries: 5
 ```
 
 ---
 
-## Диммерные устройства
+<a id="dimmer-devices"></a>
 
-Диммерные устройства управляют уровнем яркости (0-255) для диммируемых светильников.
+## Диммеры
+
+Каналы диммера задают яркость от 0 до 100 %. Каждый канал становится сущностью
+`light`.
 
 **Поддерживаемые модели:**
 - `HDL-MD0206.432` - 2 диммерных канала
 - `HDL-MD0403.432` - 4 диммерных канала
 - `HDL-MD0602.432` - 6 диммерных каналов
-- Диммеры HDL с тыльным фронтом (MDT0203, MDT04015, MDT06015 и т.д.)
-- `HDL-MDLED0605.432` - 6 диммерных каналов с диагностикой
+- Диммеры HDL с регулированием по заднему фронту (MDT0203, MDT04015, MDT06015 и т. д.)
+- `HDL-MDLED0605.432` - 6 диммерных каналов с диагностикой и настройками каналов
+- `HDL-MHIOU.432`, `HDL-MHIOU-II.432` - смешанные модули: каналы 1-2 — диммеры
+  (`light`), каналы 3-12 — реле (`switch`); тип устройства
+  **Смешанный модуль диммер / реле**
 
-### Пример конфигурации через интерфейс
+### Пример настройки через интерфейс
 
 **Шаги:**
-1. Перейдите в **Параметры > Устройства и услуги > HDL Buspro > Настроить**
-2. Нажмите **Добавить устройство**
-3. Выберите тип устройства: **Диммер**
-4. Выберите точную модель: **HDL-MD0602.432** (6 каналов)
-5. Введите адрес Buspro: `1.5`
-6. Введите название устройства: "Спальня диммеры"
-7. Назовите каналы:
-   - Канал 1: "Основное освещение"
-   - Канал 2: "Прикроватный левый"
-   - Канал 3: "Прикроватный правый"
-   - Каналы 4-6: оставьте пустыми
-8. Нажмите **Сохранить**
+1. Откройте **Настройки > Устройства и службы > HDL Buspro > Настроить**
+2. Выберите **Добавить устройство**
+3. Тип устройства: **Диммер**
+4. Имя устройства: "Bedroom Dimmers", адрес Buspro: `1.5`,
+   модель: **HDL-MD0602.432**
+5. Задайте имена каналов:
+   - Канал 1: "Main Light"
+   - Канал 2: "Bedside Left"
+   - Канал 3: "Bedside Right"
+   - Каналы 4-6: оставьте пустыми (отключены)
+6. Выберите **Подтвердить**
 
 **Результат:**
-- `light.bedroom_dimmers_main_light` (диммируемый 0-255)
-- `light.bedroom_dimmers_bedside_left` (диммируемый 0-255)
-- `light.bedroom_dimmers_bedside_right` (диммируемый 0-255)
+- `light.hdl_buspro_dimmer_1_5_1` ("Main Light")
+- `light.hdl_buspro_dimmer_1_5_2` ("Bedside Left")
+- `light.hdl_buspro_dimmer_1_5_3` ("Bedside Right")
+- с `light.hdl_buspro_dimmer_1_5_4` по `_6` (отключены)
 
 ### Пример конфигурации YAML
 
-**Ориентированный на сущности:**
-
-```yaml
-# configuration.yaml
-light:
-  - platform: buspro
-    devices:
-      "1.5.1":
-        name: "Bedroom Main Light"
-        dimmable: true
-      "1.5.2":
-        name: "Bedroom Bedside Left"
-        dimmable: true
-      "1.5.3":
-        name: "Bedroom Bedside Right"
-        dimmable: true
-```
-
-**Ориентированный на устройство:**
+**На основе устройств:**
 
 ```yaml
 # configuration.yaml
@@ -278,55 +290,68 @@ buspro:
       channels:
         - number: 1
           name: "Main Light"
-          enabled: true
           object_id: "hdl_dimmer_main"
         - number: 2
           name: "Bedside Left"
-          enabled: true
           object_id: "hdl_dimmer_left"
         - number: 3
           name: "Bedside Right"
-          enabled: true
           object_id: "hdl_dimmer_right"
         - number: 4
-          enabled: false
-        - number: 5
-          enabled: false
-        - number: 6
-          enabled: false
+          name: "Spare"
+          enabled: false        # отключён, хотя у него есть имя
+```
+
+**YAML платформ:**
+
+```yaml
+# configuration.yaml
+light:
+  - platform: buspro
+    running_time: 1           # переход по умолчанию, секунды
+    devices:
+      "1.5.1":
+        name: "Bedroom Main Light"
+      "1.5.2":
+        name: "Bedroom Bedside Left"
+      "1.5.3":
+        name: "Bedroom Bedside Right"
+        running_time: 0
 ```
 
 ---
 
-## Устройства управления жалюзи
+<a id="cover-devices"></a>
 
-Устройства управления жалюзи управляют моторизованными жалюзи, ставнями и шторами.
+## Жалюзи и шторы
+
+Каналы жалюзи управляют моторизованными шторами, жалюзи и рольставнями (открыть,
+закрыть, остановить; без положения).
 
 **Поддерживаемые модели:**
 - `HDL-MW02.431` - 2 канала штор/жалюзи
-- `HDL-MWM45.431` - Сущности штор/жалюзи (настраиваемые каналы)
+- `HDL-MWM45.431` - выходы штор/жалюзи (введите количество каналов)
 
-### Пример конфигурации через интерфейс
+### Пример настройки через интерфейс
 
 **Шаги:**
-1. Перейдите в **Параметры > Устройства и услуги > HDL Buspro > Настроить**
-2. Нажмите **Добавить устройство**
-3. Выберите тип устройства: **Жалюзи**
-4. Выберите точную модель: **HDL-MW02.431** (2 канала)
-5. Введите адрес Buspro: `2.10`
-6. Введите название устройства: "Жалюзи гостиной"
-7. Назовите каналы:
-   - Канал 1: "Окна"
-   - Канал 2: "Дверь патио"
-8. Нажмите **Сохранить**
+1. Откройте **Настройки > Устройства и службы > HDL Buspro > Настроить**
+2. Выберите **Добавить устройство**
+3. Тип устройства: **Контроллер жалюзи / рольставней**
+4. Имя устройства: "Living Room Blinds", адрес Buspro: `2.10`,
+   модель: **HDL-MW02.431**
+5. Задайте имена каналов:
+   - Канал 1: "Windows"
+   - Канал 2: "Patio Door"
+6. Выберите **Подтвердить**
 
 **Результат:**
-- `cover.living_room_blinds_windows`
-- `cover.living_room_blinds_patio_door`
+- `cover.hdl_buspro_cover_2_10_1` ("Windows")
+- `cover.hdl_buspro_cover_2_10_2` ("Patio Door")
 
 ### Пример конфигурации YAML
 
-**Ориентированный на устройство:**
+**На основе устройств:**
 
 ```yaml
 # configuration.yaml
@@ -339,41 +364,57 @@ buspro:
       channels:
         - number: 1
           name: "Windows"
-          enabled: true
           object_id: "hdl_cover_windows"
         - number: 2
           name: "Patio Door"
-          enabled: true
           object_id: "hdl_cover_patio"
+```
+
+**YAML платформ:**
+
+```yaml
+# configuration.yaml
+cover:
+  - platform: buspro
+    devices:
+      "2.10.1":
+        name: "Living Room Windows"
+      "2.10.2":
+        name: "Patio Door"
+        invert: true            # поменять местами открытие и закрытие
 ```
 
 ---
 
+<a id="fan-devices"></a>
+
 ## Вентиляторы
 
-Вентиляторы управляют вентиляторами с переменной скоростью.
+Вентиляторные выходы — это диммерные или релейные каналы, которые управляют
+вентилятором. Выход с регулируемой скоростью задаёт скорость в процентах; выход
+вкл./выкл. только включает и выключает.
 
 **Поддерживаемые модели:**
-- Универсальный профиль вентилятора (вентиляторы с переменной скоростью)
+- `HDL Buspro Variable-speed Fan Output` - универсальный выход с регулируемой скоростью
+- `HDL Buspro On/Off Fan Output` - универсальный выход вкл./выкл.
 
-### Пример конфигурации через интерфейс
+### Пример настройки через интерфейс
 
 **Шаги:**
-1. Перейдите в **Параметры > Устройства и услуги > HDL Buspro > Настроить**
-2. Нажмите **Добавить устройство**
-3. Выберите тип устройства: **Вентилятор**
-4. Выберите точную модель: **Универсальный** (укажите количество каналов)
-5. Введите адрес Buspro: `3.5`
-6. Введите название устройства: "Вытяжной вентилятор в ванной"
-7. Назовите канал: "Основной вентилятор"
-8. Нажмите **Сохранить**
+1. Откройте **Настройки > Устройства и службы > HDL Buspro > Настроить**
+2. Выберите **Добавить устройство**
+3. Тип устройства: **Вентиляторный выход**
+4. Имя устройства: "Bathroom Exhaust Fan", адрес Buspro: `3.5`,
+   модель: **HDL Buspro Variable-speed Fan Output**, количество каналов: `1`
+5. Задайте имя канала 1: "Main Fan"
+6. Выберите **Подтвердить**
 
 **Результат:**
-- `fan.bathroom_exhaust_fan_main_fan` (управление скоростью 0-255)
+- `fan.hdl_buspro_fan_3_5_1` ("Main Fan", скорость в процентах)
 
 ### Пример конфигурации YAML
 
-**Ориентированный на устройство:**
+**На основе устройств:**
 
 ```yaml
 # configuration.yaml
@@ -381,45 +422,74 @@ buspro:
   devices:
     - address: "3.5"
       name: "Bathroom Exhaust Fan"
+      model: "HDL Buspro Variable-speed Fan Output"
       device_type: "fan"
       channels:
         - number: 1
           name: "Main Fan"
-          enabled: true
           object_id: "hdl_fan_exhaust"
+```
+
+**YAML платформ:**
+
+```yaml
+# configuration.yaml
+fan:
+  - platform: buspro
+    devices:
+      "3.5.1":
+        name: "Bathroom Exhaust Fan"
+      "3.5.2":
+        name: "Kitchen Hood"
+        dimmable: false         # только вкл./выкл.
 ```
 
 ---
 
+<a id="climate-devices"></a>
+
 ## Климатические устройства
 
-Климатические устройства управляют температурой и системами HVAC.
+Климатические устройства управляют панелями кондиционеров и тёплым полом.
 
 **Поддерживаемые модели:**
-- `HDL-MFH04.432` - 4 канала теплого пола
-- `HDL-MFH06.432` - 6 каналов теплого пола
-- `HDL-M/HVAC8.1` - Управление климатом AC
-- `HDL-MPED4.431` - Управление климатом AC
-- Универсальный профиль AC
-- Универсальный профиль теплого пола
+- `HDL-MFH04.432` - 4 канала тёплого пола
+- `HDL-MFH06.432` - 6 каналов тёплого пола
+- `HDL-M/HVAC8.1` - управление климатом кондиционера
+- `HDL-MPED4.431` - управление климатом кондиционера
+- `HDL Buspro AC Controller` - универсальный профиль кондиционера
 
-### Пример конфигурации через интерфейс - AC
+### Пример настройки через интерфейс — кондиционер
 
 **Шаги:**
-1. Перейдите в **Параметры > Устройства и услуги > HDL Buspro > Настроить**
-2. Нажмите **Добавить устройство**
-3. Выберите тип устройства: **Климат**
-4. Выберите точную модель: **HDL-M/HVAC8.1** (AC)
-5. Введите адрес Buspro: `3.1`
-6. Введите название устройства: "AC гостиной"
-7. Нажмите **Сохранить**
+1. Откройте **Настройки > Устройства и службы > HDL Buspro > Настроить**
+2. Выберите **Добавить устройство**
+3. Тип устройства: **Контроллер кондиционера**
+4. Имя устройства: "Living Room AC", адрес Buspro: `3.1`,
+   модель: **HDL-M/HVAC8.1**
+5. Оставьте предложенное имя для возможности **Климат**
+6. Выберите **Подтвердить**
 
 **Результат:**
-- `climate.living_room_ac` (целевая температура, режим, управление питанием)
+- `climate.hdl_buspro_ac_3_1_climate` (целевая температура, охлаждение, вкл./выкл.)
+
+### Пример настройки через интерфейс — тёплый пол
+
+**Шаги:**
+1. Тип устройства: **Модуль тёплого пола**
+2. Имя устройства: "Master Bedroom Floor Heating", адрес Buspro: `4.2`,
+   модель: **HDL-MFH06.432**
+3. Назовите канал 1 "Zone 1", а канал 2 — "Zone 2"; каналы 3-6 оставьте пустыми
+4. Выберите **Подтвердить**
+
+**Результат:**
+- `climate.hdl_buspro_floor_heating_4_2_1` ("Zone 1")
+- `climate.hdl_buspro_floor_heating_4_2_2` ("Zone 2")
+- с `climate.hdl_buspro_floor_heating_4_2_3` по `_6` (отключены)
 
 ### Пример конфигурации YAML
 
-**Ориентированный на устройство:**
+**На основе устройств:**
 
 ```yaml
 # configuration.yaml
@@ -429,7 +499,7 @@ buspro:
       name: "Living Room AC"
       model: "HDL-M/HVAC8.1"
       device_type: "ac"
-      object_id: "hdl_climate_ac"
+      # без channels: возможность climate создаётся с именем по умолчанию
 
     - address: "4.2"
       name: "Master Bedroom Floor Heating"
@@ -438,92 +508,67 @@ buspro:
       channels:
         - number: 1
           name: "Zone 1"
-          enabled: true
         - number: 2
           name: "Zone 2"
-          enabled: true
-        - number: 3
-          enabled: false
+```
+
+**YAML платформ:**
+
+```yaml
+# configuration.yaml
+climate:
+  - platform: buspro
+    devices:
+      - address: "3.1"
+        name: "Living Room AC"
+        type: ac
+      - address: "4.3"
+        name: "Bathroom Floor"
+        type: floor_heating
+        preset_modes: [home, away, sleep]
+        relay_address: "1.6.4"    # реле отопления, показывает нагрев / простой
+        min_temp: 15
+        max_temp: 30
 ```
 
 ---
 
+<a id="sensor-devices"></a>
+
 ## Датчики
 
-Датчики предоставляют данные температуры, влажности, освещенности и движения.
+Мультисенсоры сообщают температуру, освещённость, влажность и движение; у
+некоторых также есть два сухих контакта.
 
 **Поддерживаемые модели:**
-- `HDL-MSP02.4C` - Температура, освещенность, движение
-- `HDL-MSP07M.4C` - Температура, освещенность, влажность, движение, 2 контакта
-- `HDL-MS08M.4C` - Температура, освещенность, движение
-- `HDL-MS12M.4C` - Температура, освещенность, влажность, движение, 2 контакта
-- `HDL-MCLog.431` - Логический контроллер (только чтение)
-- Датчики температуры панели (MPTL, MP2B, MP4B, MPL8 и т.д.)
+- `HDL-MSP02.4C` - температура, освещённость, движение
+- `HDL-MSP07M.4C` - температура, освещённость, влажность, движение, 2 контакта
+- `HDL-MS08M.4C` - температура, освещённость, движение
+- `HDL-MS12M.4C` - температура, освещённость, влажность, движение, 2 контакта
+- `HDL-MCLog.431` - логический контроллер (диагностика только для чтения)
+- Панельные датчики температуры (MPTL, MP2B, MP4B, MPL8 и т. д.)
 
-### Пример конфигурации через интерфейс
+### Пример настройки через интерфейс
 
 **Шаги:**
-1. Перейдите в **Параметры > Устройства и услуги > HDL Buspro > Настроить**
-2. Нажмите **Добавить устройство**
-3. Выберите тип устройства: **Мультидатчик**
-4. Выберите точную модель: **HDL-MSP07M.4C**
-5. Введите адрес Buspro: `2.5`
-6. Введите название устройства: "Датчик гостиной"
-7. Нажмите **Сохранить**
+1. Откройте **Настройки > Устройства и службы > HDL Buspro > Настроить**
+2. Выберите **Добавить устройство**
+3. Тип устройства: **Мультисенсор / панельный сенсор**
+4. Имя устройства: "Living Room Sensor", адрес Buspro: `2.5`,
+   модель: **HDL-MSP07M.4C**
+5. Оставьте или измените предложенные имена возможностей; очистите имя, чтобы отключить возможность
+6. Выберите **Подтвердить**
 
 **Результат:**
-- `sensor.living_room_sensor_temperature`
-- `sensor.living_room_sensor_illuminance`
-- `sensor.living_room_sensor_humidity`
-- `binary_sensor.living_room_sensor_motion`
-- 2 дополнительных сухих контакта
+- `sensor.hdl_buspro_multisensor_2_5_temperature`
+- `sensor.hdl_buspro_multisensor_2_5_illuminance`
+- `sensor.hdl_buspro_multisensor_2_5_humidity`
+- `binary_sensor.hdl_buspro_multisensor_2_5_motion`
+- `binary_sensor.hdl_buspro_multisensor_2_5_dry_contact_1` и `_2`
 
 ### Пример конфигурации YAML
 
-**Ориентированный на сущности:**
-
-```yaml
-# configuration.yaml
-sensor:
-  - platform: buspro
-    devices:
-      "2.5":
-        name: "Living Room Sensor"
-        model: "HDL-MSP07M.4C"
-        profile: "12in1"
-        entities:
-          - type: temperature
-            name: "Temperature"
-            object_id: "hdl_temp_living_room"
-          - type: illuminance
-            name: "Light Level"
-            object_id: "hdl_lux_living_room"
-          - type: humidity
-            name: "Humidity"
-            object_id: "hdl_humidity_living_room"
-
-binary_sensor:
-  - platform: buspro
-    devices:
-      "2.5":
-        name: "Living Room Sensor"
-        model: "HDL-MSP07M.4C"
-        profile: "12in1"
-        entities:
-          - type: motion
-            name: "Motion"
-            object_id: "hdl_motion_living_room"
-          - type: dry_contact
-            number: 1
-            name: "Door Contact"
-            object_id: "hdl_door_living_room"
-          - type: dry_contact
-            number: 2
-            name: "Window Contact"
-            object_id: "hdl_window_living_room"
-```
-
-**Ориентированный на устройство:**
+**На основе устройств:**
 
 ```yaml
 # configuration.yaml
@@ -532,7 +577,30 @@ buspro:
     - address: "2.5"
       name: "Living Room Sensor"
       model: "HDL-MSP07M.4C"
-      profile: "12in1"
+      device_type: "multisensor"
+      channels:
+        - number: temperature
+          name: "Temperature"
+        - number: illuminance
+          name: "Illuminance"
+        - number: humidity
+          name: "Humidity"
+        - number: motion
+          name: "Motion"
+        - number: dry_contact_1
+          name: "Door Contact"
+      # dry_contact_2 не указан, поэтому он отключён
+```
+
+**На основе сущностей:**
+
+```yaml
+# configuration.yaml
+buspro:
+  devices:
+    - address: "2.5"
+      name: "Living Room Sensor"
+      model: "HDL-MSP07M.4C"
       entities:
         - type: temperature
           name: "Temperature"
@@ -546,51 +614,93 @@ buspro:
         - type: motion
           name: "Motion"
           object_id: "hdl_motion_living_room"
-        - type: dry_contact
-          number: 1
+        - type: dry_contact_1
           name: "Door Contact"
           object_id: "hdl_door_contact"
-        - type: dry_contact
-          number: 2
+        - type: dry_contact_2
           name: "Window Contact"
           object_id: "hdl_window_contact"
 ```
 
+**YAML платформ:**
+
+```yaml
+# configuration.yaml
+sensor:
+  - platform: buspro
+    devices:
+      - address: "2.5"
+        name: "Living Room Temperature"
+        type: temperature
+        device: sensors_in_one
+        object_id: "hdl_temp_living_room"
+      - address: "2.5"
+        name: "Living Room Light Level"
+        type: illuminance
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Living Room Humidity"
+        type: humidity
+        device: sensors_in_one
+
+binary_sensor:
+  - platform: buspro
+    devices:
+      - address: "2.5"
+        name: "Living Room Motion"
+        type: motion
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Door Contact"
+        type: dry_contact_1
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Window Contact"
+        type: dry_contact_2
+        device: sensors_in_one
+```
+
 ---
+
+<a id="binary-sensor-devices"></a>
 
 ## Бинарные датчики
 
-Бинарные датчики предоставляют статус включения/выключения сухих контактов и датчиков дверей/окон.
+Модули сухих контактов сообщают состояние входов вкл./выкл., например контактов
+дверей и окон.
 
 **Поддерживаемые модели:**
 - `HDL-MS04.432` - 4 канала сухих контактов
 - `HDL-MS24.232` - 24 канала сухих контактов
-- Мультидатчики с интегрированными контактами (MSP07M, MS12M и т.д.)
+- Мультисенсоры со встроенными контактами (MSP07M, MS12M, см.
+  [Датчики](#sensor-devices))
+- `HDL Buspro Universal Switch` - входы универсального переключателя (тип устройства
+  **Входы универсального переключателя**)
 
-### Пример конфигурации через интерфейс
+### Пример настройки через интерфейс
 
 **Шаги:**
-1. Перейдите в **Параметры > Устройства и услуги > HDL Buspro > Настроить**
-2. Нажмите **Добавить устройство**
-3. Выберите тип устройства: **Сухой контакт**
-4. Выберите точную модель: **HDL-MS04.432** (4 канала)
-5. Введите адрес Buspro: `1.20`
-6. Введите название устройства: "Датчики дверей и окон"
-7. Назовите каналы:
-   - Канал 1: "Входная дверь"
-   - Канал 2: "Гараж дверь"
-   - Канал 3: "Окно гостиной"
-   - Канал 4: оставьте пустым
-8. Нажмите **Сохранить**
+1. Откройте **Настройки > Устройства и службы > HDL Buspro > Настроить**
+2. Выберите **Добавить устройство**
+3. Тип устройства: **Модуль сухих контактов**
+4. Имя устройства: "Door & Window Sensors", адрес Buspro: `1.20`,
+   модель: **HDL-MS04.432**
+5. Задайте имена каналов:
+   - Канал 1: "Front Door"
+   - Канал 2: "Garage Door"
+   - Канал 3: "Living Room Window"
+   - Канал 4: оставьте пустым (отключён)
+6. Выберите **Подтвердить**
 
 **Результат:**
-- `binary_sensor.door_window_sensors_front_door`
-- `binary_sensor.door_window_sensors_garage_door`
-- `binary_sensor.door_window_sensors_living_room_window`
+- `binary_sensor.hdl_buspro_dry_contact_1_20_1` ("Front Door")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_2` ("Garage Door")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_3` ("Living Room Window")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_4` (отключён)
 
 ### Пример конфигурации YAML
 
-**Ориентированный на устройство:**
+**На основе устройств:**
 
 ```yaml
 # configuration.yaml
@@ -603,34 +713,53 @@ buspro:
       channels:
         - number: 1
           name: "Front Door"
-          enabled: true
           object_id: "hdl_door_front"
         - number: 2
           name: "Garage Door"
-          enabled: true
           object_id: "hdl_door_garage"
         - number: 3
           name: "Living Room Window"
-          enabled: true
           object_id: "hdl_window_living_room"
-        - number: 4
-          enabled: false
+
+    - address: "1.21"
+      name: "Scene Switches"
+      model: "HDL Buspro Universal Switch"
+      device_type: "universal_switch"
+      channels:
+        - number: 5            # номер универсального переключателя (1-64)
+          name: "Night Mode"
+```
+
+**YAML платформ:**
+
+```yaml
+# configuration.yaml
+binary_sensor:
+  - platform: buspro
+    devices:
+      - address: "1.20.1"       # subnet.device.contact
+        name: "Front Door"
+        type: dry_contact
+        device_class: door
+      - address: "1.21.5"       # subnet.device.номер переключателя
+        name: "Night Mode"
+        type: universal_switch
 ```
 
 ---
 
+<a id="complex-multi-device-example"></a>
+
 ## Комплексный пример с несколькими устройствами
 
-Вот полный файл конфигурации, показывающий несколько типов устройств, работающих вместе:
+Полная конфигурация на основе устройств с несколькими типами устройств. Шлюз
+добавлен через интерфейс.
 
 ```yaml
 # configuration.yaml
 buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 200.200
   devices:
-    # Relay devices
+    # Релейный модуль
     - address: "1.10"
       name: "Living Room Lights"
       model: "HDL-MR0410.431"
@@ -638,17 +767,12 @@ buspro:
       channels:
         - number: 1
           name: "Ceiling Light"
-          enabled: true
         - number: 2
           name: "Table Lamp"
-          enabled: true
         - number: 3
           name: "Wall Sconce"
-          enabled: true
-        - number: 4
-          enabled: false
 
-    # Dimmer devices
+    # Диммерный модуль
     - address: "1.5"
       name: "Bedroom Dimmers"
       model: "HDL-MD0602.432"
@@ -656,21 +780,12 @@ buspro:
       channels:
         - number: 1
           name: "Main Light"
-          enabled: true
         - number: 2
           name: "Bedside Left"
-          enabled: true
         - number: 3
           name: "Bedside Right"
-          enabled: true
-        - number: 4
-          enabled: false
-        - number: 5
-          enabled: false
-        - number: 6
-          enabled: false
 
-    # Cover devices (blinds)
+    # Шторы
     - address: "2.10"
       name: "Blinds"
       model: "HDL-MW02.431"
@@ -678,39 +793,31 @@ buspro:
       channels:
         - number: 1
           name: "Living Room"
-          enabled: true
         - number: 2
           name: "Patio"
-          enabled: true
 
-    # Climate
+    # Панель кондиционера
     - address: "3.1"
       name: "AC Unit"
       model: "HDL-M/HVAC8.1"
       device_type: "ac"
 
-    # Sensors
+    # Мультисенсор
     - address: "2.5"
       name: "Living Room Sensor"
       model: "HDL-MSP07M.4C"
-      profile: "12in1"
-      entities:
-        - type: temperature
+      device_type: "multisensor"
+      channels:
+        - number: temperature
           name: "Temperature"
-        - type: illuminance
+        - number: illuminance
           name: "Illuminance"
-        - type: humidity
+        - number: humidity
           name: "Humidity"
-        - type: motion
+        - number: motion
           name: "Motion"
-        - type: dry_contact
-          number: 1
-          name: "Door"
-        - type: dry_contact
-          number: 2
-          name: "Window"
 
-    # Dry contacts
+    # Сухие контакты
     - address: "1.20"
       name: "Door Sensors"
       model: "HDL-MS04.432"
@@ -718,32 +825,85 @@ buspro:
       channels:
         - number: 1
           name: "Front Door"
-          enabled: true
         - number: 2
           name: "Garage Door"
-          enabled: true
-        - number: 3
-          enabled: false
-        - number: 4
-          enabled: false
 ```
 
 ---
 
-## Советы и лучшие практики
+<a id="tips--best-practices"></a>
 
-1. **Используйте интерфейс для простых установок** - Интерфейс предоставляет интуитивный способ добавления и управления устройствами без необходимости написания YAML.
+## Советы и рекомендации
 
-2. **Используйте YAML для сложных или программных конфигураций** - YAML лучше подходит для больших установок или когда требуется управление версиями.
+### Общая конфигурация
 
-3. **Адреса** - Всегда используйте формат `subnet.device` для адресов (например, `1.5`, `2.10`). Значения `subnet` и `device` должны быть действительными адресами Buspro в вашей сети.
+1. **Используйте интерфейс для новых устройств** - Он не требует YAML и позволяет
+   позже переименовывать, включать или отключать каналы и менять модель.
 
-4. **Нумерация каналов** - Каналы нумеруются с 1. Оставьте название канала пустым в интерфейсе, чтобы отключить его, что предотвратит создание сущности для неиспользуемых каналов.
+2. **Используйте YAML на основе устройств для конфигурации в системе контроля версий** -
+   Он создаёт те же сущности, что и интерфейс. После изменения YAML перезапустите
+   Home Assistant. Если адрес также добавлен через интерфейс, используется
+   описание из интерфейса.
 
-5. **Названия устройств** - Используйте описательные имена на основе расположения (например, "Освещение гостиной" вместо "Реле"). Это облегчает понимание автоматизаций и сцен.
+3. **Формат адреса** - Адреса устройств имеют вид `subnet.device` (например,
+   `1.5`, `2.10`); в YAML платформ для отдельных каналов используется
+   `subnet.device.channel`.
 
-6. **Object IDs** - В YAML `object_id` является опциональным, но рекомендуется. Это управляет слагом ID сущности. Если опущено, Home Assistant генерирует его из названия канала.
+4. **Нумерация каналов** - Каналы нумеруются с 1. Пустое имя (интерфейс), а также
+   отсутствующий канал или `enabled: false` (YAML на основе устройств) создают
+   отключённую сущность.
 
-7. **Уникальные ID** - Для продвинутых случаев, когда требуется ручное управление записями реестра сущностей, используйте `unique_id` в конфигурации YAML. Это позволяет Home Assistant надежно отслеживать сущность даже при изменении названия устройства.
+5. **Имена устройств** - Используйте понятные имена по расположению (например,
+   "Свет в гостиной" вместо "Реле"). Так автоматизации и сцены будет проще
+   понимать.
 
-Для получения более подробной информации о форматах конфигурации YAML см. [../en/DUAL_MODE_YAML.md](../en/DUAL_MODE_YAML.md).
+6. **ID объектов** - В YAML параметр `object_id` необязателен. Он задаёт часть ID
+   сущности; без него интеграция генерирует её сама
+   (`hdl_buspro_<type>_<subnet>_<device>_<channel>`).
+
+7. **Уникальные ID** - Задавайте `unique_id`, только если нужно сохранить
+   идентичность существующей сущности в реестре, например при переносе её из
+   другой конфигурации.
+
+### Рекомендации по подтверждению команд
+
+8. **Начинайте осторожно** - Оставьте подтверждение отключённым (по умолчанию) и
+   включайте его только там, где оно нужно:
+   - Критичные для автоматизации устройства (аварийные остановы, главное питание)
+   - Устройства на ненадёжной шине
+   - Отопительные и климатические устройства, где важно состояние
+
+9. **Следите за шиной** - Частые сбои подтверждения указывают на проблемы с шиной
+   или шлюзом. Можно:
+   - Увеличить `confirmation_timeout` (по умолчанию 5.0 с)
+   - Увеличить `confirmation_retries` (по умолчанию 3)
+   - Поискать источник помех на шине
+   - Проверить питание и проводку устройств
+
+10. **Задержка** - С подтверждением действие завершается только после ответа
+    устройства, обычно за доли секунды. Автоматизации, которые ждут завершения
+    действия, ждут столько же.
+
+11. **Особенности типов устройств**:
+    - **Механические устройства** (жалюзи, шторы): используйте более долгий
+      тайм-аут (10 с) и меньше повторов (2)
+    - **Электронные устройства** (реле, свет): хорошо подходят значения по
+      умолчанию (5 с, 3 повтора)
+    - **Тёплый пол**: каждое изменение сначала считывает текущее состояние,
+      поэтому оставьте 5 с по умолчанию или больше
+
+12. **Проверка подтверждения**:
+    - Сначала включите его на одном некритичном устройстве
+    - Убедитесь, что действия выполняются успешно
+    - Проверьте журнал Home Assistant на ошибки "did not confirm"
+    - Затем включите его на других устройствах
+
+13. **Устранение неполадок**:
+    - **Ошибки "did not confirm"**: проверьте питание устройства и шину;
+      увеличьте тайм-аут или число повторов
+    - **Действия выполняются слишком медленно**: отключите подтверждение на
+      некритичных устройствах
+    - **Команды теряются без ошибок**: включите подтверждение, чтобы получать
+      ошибку, когда устройство не отвечает
+
+Подробнее о форматах YAML см. [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md).

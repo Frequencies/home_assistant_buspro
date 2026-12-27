@@ -42,13 +42,14 @@ Home Assistant na elke update van de integratie opnieuw.
 Nadat de gatewayconfiguratie is voltooid:
 
 1. Open **Instellingen > Apparaten & diensten > HDL Buspro > Configureren**.
-2. Klik op **Apparaat toevoegen** om een fysieke Buspro-module toe te voegen.
-3. **Selecteer het apparaattype** (Relais, Dimmer, Gordijn, Klimaat, Sensor, enz.).
-4. **Selecteer het exacte model** dat bij uw hardware past.
-5. **Voer het Buspro-adres in** in de vorm `subnet.device` (bijv. `1.5`).
-6. **Voer de apparaatnaam in** (bijv. "Woonkamerverlichting").
-7. **Geef elk kanaal een naam** — laat het veld leeg om een kanaal uit te schakelen.
-8. Klik op **Opslaan**.
+2. Kies **Apparaat toevoegen** om een fysieke Buspro-module toe te voegen.
+3. **Selecteer het apparaattype** (Relais, Dimmer, Gordijn-/rolluikregelaar,
+   Vloerverwarmingsmodule, Multisensor / paneelsensor, enz.).
+4. **Voer de apparaatnaam in** (bijv. "Woonkamerverlichting"), het **Buspro-adres**
+   in de vorm `subnet.device` (bijv. `1.5`) en het **exacte model** dat bij uw
+   hardware past.
+5. **Geef elk kanaal een naam** — laat het veld leeg om een kanaal uit te schakelen.
+6. Selecteer **Verzenden**.
 
 Home Assistant groepeert entiteiten automatisch per fysieke module in het apparaatregister.
 
@@ -70,7 +71,7 @@ Via de interface beheerde apparaten kunt u volledig bewerken. Bij verouderde YAM
 2. Buspro-adres: `1.10`
 3. Apparaatnaam: "Kamerrelais"
 4. Kanaalnamen: "Plafondlamp", "Wandlamp", "", "Ventilator"
-5. Klik op **Opslaan**
+5. Selecteer **Verzenden**
 
 Home Assistant maakt één schakelaar per kanaal met een naam: `switch.hdl_buspro_relay_1_10_1`,
 `switch.hdl_buspro_relay_1_10_2` en `switch.hdl_buspro_relay_1_10_4`, met de namen
@@ -87,9 +88,15 @@ De buspro-integratie ondersteunt zowel **configuratie via de UI** als **YAML-con
 De eenvoudigste manier om apparaten toe te voegen — zie **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)** voor stapsgewijze voorbeelden van alle apparaattypen.
 
 ### YAML-configuratie
-De integratie ondersteunt twee aanvullende YAML-benaderingen:
-- **Entiteitgericht** (verouderd) — afzonderlijke entiteitsbestanden, geordend per domein
-- **Apparaatgericht** (modern) — volledige apparaatdefinities met alle kanalen
+Apparaten kunnen ook onder `buspro: devices:` in `configuration.yaml` worden
+opgenomen, in twee formaten die u kunt combineren:
+- **Apparaatgericht** — een apparaat met zijn `device_type` en `channels`; het wordt
+  precies zo ingesteld als een apparaat dat via de UI is toegevoegd, met dezelfde entiteit-ID's
+- **Entiteitgericht** — een sensorapparaat met een lijst `entities`
+  (temperatuur, verlichtingssterkte, luchtvochtigheid, beweging, droge contacten)
+
+De oudere platformitems (`light:` met `platform: buspro` …) worden beschreven
+onder [Platform-YAML-configuratie](#platform-yaml-configuration-legacy).
 
 **Voor volledige YAML-documentatie, voorbeelden en best practices, zie [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md)** (ook beschikbaar in [Беларуская](../be/DUAL_MODE_YAML.md) | [Deutsch](../de/DUAL_MODE_YAML.md) | [Español](../es/DUAL_MODE_YAML.md) | [Français](../fr/DUAL_MODE_YAML.md) | [Italiano](../it/DUAL_MODE_YAML.md) | [Nederlands](DUAL_MODE_YAML.md) | [Norsk](../no/DUAL_MODE_YAML.md) | [Русский](../ru/DUAL_MODE_YAML.md) | [Українська](../uk/DUAL_MODE_YAML.md))
 
@@ -97,7 +104,8 @@ De integratie ondersteunt twee aanvullende YAML-benaderingen:
 
 ## Opdrachtbevestiging
 
-Via YAML geconfigureerde apparaten kunnen wachten tot het apparaat elke opdracht bevestigt.
+Apparaten die als platform-YAML-items zijn gedefinieerd, kunnen wachten tot het
+apparaat elke opdracht bevestigt.
 
 - **Zonder bevestiging** (standaard): een opdracht wordt één keer verzonden en Home
   Assistant toont direct de nieuwe status. Lampen en ventilatoren verzenden een opdracht
@@ -116,8 +124,9 @@ of een bus met storingen.
 
 ### Configuratie
 
-Beschikbaar voor YAML-apparaten van het type `light`, `switch`, `cover`, `fan` en `climate`
-(apparaten die via de UI zijn toegevoegd, hebben deze opties niet):
+Beschikbaar voor platform-YAML-items van het type `light`, `switch`, `cover`, `fan` en
+`climate` (apparaten die via de UI of als apparaatgerichte YAML zijn toegevoegd, hebben
+deze opties niet):
 
 ```yaml
 light:
@@ -392,14 +401,22 @@ schrijfbaar, omdat wijzigingen de programmering van de controller kunnen oversch
 `buspro.send_message` verzendt een ruwe protocolopdracht en mag alleen worden gebruikt met
 een geverifieerde HDL-bewerkingscode en payload.
 
-## YAML-configuratie (verouderd)
+<a id="platform-yaml-configuration-legacy"></a>
 
-YAML-apparaatconfiguratie wordt volledig ondersteund naast gatewaybeheer via het configuratie-item. U kunt lampen, gordijnen, schakelaars, ventilatoren, klimaatbeheersing, sensoren en binaire sensoren via YAML definiëren, terwijl de gateway via de UI van de integratie wordt beheerd.
+## Platform-YAML-configuratie (verouderd)
 
-**Opmerking**: Gebruik voor nieuwe apparaten de UI van de integratie, **Configureren > Apparaat toevoegen**, in plaats van YAML. Die biedt apparaatgroepering, modelgestuurde mogelijkheden en beheer van de kanaalstatus. YAML wordt aanbevolen voor:
+Platformitems definiëren afzonderlijke entiteiten onder de Home Assistant-domeinen
+(`light`, `switch`, `cover`, `fan`, `climate`, `sensor`, `binary_sensor`), terwijl
+de gateway via de UI wordt beheerd.
+
+**Opmerking**: Gebruik voor nieuwe apparaten **Configureren > Apparaat toevoegen** of
+[apparaatgerichte YAML](DUAL_MODE_YAML.md). Die groeperen de entiteiten
+onder hun apparaat en gebruiken de mogelijkheden van het model. Platformitems zijn
+nuttig voor:
 - Apparaten met niet-standaard of verouderde profielen
 - Migratie vanaf oudere Buspro-integraties
-- Complexe automatiseringen of sensorsjablonen
+- De opties voor [opdrachtbevestiging](#command-confirmation), die alleen
+  platformitems hebben
 
 ### YAML-syntaxisvoorbeeld
 

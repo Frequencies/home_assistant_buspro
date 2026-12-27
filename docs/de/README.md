@@ -42,13 +42,14 @@ werden. Home Assistant nach jedem Integrationsupdate neu starten.
 Nach der Gateway-Konfiguration:
 
 1. **Einstellungen > Geräte & Dienste > HDL Buspro > Konfigurieren** öffnen.
-2. **Gerät hinzufügen** anklicken, um ein physisches Buspro-Modul hinzuzufügen.
-3. **Gerätetyp auswählen** (Relais, Dimmer, Jalousie, Klima, Sensor usw.).
-4. **Genaues Modell auswählen**, das zu Ihrer Hardware passt.
-5. **Buspro-Adresse eingeben** im Format `subnet.device` (z. B. `1.5`).
-6. **Gerätenamen eingeben** (z. B. "Wohnzimmerlicht").
-7. **Jeden Kanal benennen** — leer lassen, um einen Kanal zu deaktivieren.
-8. **Speichern** anklicken.
+2. **Gerät hinzufügen** wählen, um ein physisches Buspro-Modul hinzuzufügen.
+3. **Den Gerätetyp auswählen** (Relais, Dimmer, Jalousie-/Rollladensteuerung,
+   Fußbodenheizungsmodul, Multisensor / Panelsensor usw.).
+4. **Den Gerätenamen** (z. B. "Wohnzimmerlicht"), die **Buspro-Adresse** im
+   Format `subnet.device` (z. B. `1.5`) und das **genaue Modell** eingeben, das
+   zu Ihrer Hardware passt.
+5. **Jeden Kanal benennen** — leer lassen, um einen Kanal zu deaktivieren.
+6. **Absenden** wählen.
 
 Home Assistant gruppiert die Entitäten im Geräteregister automatisch nach physischem Modul.
 
@@ -70,7 +71,7 @@ UI-verwaltete Geräte lassen sich vollständig bearbeiten. Ältere YAML-Geräte 
 2. Buspro-Adresse: `1.10`
 3. Gerätename: "Raumrelais"
 4. Kanalnamen: "Deckenleuchte", "Wandlampe", "", "Ventilator"
-5. **Speichern** anklicken
+5. **Absenden** wählen
 
 Home Assistant erstellt einen Schalter pro benanntem Kanal: `switch.hdl_buspro_relay_1_10_1`,
 `switch.hdl_buspro_relay_1_10_2` und `switch.hdl_buspro_relay_1_10_4`, mit den Namen
@@ -86,10 +87,17 @@ Die Buspro-Integration unterstützt sowohl **UI-basierte Einrichtung** als auch 
 ### UI-Einrichtung
 Der einfachste Weg, Geräte hinzuzufügen — siehe **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)** für Schritt-für-Schritt-Beispiele aller Gerätetypen.
 
-### YAML-Konfiguration  
-Die Integration unterstützt zwei ergänzende YAML-Ansätze:
-- **Entity-Centric** (Legacy) — einzelne Entitätsdateien, nach Domänen organisiert
-- **Device-Centric** (Modern) — vollständige Gerätedefinitionen mit allen Kanälen
+### YAML-Konfiguration
+Geräte können auch unter `buspro: devices:` in `configuration.yaml` aufgeführt
+werden, in zwei Formaten, die sich mischen lassen:
+- **Gerätezentriert** — ein Gerät mit seinem `device_type` und seinen `channels`;
+  eingerichtet genau wie ein in der UI hinzugefügtes Gerät, mit denselben
+  Entitäts-IDs
+- **Entitätszentriert** — ein Sensorgerät mit einer Liste von `entities`
+  (Temperatur, Beleuchtungsstärke, Luftfeuchtigkeit, Bewegung, Trockenkontakte)
+
+Die älteren Plattform-Einträge (`light:` mit `platform: buspro` …) werden unter
+[Plattform-YAML-Konfiguration](#platform-yaml-configuration-legacy) beschrieben.
 
 **Vollständige YAML-Dokumentation, Beispiele und Best Practices finden Sie in [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md)** (auch verfügbar auf [Беларуская](../be/DUAL_MODE_YAML.md) | [Deutsch](DUAL_MODE_YAML.md) | [Español](../es/DUAL_MODE_YAML.md) | [Français](../fr/DUAL_MODE_YAML.md) | [Italiano](../it/DUAL_MODE_YAML.md) | [Nederlands](../nl/DUAL_MODE_YAML.md) | [Norsk](../no/DUAL_MODE_YAML.md) | [Русский](../ru/DUAL_MODE_YAML.md) | [Українська](../uk/DUAL_MODE_YAML.md))
 
@@ -97,7 +105,8 @@ Die Integration unterstützt zwei ergänzende YAML-Ansätze:
 
 ## Befehlsbestätigung
 
-Per YAML konfigurierte Geräte können warten, bis das Gerät jeden Befehl bestätigt.
+Als Plattform-YAML-Einträge definierte Geräte können warten, bis das Gerät
+jeden Befehl bestätigt.
 
 - **Ohne Bestätigung** (Standard): Ein Befehl wird einmal gesendet, und Home
   Assistant zeigt den neuen Zustand sofort an. Lichter und Ventilatoren senden
@@ -118,8 +127,9 @@ wichtige Lasten, Heizung oder ein Bus mit Störungen.
 
 ### Konfiguration
 
-Verfügbar für YAML-Geräte vom Typ `light`, `switch`, `cover`, `fan` und `climate`
-(in der UI hinzugefügte Geräte haben diese Optionen nicht):
+Verfügbar für Plattform-YAML-Einträge vom Typ `light`, `switch`, `cover`, `fan`
+und `climate` (in der UI oder als gerätezentriertes YAML hinzugefügte Geräte
+haben diese Optionen nicht):
 
 ```yaml
 light:
@@ -402,14 +412,22 @@ ihre Änderung die Programmierung des Controllers überschreiben kann.
 `buspro.send_message` sendet einen rohen Protokollbefehl und sollte nur mit
 einem geprüften HDL-Operationscode und Payload verwendet werden.
 
-## YAML-Konfiguration (Legacy)
+<a id="platform-yaml-configuration-legacy"></a>
 
-Die YAML-Gerätekonfiguration wird neben der Gateway-Verwaltung über den Konfigurationseintrag vollständig unterstützt. Sie können Lichter, Jalousien, Schalter, Ventilatoren, Klimageräte, Sensoren und binäre Sensoren per YAML definieren, während das Gateway über die UI der Integration verwaltet wird.
+## Plattform-YAML-Konfiguration (Legacy)
 
-**Hinweis**: Neue Geräte sollten statt YAML die UI der Integration unter **Konfigurieren > Gerät hinzufügen** verwenden, da sie Gerätegruppierung, modellabhängige Funktionen und die Verwaltung des Kanalzustands bietet. YAML wird empfohlen für:
+Plattform-Einträge definieren einzelne Entitäten unter den Home-Assistant-Domänen
+(`light`, `switch`, `cover`, `fan`, `climate`, `sensor`, `binary_sensor`),
+während das Gateway in der UI verwaltet wird.
+
+**Hinweis**: Neue Geräte sollten **Konfigurieren > Gerät hinzufügen** oder
+[gerätezentriertes YAML](DUAL_MODE_YAML.md) verwenden, die die Entitäten unter
+ihrem Gerät gruppieren und die Funktionen des Modells nutzen. Plattform-Einträge
+sind nützlich für:
 - Geräte mit nicht standardmäßigen oder älteren Profilen
 - Migration von älteren Buspro-Integrationen
-- Komplexe Automatisierungen oder Sensorvorlagen
+- Die Optionen der [Befehlsbestätigung](#command-confirmation), die nur
+  Plattform-Einträge haben
 
 ### YAML-Syntaxbeispiel
 

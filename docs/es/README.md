@@ -44,13 +44,15 @@ Reinicie Home Assistant después de cada actualización de la integración.
 Después de completar la configuración de la puerta de enlace:
 
 1. Abra **Ajustes > Dispositivos y servicios > HDL Buspro > Configurar**.
-2. Haga clic en **Añadir dispositivo** para añadir un módulo físico Buspro.
-3. **Seleccione el tipo de dispositivo** (Relé, Regulador de luz, Cortina, Climatización, Sensor, etc.).
-4. **Seleccione el modelo exacto** que corresponda a su hardware.
-5. **Introduzca la dirección Buspro** en formato `subnet.device` (p. ej., `1.5`).
-6. **Introduzca el nombre del dispositivo** (p. ej., "Luces del salón").
-7. **Asigne un nombre a cada canal**; deje el nombre vacío para desactivar un canal.
-8. Haga clic en **Guardar**.
+2. Elija **Añadir dispositivo** para añadir un módulo físico Buspro.
+3. **Seleccione el tipo de dispositivo** (Relé, Regulador de luz, Controlador de
+   persianas / cubierta, Módulo de calefacción de suelo, Multisensor / sensor de
+   panel, etc.).
+4. **Introduzca el nombre del dispositivo** (p. ej., "Luces del salón"), la
+   **dirección Buspro** en formato `subnet.device` (p. ej., `1.5`) y el
+   **modelo exacto** que corresponda a su hardware.
+5. **Asigne un nombre a cada canal**; deje el nombre vacío para desactivar un canal.
+6. Seleccione **Enviar**.
 
 Home Assistant agrupa automáticamente las entidades por módulo físico en el Registro de dispositivos.
 
@@ -75,7 +77,7 @@ Home Assistant después de cambiar el YAML.
 2. Dirección Buspro: `1.10`
 3. Nombre del dispositivo: "Relés de la habitación"
 4. Nombres de canales: "Luz del techo", "Lámpara de pared", "", "Ventilador"
-5. Haga clic en **Guardar**
+5. Seleccione **Enviar**
 
 Home Assistant crea un interruptor por cada canal con nombre: `switch.hdl_buspro_relay_1_10_1`,
 `switch.hdl_buspro_relay_1_10_2` y `switch.hdl_buspro_relay_1_10_4`, con los
@@ -93,9 +95,16 @@ La integración buspro admite tanto la **configuración desde la interfaz** como
 La forma más sencilla de añadir dispositivos. Consulte **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)** para ver ejemplos paso a paso de todos los tipos de dispositivos.
 
 ### Configuración YAML
-La integración admite dos enfoques YAML complementarios:
-- **Centrado en entidades** (heredado): archivos de entidades individuales organizados por dominio
-- **Centrado en dispositivos** (moderno): definiciones completas de dispositivos con todos sus canales
+Los dispositivos también se pueden indicar en `buspro: devices:` en
+`configuration.yaml`, en dos formatos que se pueden combinar:
+- **Centrado en dispositivos**: un dispositivo con su `device_type` y sus
+  `channels`; se configura exactamente igual que un dispositivo añadido desde
+  la interfaz, con los mismos ID de entidad
+- **Centrado en entidades**: un dispositivo sensor con una lista de `entities`
+  (temperatura, iluminancia, humedad, movimiento, contactos secos)
+
+Las entradas de plataforma más antiguas (`light:` con `platform: buspro` …) se
+describen en [Configuración YAML de plataforma](#platform-yaml-configuration-legacy).
 
 **Para la documentación YAML completa, ejemplos y buenas prácticas, consulte [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md)** (también disponible en [Беларуская](../be/DUAL_MODE_YAML.md) | [Deutsch](../de/DUAL_MODE_YAML.md) | [Español](DUAL_MODE_YAML.md) | [Français](../fr/DUAL_MODE_YAML.md) | [Italiano](../it/DUAL_MODE_YAML.md) | [Nederlands](../nl/DUAL_MODE_YAML.md) | [Norsk](../no/DUAL_MODE_YAML.md) | [Русский](../ru/DUAL_MODE_YAML.md) | [Українська](../uk/DUAL_MODE_YAML.md))
 
@@ -103,7 +112,8 @@ La integración admite dos enfoques YAML complementarios:
 
 ## Confirmación de comandos
 
-Los dispositivos configurados en YAML pueden esperar a que el dispositivo confirme cada comando.
+Los dispositivos definidos como entradas YAML de plataforma pueden esperar a que
+el dispositivo confirme cada comando.
 
 - **Sin confirmación** (predeterminado): el comando se envía una vez y Home
   Assistant muestra el nuevo estado de inmediato. Las luces y los ventiladores
@@ -124,8 +134,9 @@ con interferencias.
 
 ### Configuración
 
-Disponible para dispositivos YAML `light`, `switch`, `cover`, `fan` y `climate`
-(los dispositivos añadidos desde la interfaz no tienen estas opciones):
+Disponible para entradas YAML de plataforma `light`, `switch`, `cover`, `fan` y
+`climate` (los dispositivos añadidos desde la interfaz o como YAML centrado en
+dispositivos no tienen estas opciones):
 
 ```yaml
 light:
@@ -415,14 +426,22 @@ sobrescribir la programación del controlador.
 `buspro.send_message` envía un comando de protocolo en bruto y solo debe usarse
 con un código de operación HDL y una carga útil verificados.
 
-## Configuración YAML (heredada)
+<a id="platform-yaml-configuration-legacy"></a>
 
-La configuración de dispositivos en YAML es totalmente compatible junto con la gestión de la puerta de enlace mediante la entrada de configuración. Puede definir luces, cortinas, interruptores, ventiladores, climatización, sensores y sensores binarios en YAML mientras la puerta de enlace se gestiona desde la interfaz de la integración.
+## Configuración YAML de plataforma (heredada)
 
-**Nota**: Los dispositivos nuevos deben añadirse desde la interfaz **Configurar > Añadir dispositivo** de la integración en lugar de YAML, ya que ofrece agrupación de dispositivos, capacidades según el modelo y gestión del estado de los canales. YAML se recomienda para:
+Las entradas de plataforma definen entidades individuales en los dominios de
+Home Assistant (`light`, `switch`, `cover`, `fan`, `climate`, `sensor`,
+`binary_sensor`) mientras la puerta de enlace se gestiona desde la interfaz.
+
+**Nota**: Los dispositivos nuevos deben añadirse con **Configurar > Añadir
+dispositivo** o con [YAML centrado en dispositivos](DUAL_MODE_YAML.md), que
+agrupan las entidades bajo su dispositivo y usan las capacidades del modelo.
+Las entradas de plataforma son útiles para:
 - Dispositivos con perfiles no estándar o heredados
 - Migración desde integraciones Buspro antiguas
-- Automatizaciones complejas o plantillas de sensores
+- Las opciones de [confirmación de comandos](#command-confirmation), que solo
+  tienen las entradas de plataforma
 
 ### Ejemplo de sintaxis YAML
 

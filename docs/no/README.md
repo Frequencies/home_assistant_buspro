@@ -43,13 +43,14 @@ Home Assistant på nytt etter hver oppdatering av integrasjonen.
 Etter at gatewayoppsettet er fullført:
 
 1. Åpne **Innstillinger > Enheter og tjenester > HDL Buspro > Konfigurer**.
-2. Klikk **Legg til enhet** for å legge til en fysisk Buspro-modul.
-3. **Velg enhetstype** (Rele, Dimmer, Gardin, Klima, Sensor osv.).
-4. **Velg nøyaktig modell** som samsvarer med maskinvaren din.
-5. **Skriv inn Buspro-adresse** på formatet `subnet.device` (f.eks. `1.5`).
-6. **Skriv inn enhetsnavn** (f.eks. "Stuelys").
-7. **Gi hver kanal et navn** — la feltet stå tomt for å deaktivere en kanal.
-8. Klikk **Lagre**.
+2. Velg **Legg til enhet** for å legge til en fysisk Buspro-modul.
+3. **Velg enhetstypen** (Rele, Dimmer, Gardin-/rulleskoddstyring,
+   Gulvvarmemodul, Multisensor / panelsensor osv.).
+4. **Skriv inn enhetsnavnet** (f.eks. "Stuelys"), **Buspro-adressen** på
+   formatet `subnet.device` (f.eks. `1.5`) og den **nøyaktige modellen** som
+   samsvarer med maskinvaren din.
+5. **Gi hver kanal et navn** — la feltet stå tomt for å deaktivere en kanal.
+6. Velg **Send inn**.
 
 Home Assistant grupperer entiteter automatisk etter fysisk modul i enhetsregisteret.
 
@@ -71,7 +72,7 @@ Enheter som administreres i grensesnittet, kan redigeres fullt ut. Eldre YAML-en
 2. Buspro-adresse: `1.10`
 3. Enhetsnavn: "Romreleer"
 4. Kanalnavn: "Taklampe", "Vegglampe", "", "Vifte"
-5. Klikk **Lagre**
+5. Velg **Send inn**
 
 Home Assistant oppretter én bryter per kanal med navn: `switch.hdl_buspro_relay_1_10_1`,
 `switch.hdl_buspro_relay_1_10_2` og `switch.hdl_buspro_relay_1_10_4`, med navnene
@@ -87,10 +88,16 @@ Buspro-integrasjonen støtter både **oppsett i grensesnittet** og **YAML-konfig
 ### Oppsett i grensesnittet
 Den enkleste måten å legge til enheter på — se **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)** for trinnvise eksempler for alle enhetstyper.
 
-### YAML-konfigurasjon  
-Integrasjonen støtter to YAML-metoder som utfyller hverandre:
-- **Entitetssentrert** (eldre) — separate entitetsfiler organisert etter domene
-- **Enhetssentrert** (moderne) — komplette enhetsdefinisjoner med alle kanaler
+### YAML-konfigurasjon
+Enheter kan også føres opp under `buspro: devices:` i `configuration.yaml`,
+i to formater som kan kombineres:
+- **Enhetssentrert** — en enhet med `device_type` og `channels`; settes opp
+  akkurat som en enhet lagt til i grensesnittet, med de samme entitets-ID-ene
+- **Entitetssentrert** — en sensorenhet med en liste over `entities`
+  (temperatur, belysningsstyrke, luftfuktighet, bevegelse, tørrkontakter)
+
+De eldre plattformoppføringene (`light:` med `platform: buspro` …) er beskrevet
+under [Plattform-YAML-konfigurasjon](#platform-yaml-configuration-legacy).
 
 **Fullstendig YAML-dokumentasjon, eksempler og beste praksis finner du i [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md)** (også tilgjengelig på [Беларуская](../be/DUAL_MODE_YAML.md) | [Deutsch](../de/DUAL_MODE_YAML.md) | [Español](../es/DUAL_MODE_YAML.md) | [Français](../fr/DUAL_MODE_YAML.md) | [Italiano](../it/DUAL_MODE_YAML.md) | [Nederlands](../nl/DUAL_MODE_YAML.md) | [Norsk](DUAL_MODE_YAML.md) | [Русский](../ru/DUAL_MODE_YAML.md) | [Українська](../uk/DUAL_MODE_YAML.md))
 
@@ -98,7 +105,8 @@ Integrasjonen støtter to YAML-metoder som utfyller hverandre:
 
 ## Kommandobekreftelse
 
-Enheter konfigurert i YAML kan vente på at enheten bekrefter hver kommando.
+Enheter definert som plattformoppføringer i YAML kan vente på at enheten
+bekrefter hver kommando.
 
 - **Uten bekreftelse** (standard): en kommando sendes én gang, og Home
   Assistant viser den nye tilstanden med en gang. Lys og vifter sender en
@@ -118,8 +126,9 @@ buss med forstyrrelser.
 
 ### Konfigurasjon
 
-Tilgjengelig for YAML-enhetene `light`, `switch`, `cover`, `fan` og `climate`
-(enheter lagt til i grensesnittet har ikke disse alternativene):
+Tilgjengelig for plattform-YAML-oppføringene `light`, `switch`, `cover`, `fan`
+og `climate` (enheter lagt til i grensesnittet eller som enhetssentrert YAML
+har ikke disse alternativene):
 
 ```yaml
 light:
@@ -396,14 +405,22 @@ programmeringen av kontrolleren.
 `buspro.send_message` sender en rå protokollkommando og bør bare brukes med
 en verifisert HDL-operasjonskode og nyttelast.
 
-## YAML-konfigurasjon (eldre)
+<a id="platform-yaml-configuration-legacy"></a>
 
-YAML-konfigurasjon av enheter støttes fullt ut sammen med administrasjon av gatewayen via konfigurasjonsoppføringen. Du kan definere lys, gardiner, brytere, vifter, klima, sensorer og binære sensorer via YAML mens gatewayen administreres i integrasjonens grensesnitt.
+## Plattform-YAML-konfigurasjon (eldre)
 
-**Merk**: Nye enheter bør legges til med integrasjonens **Konfigurer > Legg til enhet** i grensesnittet i stedet for YAML, fordi det gir gruppering av enheter, modellstyrte funksjoner og administrasjon av kanaltilstand. YAML anbefales for:
+Plattformoppføringer definerer enkeltentiteter under Home Assistant-domenene
+(`light`, `switch`, `cover`, `fan`, `climate`, `sensor`, `binary_sensor`) mens
+gatewayen administreres i grensesnittet.
+
+**Merk**: Nye enheter bør legges til med **Konfigurer > Legg til enhet** eller
+[enhetssentrert YAML](DUAL_MODE_YAML.md), som grupperer entitetene under
+enheten sin og bruker modellens funksjoner. Plattformoppføringer er nyttige
+for:
 - Enheter med ikke-standard eller eldre profiler
 - Migrering fra eldre Buspro-integrasjoner
-- Kompleks automatisering eller sensormaler
+- Alternativene for [kommandobekreftelse](#command-confirmation), som bare
+  plattformoppføringer har
 
 ### YAML-syntakseksempel
 

@@ -43,13 +43,14 @@ Riavviare Home Assistant dopo ogni aggiornamento dell'integrazione.
 Dopo aver completato la configurazione del gateway:
 
 1. Aprire **Impostazioni > Dispositivi e servizi > HDL Buspro > Configura**.
-2. Selezionare **Aggiungi dispositivo** per aggiungere un modulo fisico Buspro.
-3. **Selezionare il tipo di dispositivo** (Relè, Dimmer, Tenda/copertura, Clima, Sensore, ecc.).
-4. **Selezionare il modello esatto** corrispondente al proprio hardware.
-5. **Inserire l'indirizzo Buspro** nel formato `subnet.device` (ad es. `1.5`).
-6. **Inserire il nome del dispositivo** (ad es. "Luci del soggiorno").
-7. **Assegnare un nome a ogni canale**: lasciare vuoto per disabilitare un canale.
-8. Selezionare **Salva**.
+2. Scegliere **Aggiungi dispositivo** per aggiungere un modulo fisico Buspro.
+3. **Selezionare il tipo di dispositivo** (Relè, Dimmer, Controllore tende / copertura,
+   Modulo riscaldamento a pavimento, Multisensore / sensore di pannello, ecc.).
+4. **Inserire il nome del dispositivo** (ad es. "Luci del soggiorno"), l'**indirizzo
+   Buspro** nel formato `subnet.device` (ad es. `1.5`) e il **modello esatto**
+   corrispondente al proprio hardware.
+5. **Assegnare un nome a ogni canale**: lasciare vuoto per disabilitare un canale.
+6. Selezionare **Invia**.
 
 Home Assistant raggruppa automaticamente le entità per modulo fisico nel Registro dispositivi.
 
@@ -71,7 +72,7 @@ I dispositivi gestiti dall'interfaccia supportano la modifica completa. I dispos
 2. Indirizzo Buspro: `1.10`
 3. Nome del dispositivo: "Relè della stanza"
 4. Nomi dei canali: "Luce del soffitto", "Lampada da parete", "", "Ventilatore"
-5. Selezionare **Salva**
+5. Selezionare **Invia**
 
 Home Assistant crea un interruttore per ogni canale con nome: `switch.hdl_buspro_relay_1_10_1`,
 `switch.hdl_buspro_relay_1_10_2` e `switch.hdl_buspro_relay_1_10_4`, con i nomi
@@ -88,9 +89,16 @@ L'integrazione buspro supporta sia la **configurazione tramite interfaccia** sia
 Il modo più semplice per aggiungere dispositivi: consultare **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)** per esempi passo passo di tutti i tipi di dispositivi.
 
 ### Configurazione YAML
-L'integrazione supporta due approcci YAML complementari:
-- **Basato sulle entità** (legacy): singoli file di entità organizzati per dominio
-- **Basato sui dispositivi** (moderno): definizioni complete dei dispositivi con tutti i canali
+I dispositivi possono essere elencati anche sotto `buspro: devices:` in `configuration.yaml`,
+in due formati che si possono combinare:
+- **Basato sui dispositivi**: un dispositivo con il suo `device_type` e i suoi `channels`;
+  viene configurato esattamente come un dispositivo aggiunto tramite interfaccia, con gli
+  stessi ID entità
+- **Basato sulle entità**: un dispositivo sensore con un elenco di `entities`
+  (temperatura, illuminamento, umidità, movimento, contatti puliti)
+
+Le voci di piattaforma più vecchie (`light:` con `platform: buspro` …) sono descritte
+in [Configurazione YAML di piattaforma](#platform-yaml-configuration-legacy).
 
 **Per la documentazione YAML completa, esempi e buone pratiche, consultare [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md)** (disponibile anche in [Беларуская](../be/DUAL_MODE_YAML.md) | [Deutsch](../de/DUAL_MODE_YAML.md) | [Español](../es/DUAL_MODE_YAML.md) | [Français](../fr/DUAL_MODE_YAML.md) | [Italiano](DUAL_MODE_YAML.md) | [Nederlands](../nl/DUAL_MODE_YAML.md) | [Norsk](../no/DUAL_MODE_YAML.md) | [Русский](../ru/DUAL_MODE_YAML.md) | [Українська](../uk/DUAL_MODE_YAML.md))
 
@@ -98,7 +106,8 @@ L'integrazione supporta due approcci YAML complementari:
 
 ## Conferma dei comandi
 
-I dispositivi configurati in YAML possono attendere che il dispositivo confermi ogni comando.
+I dispositivi definiti come voci YAML di piattaforma possono attendere che il
+dispositivo confermi ogni comando.
 
 - **Senza conferma** (predefinito): un comando viene inviato una volta e Home
   Assistant mostra subito il nuovo stato. Luci e ventilatori inviano di nuovo
@@ -119,8 +128,9 @@ riscaldamento o un bus con interferenze.
 
 ### Configurazione
 
-Disponibile per i dispositivi YAML `light`, `switch`, `cover`, `fan` e `climate`
-(i dispositivi aggiunti tramite interfaccia non hanno queste opzioni):
+Disponibile per le voci YAML di piattaforma `light`, `switch`, `cover`, `fan` e
+`climate` (i dispositivi aggiunti tramite interfaccia o come YAML basato sui
+dispositivi non hanno queste opzioni):
 
 ```yaml
 light:
@@ -405,14 +415,22 @@ può sovrascrivere la programmazione del controller.
 `buspro.send_message` invia un comando di protocollo grezzo e deve essere usato
 solo con un codice operativo HDL e un payload verificati.
 
-## Configurazione YAML (legacy)
+<a id="platform-yaml-configuration-legacy"></a>
 
-La configurazione dei dispositivi in YAML è pienamente supportata insieme alla gestione del gateway tramite voce di configurazione. È possibile definire luci, coperture, interruttori, ventilatori, clima, sensori e sensori binari in YAML, mentre il gateway è gestito dall'interfaccia dell'integrazione.
+## Configurazione YAML di piattaforma (legacy)
 
-**Nota**: per i nuovi dispositivi usare l'interfaccia **Configura > Aggiungi dispositivo** dell'integrazione invece di YAML, perché offre il raggruppamento dei dispositivi, capacità basate sul modello e la gestione dello stato dei canali. YAML è consigliato per:
+Le voci di piattaforma definiscono singole entità sotto i domini di Home Assistant
+(`light`, `switch`, `cover`, `fan`, `climate`, `sensor`, `binary_sensor`), mentre
+il gateway è gestito nell'interfaccia.
+
+**Nota**: per i nuovi dispositivi usare **Configura > Aggiungi dispositivo** o lo
+[YAML basato sui dispositivi](DUAL_MODE_YAML.md), che raggruppano le entità
+sotto il loro dispositivo e usano le capacità del modello. Le voci di piattaforma
+sono utili per:
 - Dispositivi con profili non standard o legacy
 - Migrazione da integrazioni Buspro precedenti
-- Automazioni complesse o modelli (template) di sensori
+- Le opzioni di [conferma dei comandi](#command-confirmation), disponibili solo
+  per le voci di piattaforma
 
 ### Esempio di sintassi YAML
 

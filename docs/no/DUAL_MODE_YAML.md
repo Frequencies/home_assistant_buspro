@@ -1,37 +1,48 @@
-# Dual-Mode YAML-konfigurasjon
+# YAML-konfigurasjon i to formater
 
 [🇧🇾 Беларуская](../be/DUAL_MODE_YAML.md) | [🇩🇪 Deutsch](../de/DUAL_MODE_YAML.md) | [🇬🇧 English](../en/DUAL_MODE_YAML.md) | [🇪🇸 Español](../es/DUAL_MODE_YAML.md) | [🇫🇷 Français](../fr/DUAL_MODE_YAML.md) | [🇮🇹 Italiano](../it/DUAL_MODE_YAML.md) | [🇳🇱 Nederlands](../nl/DUAL_MODE_YAML.md) | 🇳🇴 Norsk | [🇷🇺 Русский](../ru/DUAL_MODE_YAML.md) | [🇺🇦 Українська](../uk/DUAL_MODE_YAML.md)
 
 ---
 
-Buspro-komponenten støtter to komplementære YAML-konfigurasjonstilnærminger:
+`buspro:`-delen av `configuration.yaml` lister fysiske enheter under
+`devices:` i to formater:
 
-1. **Enhet-sentrert** (Legacy) - Individuelle enhetsdefinisjonerner
-2. **Enhet-sentrert** (Modern) - Fullstendige enhetsdefinisjonerner med alle kanaler
+1. **Entitetssentrert** - en enhet med en liste over `entities` (sensorverdier,
+   bevegelse, tørrkontakter på en multisensor eller et panel)
+2. **Enhetssentrert** - en enhet med en `device_type` og sine `channels`, satt
+   opp akkurat som en enhet lagt til i grensesnittet
 
-Du kan bruke **enten én tilnærming eller begge samtidig** i Home Assistant-konfigurasjonen din.
+Du kan bruke **ett av formatene eller begge** i samme liste. Legg først til
+gatewayen i grensesnittet (**Innstillinger > Enheter og tjenester > Legg til
+integrasjon > HDL Buspro**); enhetene settes opp gjennom den. Start Home
+Assistant på nytt etter endringer i YAML.
 
-## Enhet-sentrert format (Legacy)
+Plattformoppføringer som `light:` med `platform: buspro` er et tredje, eldre
+format; se [README](../../README.md#platform-configuration).
 
-Definer enheter individuelt. Nyttig for å organisere enheter etter domene (lys, brytere, sensorer).
+## Entitetssentrert format
 
-### Karakteristikker
-- Én enhet per YAML-oppføring
-- Fokus på spesifikke sensortyper eller utganger
-- Automatisk enhetsgruppering etter adresseprefiks
-- Egnet for individuell enhetsorganisering
+Definer entitetene til en sensorenhet én etter én. Bare verdier for sensorer og
+binære sensorer støttes.
+
+### Egenskaper
+
+- Én oppføring per enhet, med en liste over entitetene
+- Hver entitet trenger `type`, `name` og `object_id` (delen av entitets-ID-en
+  etter domenet)
+- Entitetstyper: `temperature`, `illuminance`, `humidity`, `motion`,
+  `dry_contact_1`, `dry_contact_2`
+- `profile` hentes fra modellen når den utelates
+- Entitetene grupperes under enheten i enhetsregisteret
 
 ### Eksempel
+
 ```yaml
 buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 1.1
   devices:
     - address: "2.10"
       name: "Kitchen Sensor"
       model: "HDL-MSP02.4C"
-      profile: "12in1"
       entities:
         - type: temperature
           name: "Kitchen Temperature"
@@ -39,49 +50,52 @@ buspro:
         - type: illuminance
           name: "Kitchen Illuminance"
           object_id: "hdl_sensor_illuminance_kitchen_ceiling"
+        - type: motion
+          name: "Kitchen Motion"
+          object_id: "hdl_sensor_motion_kitchen_ceiling"
 ```
 
-### Filorganisasjon
+Valgfrie nøkler for entiteter: `unique_id`, `device_class`, `unit_of_measurement`,
+`scan_interval` (sekunder, `0` = ingen polling) og `offset` (legges til
+temperaturen).
 
-```
-entities/
-├── buspro_devices/
-│   └── kitchen/
-│       └── multisensor_2_10.yaml    # Enhetsentrert enhetskonfigurasjon
-```
+## Enhetssentrert format
 
-## Enhets-sentrert format (Modern)
+Definer en fullstendig enhet med kanalene sine. Det oppretter de samme
+entitetene, med de samme entitets-ID-ene og unike ID-ene, som når enheten legges
+til under **Konfigurer > Legg til enhet**.
 
-Definer fullstendige enheter med alle deres kanaler/enheter. Nyttig for å administrere alle aspekter av en enhet på ett sted.
+### Egenskaper
 
-### Karakteristikker
-- Én enhet = én YAML-fil
-- Alle kanaler definert sammen
-- Tydelig enhetsgruppering og struktur
-- Egnet for omfattende enhetadministrasjon
-- Kartlegger direkte til buspro-enhetsregisteret
+- Én oppføring per fysisk modul, alle kanaler samlet
+- Fungerer for alle enhetstyper og modeller i katalogen
+- Kanaler som ikke er oppført, eller som har `enabled: false`, opprettes som
+  deaktiverte entiteter
+- Hvis samme adresse også er lagt til i grensesnittet, brukes definisjonen fra
+  grensesnittet, og en advarsel logges
 
 ### Eksempel
+
 ```yaml
 buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 1.1
   devices:
+    # Relémodul med 8 kanaler
     - address: "2.4"
       name: "Bathroom Relay"
-      model: "HDL-MD0606.32"
+      model: "HDL-MR0810.432"
       device_type: "relay"
       channels:
         - number: 1
           name: "Main Light"
-          enabled: true
           object_id: "hdl_switch_light_bathroom_main"
         - number: 2
           name: "Exhaust Fan"
-          enabled: true
           object_id: "hdl_switch_fan_bathroom_exhaust"
+        - number: 3
+          name: "Spare"
+          enabled: false
 
+    # Dimmermodul med 6 kanaler
     - address: "2.5"
       name: "Guestroom Dimmers"
       model: "HDL-MD0602.432"
@@ -89,93 +103,101 @@ buspro:
       channels:
         - number: 1
           name: "Bra Okno"
-          enabled: true
-          object_id: "hdl_switch_light_guestroom_bra_window"
+          object_id: "hdl_light_guestroom_bra_window"
         - number: 2
           name: "Bra Dver"
-          enabled: true
-          object_id: "hdl_switch_light_guestroom_bra_door"
+          object_id: "hdl_light_guestroom_bra_door"
 ```
 
-### Filorganisasjon
+Dette oppretter `switch.hdl_switch_light_bathroom_main`,
+`switch.hdl_switch_fan_bathroom_exhaust`, `light.hdl_light_guestroom_bra_window`
+og `light.hdl_light_guestroom_bra_door`. De andre kanalene er deaktiverte
+entiteter med navnene `switch.hdl_buspro_relay_2_4_3` … og
+`light.hdl_buspro_dimmer_2_5_3` ….
 
-```
-entities/
-├── switches/
-│   ├── light/
-│   │   ├── guestroom/
-│   │   │   ├── switch_light_guestroom_bra_window.yaml  # Enhetsentrert
-│   │   │   └── switch_light_guestroom_bra_door.yaml
-│   │   └── bathroom/
-│   │       └── switch_light_bathroom_main.yaml
-```
+## Detaljer om kanalformatet i enhetssentrert YAML
 
-## Detaljer om enhetssentrert kanalformat
-
-### Påkrevde felt
+### Obligatoriske felt
 
 ```yaml
-address: "2.5"                    # Enhetens adresse (subnett.enhet)
-name: "Device Name"               # Lesbar enhetsnavn
-model: "HDL-MD0606.32"           # Enhetsmodell fra katalogen
-device_type: "relay|dimmer|..."  # Enhetstype
-channels:                         # Liste over kanaler/enheter
-  - number: 1                     # Kanalnummer (1-N) eller mulighetsnavn
-    name: "Channel Name"          # Kanals visningsnavn
-    enabled: true                 # Opprett enhet (standard: true)
+address: "2.5"                    # Enhetsadresse (subnet.device)
+name: "Device Name"               # Lesbart enhetsnavn
+model: "HDL-MD0602.432"           # Modell fra katalogen (se README)
+device_type: "dimmer"             # Må samsvare med modellens enhetstype
 ```
 
 ### Valgfrie felt
 
 ```yaml
-channels:
-  - number: 1
-    name: "Channel Name"
-    enabled: true
-    object_id: "hdl_switch_light_guestroom_bra_window"  # Entity ID-suffiks
-    unique_id: "buspro-2.5-relay-1"                     # Unik identifikator
+channels:                         # Uten channels: alle kanaler, med navnet
+                                  # "<enhetsnavn> <kanal>"
+  - number: 1                     # Kanalnummer (1-N) eller funksjonsnavn
+    name: "Channel Name"          # Entitetsnavn; påkrevd for en oppført kanal
+    enabled: true                 # false oppretter en deaktivert entitet
+    object_id: "hdl_light_guestroom_bra_window"   # Del av entitets-ID-en
+    unique_id: "buspro-2.5-dimmer-1"              # Identitet i registeret
 ```
+
+Uten `object_id` er entitets-ID-en
+`<domain>.hdl_buspro_<device_type>_<subnet>_<device>_<channel>`; uten
+`unique_id` er den `buspro-<address>-<device_type>-<channel>`, det samme som for
+en enhet lagt til i grensesnittet.
+
+Kanalnumre:
+- Moduler med fast antall kanaler (releer, dimmere, tørrkontakter, gulvvarme,
+  `HDL-MW02.431`): `1` til modellens antall kanaler.
+- Modeller med justerbart antall utganger (`HDL-MWM45.431`, de generiske
+  vifteutgangene, `HDL Buspro Universal Switch`): bare de oppførte numrene
+  (1-64) opprettes.
+- Multisensorer og AC-styringer bruker funksjonsnavn: `temperature`,
+  `illuminance`, `humidity`, `motion`, `dry_contact_1`, `dry_contact_2`, og
+  `climate` for AC-styringer.
 
 ## Støttede enhetstyper
 
 **Belysning:**
-- `relay` - Enkle på/av-brytere
-- `dimmer` - Dimmbare lys (lysintensitetskontroll 0-255)
+- `relay` - På/av-utganger (`switch`-entiteter)
+- `dimmer` - Dimbare lys, 0-100 % (`light`-entiteter)
+- `mixed_output` - Moduler med dimmer- og relékanaler, for eksempel
+  `HDL-MHIOU.432`; hver kanal får plattformen for sin type
 
-**Sensorer og inngang:**
-- `dry_contact` - Binære sensorer (dør-/vindueskontakter)
-- `multisensor` - Sammensatte miljøsensorer
-- `universal_switch` - Universelle bryter-inngang med dag/natt-logikk
+**Sensorer og innganger:**
+- `dry_contact` - Binære sensorer (dør-/vinduskontakter)
+- `multisensor` - Temperatur, belysningsstyrke, luftfuktighet, bevegelse og tørrkontakter
+- `universal_switch` - Tilstander for universalbrytere som binære sensorer
 
 **Klima og HVAC:**
-- `floor_heating` - Gulvvarmings-/temperaturkontrollmoduler
-- `ac` - Klimaanleggskontrollere
+- `floor_heating` - Gulvvarmekanaler
+- `ac` - Styringer for klimaanlegg
 
 **Motorisert:**
-- `cover` - Rullegardiner-/persiennemotorer med posisjonsregulering
-- `fan` - Viftehastighetsregulatorer
+- `cover` - Gardiner, persienner og rullesjalusier (åpne, lukke, stoppe)
+- `fan` - Vifteutganger (hastighet i prosent, eller på/av)
 
-## Blande begge tilnærminger
+Modellen må høre til enhetstypen;
+[modelltabellen i README](../../README.md#supported-models) viser modellene.
 
-Du kan bruke begge formater samtidig, så lenge de ikke er i konflikt:
+## Kombinere begge formatene
+
+Du kan bruke begge formatene i samme liste, så lenge hver adresse defineres
+én gang:
 
 ```yaml
 buspro:
   devices:
-    # Enhetsentrert: multi-sensor
+    # Entitetssentrert: multisensor
     - address: "2.10"
       name: "Kitchen Sensor"
       model: "HDL-MSP02.4C"
-      profile: "12in1"
       entities:
         - type: temperature
           name: "Kitchen Temperature"
           object_id: "hdl_sensor_temp_air_kitchen_ceiling"
 
-    # Enhetsentrert: relé med kanaler
+    # Enhetssentrert: relé med kanaler
     - address: "2.4"
       name: "Bathroom Relay"
-      model: "HDL-MD0606.32"
+      model: "HDL-MR0810.432"
       device_type: "relay"
       channels:
         - number: 1
@@ -183,44 +205,67 @@ buspro:
           object_id: "hdl_switch_light_bathroom_main"
 ```
 
-**Viktig:** Hver adresse kan bare defineres én gang. Ikke bruk den samme adressen i begge formater.
+**Viktig:** Definer hver adresse én gang. Hvis den forekommer mer enn én gang,
+logges en advarsel: entitetssentrerte oppføringer settes alle opp, av
+enhetssentrerte oppføringer bare den siste. Ikke definer samme fysiske enhet i
+begge formatene, i YAML og i grensesnittet, eller i enhetssentrert YAML og i
+plattformoppføringer, fordi det gir dupliserte entiteter (bare en adresse som
+også er lagt til i grensesnittet, hoppes over i YAML).
 
-## Enhetsregistergruppering
+## Gruppering i enhetsregisteret
 
-Begge formater grupperer automatisk enheter under deres overordnede enhet i Home Assistants enhetsregister:
+Begge formatene grupperer entiteter under den fysiske enheten i Home Assistants
+enhetsregister:
 
-- Enheter identifiseres av **basisadresse** (for eksempel `2.5`)
-- Alle enheter med adresser `2.5.1`, `2.5.2`, ... er gruppert under enhet `2.5`
-- Enhetegenskaper (navn, modell, produsent) gjelder for alle enheter
+- Enheter identifiseres med adressen sin (f.eks. `2.5`), som vises som
+  serienummer
+- Alle kanaler og entiteter for en adresse hører til den enheten
+- Enhetsnavnet og modellen hentes fra YAML-oppføringen
 
-### Eksempel på enhetsregisterhierarki
+### Eksempel på hierarki i enhetsregisteret
 
 ```
-Enhet: Guestroom Relay (2.5)
-├── Enhet: Bra Okno (2.5.1) [dimmer/switch]
-└── Enhet: Bra Dver (2.5.2) [dimmer/switch]
+Device: Guestroom Dimmers (2.5)
+├── Entity: Bra Okno (channel 1) [light]
+└── Entity: Bra Dver (channel 2) [light]
 
-Enhet: Bathroom Relay (2.4)
-├── Enhet: Main Light (2.4.1) [relay/switch]
-└── Enhet: Exhaust Fan (2.4.2) [relay/switch]
+Device: Bathroom Relay (2.4)
+├── Entity: Main Light (channel 1) [switch]
+└── Entity: Exhaust Fan (channel 2) [switch]
+```
+
+## Dele konfigurasjonen i filer
+
+Home Assistant kan slå sammen YAML-lister fra en mappe. Hver fil i
+`buspro_devices/` inneholder en liste over enheter i ett av formatene:
+
+```yaml
+# configuration.yaml
+buspro:
+  devices: !include_dir_merge_list buspro_devices/
+```
+
+```
+buspro_devices/
+├── bathroom.yaml      # - address: "2.4" ... device_type: "relay"
+├── guestroom.yaml     # - address: "2.5" ... device_type: "dimmer"
+└── kitchen.yaml       # - address: "2.10" ... entities: ...
 ```
 
 ## Beste praksis
 
-### For enhet-sentrert (Legacy):
-- Organiser filer etter domene (`entities/sensors/`, `entities/lights/`)
-- Én enhet per fil
-- Bruk beskrivende filnavn
-- Egnet for sensorintensive konfigurasjoner
+### For entitetssentrert:
+- Bruk det for sensorverdier når du vil velge enkeltentiteter og angi
+  `device_class`, enhet eller forskyvning for dem
+- Velg `object_id`-verdier du vil beholde; de blir entitets-ID-ene
 
-### For enhet-sentrert (Modern):
-- Organiser filer etter rom eller enhetsgruppe
-- Alle kanaler i én fil
-- Bruk konsistent navngiving på tvers av kanaler
-- Egnet for organisert enhetsadministrasjon
+### For enhetssentrert:
+- Bruk det for utgangsmoduler (releer, dimmere, gardiner, vifter, klima) og for
+  konfigurasjon i versjonskontroll
+- Før bare opp kanalene du bruker; de andre opprettes deaktivert
+- Ha én fil per rom eller enhetsgruppe
 
 ### For begge:
-- Dupliker ikke adresser mellom formater
-- Bruk formatet som passer til arbeidsflytene
-- Vurder teamets preferanser
-- Dokumenter valget i CLAUDE.md eller README
+- Ikke definer en adresse i begge formatene, eller i YAML og i grensesnittet
+- Nye enheter er enklest å legge til i grensesnittet; bruk YAML når du vil ha
+  konfigurasjonen i filer
