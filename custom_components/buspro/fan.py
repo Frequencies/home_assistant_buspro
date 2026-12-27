@@ -9,11 +9,9 @@ from datetime import timedelta
 from typing import Any, Optional
 
 import homeassistant.helpers.config_validation as cv
-import homeassistant.helpers.event as event
 import voluptuous as vol
 from homeassistant.components.fan import FanEntity, FanEntityFeature, PLATFORM_SCHEMA
 from homeassistant.const import CONF_DEVICES, CONF_NAME
-from homeassistant.core import callback
 from homeassistant.helpers.entity import generate_entity_id
 from homeassistant.helpers.restore_state import (
     ExtraStoredData,
@@ -21,9 +19,13 @@ from homeassistant.helpers.restore_state import (
     RestoredExtraData,
 )
 
-from ..buspro import DATA_BUSPRO
-from .helpers.entity import attach_entity_to_physical_device, device_info_for_address
+from .entity import BusproDeviceEntity
+from .helpers.entity import device_info_for_address
 from .const import (
+    DATA_BUSPRO,
+    CONF_OBJECT_ID,
+    CONF_UNIQUE_ID,
+    DEFAULT_OBJECT_ID,
     CONF_CHANNELS,
     CONF_CHANNEL_NUMBER,
     CONF_DEVICE_TYPE,
@@ -46,10 +48,7 @@ DEFAULT_DEVICE_RUNNING_TIME = 0
 DEFAULT_PLATFORM_RUNNING_TIME = 0
 DEFAULT_DIMMABLE = True
 DEFAULT_ACK_RETRY = True
-DEFAULT_OBJECT_ID = ""
 CONF_ACK_RETRY = "ack_retry_enabled"
-CONF_OBJECT_ID = "object_id"
-CONF_UNIQUE_ID = "unique_id"
 
 DEVICE_SCHEMA = vol.Schema(
     {
@@ -188,7 +187,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     async_add_entities(entities)
 
 
-class BusproFan(RestoreEntity, FanEntity):
+class BusproFan(BusproDeviceEntity, RestoreEntity, FanEntity):
     """Representation of a Buspro fan."""
 
     def __init__(
@@ -213,9 +212,6 @@ class BusproFan(RestoreEntity, FanEntity):
         )
         self._optimistic_percentage = None
         self._optimistic_timeout = 0.0
-        self._device_update_cb = None
-        self._unsub_start_poll = None
-        self._unsub_poll_interval = None
 
         if self._dimmable:
             self._attr_supported_features = (
@@ -231,50 +227,8 @@ class BusproFan(RestoreEntity, FanEntity):
         self._polling_interval = timedelta(minutes=60)
         self.entity_id = generate_entity_id("fan.{}", object_id, None, hass)
 
-    @callback
-    def async_register_callbacks(self):
-        """Register callbacks to update state after device changes."""
-
-        async def after_update_callback(device):
-            self.async_write_ha_state()
-
-        self._device_update_cb = after_update_callback
-        self._device.register_device_updated_cb(after_update_callback)
-
-    async def async_will_remove_from_hass(self):
-        if self._unsub_start_poll is not None:
-            self._unsub_start_poll()
-            self._unsub_start_poll = None
-        if self._unsub_poll_interval is not None:
-            self._unsub_poll_interval()
-            self._unsub_poll_interval = None
-        if self._device_update_cb is not None:
-            try:
-                self._device.unregister_device_updated_cb(self._device_update_cb)
-            except ValueError:
-                pass
-            self._device_update_cb = None
-        # Detach from the bus so telegram callbacks and pending tasks are freed.
-        self._device.close()
-        await super().async_will_remove_from_hass()
-
-    @property
-    def should_poll(self):
-        return False
-
     async def async_update(self, *args):
         await self._device.read_status()
-
-    @property
-    def name(self):
-        return self._device.name
-
-    @property
-    def available(self):
-        return bool(
-            self._module.connected if self._module is not None
-            else self._hass.data[DATA_BUSPRO].connected
-        )
 
     @property
     def percentage(self) -> Optional[int]:
@@ -298,21 +252,6 @@ class BusproFan(RestoreEntity, FanEntity):
     async def async_added_to_hass(self):
         """Restore last known percentage so turn_on after restart keeps previous level."""
         await super().async_added_to_hass()
-        attach_entity_to_physical_device(
-            self._hass, self, self._device.device_address
-        )
-
-        # Register update callback and staggered poll timer only once added.
-        self.async_register_callbacks()
-        stagger = hash(str(self._device.device_address)) % 300
-
-        @callback
-        def _start_polling(_now):
-            self._unsub_poll_interval = event.async_track_time_interval(
-                self._hass, self.async_update, self._polling_interval
-            )
-
-        self._unsub_start_poll = event.async_call_later(self._hass, stagger, _start_polling)
 
         last_state = await self.async_get_last_state()
         if last_state:
@@ -370,7 +309,3 @@ class BusproFan(RestoreEntity, FanEntity):
         self._optimistic_timeout = time.time() + 2.0
         await self._device.set_off(self._running_time)
         self.async_write_ha_state()
-
-    @property
-    def unique_id(self):
-        return self._configured_unique_id or self._device.device_identifier

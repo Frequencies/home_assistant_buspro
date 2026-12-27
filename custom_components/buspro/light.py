@@ -11,7 +11,6 @@ import asyncio
 from datetime import timedelta
 
 import homeassistant.helpers.config_validation as cv
-import homeassistant.helpers.event as event
 import voluptuous as vol
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
@@ -22,7 +21,6 @@ from homeassistant.components.light import (
     PLATFORM_SCHEMA,
 )
 from homeassistant.const import (CONF_NAME, CONF_DEVICES)
-from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import generate_entity_id
@@ -32,15 +30,18 @@ from homeassistant.helpers.restore_state import (
     RestoredExtraData,
 )
 
-from ..buspro import DATA_BUSPRO
-from .helpers.entity import attach_entity_to_physical_device, device_info_for_address
+from .entity import BusproDeviceEntity
+from .helpers.entity import device_info_for_address, sync_registry_enabled_state
 from .const import (
+    DATA_BUSPRO,
+    CONF_OBJECT_ID,
+    CONF_UNIQUE_ID,
+    DEFAULT_OBJECT_ID,
     CONF_CHANNEL_NUMBER,
     CONF_DEVICE_TYPE,
     CONF_MANAGED_DEVICES,
     DATA_BUSPRO_CONFIG,
     DEVICE_TYPE_DIMMER,
-    DOMAIN,
     CONF_ENABLE_CONFIRMATION,
     CONF_CONFIRMATION_TIMEOUT,
     CONF_CONFIRMATION_RETRIES,
@@ -52,7 +53,6 @@ from .managed import (
     channels_for_device_type,
     is_runtime_channel,
     managed_device_info,
-    registry_disabled_update,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -60,11 +60,8 @@ _LOGGER = logging.getLogger(__name__)
 DEFAULT_DEVICE_RUNNING_TIME = 0
 DEFAULT_PLATFORM_RUNNING_TIME = 0
 DEFAULT_DIMMABLE = True
-DEFAULT_OBJECT_ID = ""
 DEFAULT_ACK_RETRY = True
 
-CONF_OBJECT_ID = "object_id"
-CONF_UNIQUE_ID = "unique_id"
 CONF_ACK_RETRY = "ack_retry_enabled"
 
 DEVICE_SCHEMA = vol.Schema({
@@ -176,8 +173,9 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             channel_enabled = True
             if CONF_DEVICE_TYPE in channel:
                 channel_enabled = is_runtime_channel(channel)
-                runtime_enabled = _sync_registry_enabled_state(
+                runtime_enabled = sync_registry_enabled_state(
                     entity_registry,
+                    "light",
                     channel[CONF_UNIQUE_ID],
                     channel_enabled,
                 )
@@ -210,30 +208,9 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     async_add_entities(entities)
 
 
-def _sync_registry_enabled_state(entity_registry, unique_id, channel_enabled):
-    """Disable empty managed channels and re-enable configured channels."""
-    entity_id = entity_registry.async_get_entity_id("light", DOMAIN, unique_id)
-    if entity_id is None:
-        return channel_enabled
-
-    entry = entity_registry.async_get(entity_id)
-    should_update, disabled_by = registry_disabled_update(
-        channel_enabled, entry.disabled_by
-    )
-    if should_update:
-        entry = entity_registry.async_update_entity(
-            entity_id,
-            disabled_by=(
-                er.RegistryEntryDisabler.INTEGRATION
-                if disabled_by == "integration"
-                else None
-            ),
-        )
-    return channel_enabled and entry.disabled_by is None
-
 
 # noinspection PyAbstractClass
-class BusproLight(RestoreEntity, LightEntity):
+class BusproLight(BusproDeviceEntity, RestoreEntity, LightEntity):
     """Representation of a Buspro light."""
 
     def __init__(
@@ -265,63 +242,11 @@ class BusproLight(RestoreEntity, LightEntity):
         self._attr_color_mode = ColorMode.BRIGHTNESS
         self._attr_supported_color_modes = {ColorMode.BRIGHTNESS}
         self._attr_supported_features = LightEntityFeature.TRANSITION
-        self._device_update_cb = None
-        self._unsub_start_poll = None
-        self._unsub_poll_interval = None
         self._polling_interval = timedelta(minutes=60)
         self.entity_id = generate_entity_id("light.{}", object_id, None, hass)
 
-    @callback
-    def async_register_callbacks(self):
-        """Register callbacks to update hass after device was changed."""
-
-        # noinspection PyUnusedLocal
-        async def after_update_callback(device):
-            """Call after device was updated."""
-            self.async_write_ha_state()
-
-        self._device_update_cb = after_update_callback
-        self._device.register_device_updated_cb(after_update_callback)
-
-    async def async_will_remove_from_hass(self):
-        if self._unsub_start_poll is not None:
-            self._unsub_start_poll()
-            self._unsub_start_poll = None
-        if self._unsub_poll_interval is not None:
-            self._unsub_poll_interval()
-            self._unsub_poll_interval = None
-        if self._device_update_cb is not None:
-            try:
-                self._device.unregister_device_updated_cb(self._device_update_cb)
-            except ValueError:
-                pass
-            self._device_update_cb = None
-        # Detach the device from the bus so its telegram callback and any
-        # pending tasks (ack watch, init read) are released on removal.
-        self._device.close()
-        await super().async_will_remove_from_hass()
-
-    @property
-    def should_poll(self):
-        """No polling needed within Buspro."""
-        return False
-
     async def async_update(self, *args):
         await self._device.read_status()
-
-    @property
-    def name(self):
-        """Return the display name of this light."""
-        return self._device.name
-
-    @property
-    def available(self):
-        """Return True if entity is available."""
-        connected = bool(
-            self._module.connected if self._module is not None
-            else self._hass.data[DATA_BUSPRO].connected
-        )
-        return self._channel_enabled and connected
 
     @property
     def brightness(self):
@@ -345,22 +270,6 @@ class BusproLight(RestoreEntity, LightEntity):
     async def async_added_to_hass(self):
         """Restore last known brightness so turn_on after restart keeps previous level."""
         await super().async_added_to_hass()
-        attach_entity_to_physical_device(
-            self._hass, self, self._device.device_address
-        )
-
-        # Register bus/update callbacks and the staggered poll timer only once
-        # the entity is actually added to hass (not from __init__).
-        self.async_register_callbacks()
-        stagger = hash(str(self._device.device_address)) % 300
-
-        @callback
-        def _start_polling(_now):
-            self._unsub_poll_interval = event.async_track_time_interval(
-                self._hass, self.async_update, self._polling_interval
-            )
-
-        self._unsub_start_poll = event.async_call_later(self._hass, stagger, _start_polling)
 
         last_state = await self.async_get_last_state()
         if last_state:
@@ -421,8 +330,3 @@ class BusproLight(RestoreEntity, LightEntity):
         """Return a Buspro-compatible transition duration."""
         transition = kwargs.get(ATTR_TRANSITION, self._running_time)
         return max(0, min(15359, int(round(float(transition)))))
-
-    @property
-    def unique_id(self):
-        """Return the unique id."""
-        return self._configured_unique_id or self._device.device_identifier

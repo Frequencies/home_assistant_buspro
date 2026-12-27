@@ -51,6 +51,7 @@ from .const import (
     CONF_DEVICE_TYPE,
     CONF_CHANNEL_NUMBER,
     CONF_CHANNEL_ENABLED,
+    DATA_BUSPRO,
     DATA_BUSPRO_CONFIG,
     DEFAULT_MANUFACTURER,
     DEFAULT_CLIENT_ADDRESS,
@@ -68,7 +69,6 @@ from .yaml_compat import normalize_yaml_devices, normalize_dual_mode, is_device_
 
 _LOGGER = logging.getLogger(__name__)
 
-DATA_BUSPRO = "buspro"
 DEPENDENCIES = []
 
 DEFAULT_CONF_NAME = ""

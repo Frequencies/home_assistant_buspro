@@ -7,7 +7,6 @@ import asyncio
 from datetime import timedelta
 
 import homeassistant.helpers.config_validation as cv
-import homeassistant.helpers.event as event
 import voluptuous as vol
 from homeassistant.components.cover import (
     CoverEntity,
@@ -15,12 +14,15 @@ from homeassistant.components.cover import (
     PLATFORM_SCHEMA,
 )
 from homeassistant.const import CONF_DEVICES, CONF_NAME
-from homeassistant.core import callback
 from homeassistant.helpers.entity import generate_entity_id
 
-from ..buspro import DATA_BUSPRO
-from .helpers.entity import attach_entity_to_physical_device, device_info_for_address
+from .entity import BusproDeviceEntity
+from .helpers.entity import device_info_for_address
 from .const import (
+    DATA_BUSPRO,
+    CONF_OBJECT_ID,
+    CONF_UNIQUE_ID,
+    DEFAULT_OBJECT_ID,
     CONF_CHANNELS,
     CONF_CHANNEL_NUMBER,
     CONF_DEVICE_TYPE,
@@ -39,10 +41,7 @@ from .managed import managed_device_info
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_INVERT = False
-DEFAULT_OBJECT_ID = ""
 CONF_INVERT = "invert"
-CONF_OBJECT_ID = "object_id"
-CONF_UNIQUE_ID = "unique_id"
 
 DEVICE_SCHEMA = vol.Schema(
     {
@@ -160,7 +159,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     async_add_entities(entities)
 
 
-class BusproCover(CoverEntity):
+class BusproCover(BusproDeviceEntity, CoverEntity):
     """Representation of a Buspro curtain/cover."""
 
     def __init__(
@@ -181,9 +180,6 @@ class BusproCover(CoverEntity):
         self._attr_device_info = device_info or device_info_for_address(
             hass, device.device_address
         )
-        self._device_update_cb = None
-        self._unsub_start_poll = None
-        self._unsub_poll_interval = None
         self._polling_interval = timedelta(minutes=60)
         self._attr_supported_features = (
             CoverEntityFeature.OPEN
@@ -192,67 +188,8 @@ class BusproCover(CoverEntity):
         )
         self.entity_id = generate_entity_id("cover.{}", object_id, None, hass)
 
-    @callback
-    def async_register_callbacks(self):
-        async def after_update_callback(device):
-            self.async_write_ha_state()
-
-        self._device_update_cb = after_update_callback
-        self._device.register_device_updated_cb(after_update_callback)
-
-    async def async_added_to_hass(self):
-        """Attach this YAML entity to its physical Buspro device."""
-        await super().async_added_to_hass()
-        attach_entity_to_physical_device(
-            self._hass, self, self._device.device_address
-        )
-
-        # Register update callback and staggered poll timer only once added.
-        self.async_register_callbacks()
-        stagger = hash(str(self._device.device_address)) % 300
-
-        @callback
-        def _start_polling(_now):
-            self._unsub_poll_interval = event.async_track_time_interval(
-                self._hass, self.async_update, self._polling_interval
-            )
-
-        self._unsub_start_poll = event.async_call_later(self._hass, stagger, _start_polling)
-
-    async def async_will_remove_from_hass(self):
-        if self._unsub_start_poll is not None:
-            self._unsub_start_poll()
-            self._unsub_start_poll = None
-        if self._unsub_poll_interval is not None:
-            self._unsub_poll_interval()
-            self._unsub_poll_interval = None
-        if self._device_update_cb is not None:
-            try:
-                self._device.unregister_device_updated_cb(self._device_update_cb)
-            except ValueError:
-                pass
-            self._device_update_cb = None
-        # Detach from the bus so telegram callbacks and pending tasks are freed.
-        self._device.close()
-        await super().async_will_remove_from_hass()
-
-    @property
-    def should_poll(self):
-        return False
-
     async def async_update(self, *args):
         await self._device.read_status()
-
-    @property
-    def name(self):
-        return self._device.name
-
-    @property
-    def available(self):
-        return bool(
-            self._module.connected if self._module is not None
-            else self._hass.data[DATA_BUSPRO].connected
-        )
 
     @property
     def is_opening(self):
@@ -302,7 +239,3 @@ class BusproCover(CoverEntity):
     async def async_stop_cover_tilt(self, **kwargs):
         await self._device.stop_cover_tilt()
         self.async_write_ha_state()
-
-    @property
-    def unique_id(self):
-        return self._configured_unique_id or self._device.device_identifier

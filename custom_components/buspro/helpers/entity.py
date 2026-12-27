@@ -7,6 +7,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 
 from ..catalog import DEVICE_CATALOG
+from ..managed.logic import registry_disabled_update
 from ..const import (
     CONF_MANUFACTURER,
     CONF_MODEL,
@@ -189,3 +190,29 @@ def attach_entity_to_physical_device(hass, entity, address):
                 physical_address,
                 exc_info=True,
             )
+
+
+def sync_registry_enabled_state(entity_registry, domain, unique_id, channel_enabled):
+    """Disable empty managed channels and re-enable configured ones.
+
+    Only integration-owned disabled state is touched; a channel the user
+    disabled stays disabled. Returns whether the entity should run.
+    """
+    entity_id = entity_registry.async_get_entity_id(domain, DOMAIN, unique_id)
+    if entity_id is None:
+        return channel_enabled
+
+    entry = entity_registry.async_get(entity_id)
+    should_update, disabled_by = registry_disabled_update(
+        channel_enabled, entry.disabled_by
+    )
+    if should_update:
+        entry = entity_registry.async_update_entity(
+            entity_id,
+            disabled_by=(
+                er.RegistryEntryDisabler.INTEGRATION
+                if disabled_by == "integration"
+                else None
+            ),
+        )
+    return channel_enabled and entry.disabled_by is None

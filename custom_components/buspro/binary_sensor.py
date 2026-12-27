@@ -26,8 +26,12 @@ from homeassistant.const import (
 from homeassistant.core import callback
 from homeassistant.helpers.entity import generate_entity_id
 
-from ..buspro import DATA_BUSPRO
 from .const import (
+    DATA_BUSPRO,
+    CONF_DEVICE,
+    CONF_OBJECT_ID,
+    CONF_UNIQUE_ID,
+    DEFAULT_OBJECT_ID,
     CONF_CHANNELS,
     CONF_CHANNEL_NUMBER,
     CONF_DEVICE_TYPE,
@@ -40,8 +44,8 @@ from .const import (
     DEVICE_TYPE_UNIVERSAL_SWITCH,
 )
 from .helpers.dimmer import dimmer_diagnostic_definitions
+from .entity import BusproDeviceEntity
 from .helpers.entity import (
-    attach_entity_to_physical_device,
     catalog_sensor,
     build_device_info,
     device_info_for_address,
@@ -57,7 +61,6 @@ _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_CONF_DEVICE_CLASS = None
 DEFAULT_CONF_SCAN_INTERVAL = 0
-DEFAULT_OBJECT_ID = ""
 
 CONF_MOTION = 'motion'
 CONF_DRY_CONTACT_1 = 'dry_contact_1'
@@ -65,9 +68,6 @@ CONF_DRY_CONTACT_2 = 'dry_contact_2'
 CONF_UNIVERSAL_SWITCH = 'universal_switch'
 CONF_SINGLE_CHANNEL = 'single_channel'
 CONF_DRY_CONTACT = 'dry_contact'
-CONF_OBJECT_ID = "object_id"
-CONF_UNIQUE_ID = "unique_id"
-CONF_DEVICE = "device"
 
 SENSOR_TYPES = {
     CONF_MOTION,
@@ -413,8 +413,10 @@ def _managed_binary_sensor_entities(hass, module, config_entry):
 
 
 # noinspection PyAbstractClass
-class BusproBinarySensor(BinarySensorEntity):
-    """Representation of a Buspro switch."""
+class BusproBinarySensor(BusproDeviceEntity, BinarySensorEntity):
+    """Representation of a Buspro binary sensor."""
+
+    _owns_device = False
 
     def __init__(
         self,
@@ -438,7 +440,6 @@ class BusproBinarySensor(BinarySensorEntity):
         self._attr_device_info = device_info or device_info_for_address(
             hass, device.device_address
         )
-        self._device_update_cb = None
         self._attr_device_class = self._resolve_device_class(device_class)
         
         self._should_poll = False
@@ -446,15 +447,6 @@ class BusproBinarySensor(BinarySensorEntity):
             self._should_poll = True
 
         self.entity_id = generate_entity_id("binary_sensor.{}", object_id, None, hass)
-
-    async def async_added_to_hass(self):
-        """Attach this YAML entity to its physical Buspro device."""
-        await super().async_added_to_hass()
-        attach_entity_to_physical_device(
-            self._hass, self, self._device.device_address
-        )
-        # Register the update callback only once added to hass.
-        self.async_register_callbacks()
 
     @callback
     def async_register_callbacks(self):
@@ -467,15 +459,6 @@ class BusproBinarySensor(BinarySensorEntity):
 
         self._device_update_cb = after_update_callback
         self._device.register_device_updated_cb(after_update_callback)
-
-    async def async_will_remove_from_hass(self):
-        if self._device_update_cb is not None:
-            try:
-                self._device.unregister_device_updated_cb(self._device_update_cb)
-            except ValueError:
-                pass
-            self._device_update_cb = None
-        await super().async_will_remove_from_hass()
 
     @staticmethod
     def _resolve_device_class(device_class):
@@ -500,14 +483,6 @@ class BusproBinarySensor(BinarySensorEntity):
     def name(self):
         """Return the display name of this light."""
         return self._configured_name or self._device.name
-
-    @property
-    def available(self):
-        """Return True if entity is available."""
-        return bool(
-            self._module.connected if self._module is not None
-            else self._hass.data[DATA_BUSPRO].connected
-        )
 
     @property
     def device_class(self):

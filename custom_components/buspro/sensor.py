@@ -32,8 +32,13 @@ from homeassistant.const import (
 from homeassistant.core import callback
 from homeassistant.helpers.entity import generate_entity_id
 
-from ..buspro import DATA_BUSPRO
 from .const import (
+    DATA_BUSPRO,
+    CONF_DEVICE,
+    CONF_OFFSET,
+    CONF_OBJECT_ID,
+    CONF_UNIQUE_ID,
+    DEFAULT_OBJECT_ID,
     CONF_CHANNELS,
     CONF_CHANNEL_NUMBER,
     CONF_DEVICE_TYPE,
@@ -44,8 +49,8 @@ from .const import (
     DEVICE_TYPE_MULTISENSOR,
 )
 from .helpers.dimmer import dimmer_diagnostic_definitions, dimmer_settings_definitions
+from .entity import BusproDeviceEntity
 from .helpers.entity import (
-    attach_entity_to_physical_device,
     catalog_sensor,
     build_device_info,
     device_info_for_address,
@@ -61,12 +66,7 @@ DEFAULT_CONF_UNIT_OF_MEASUREMENT = ""
 DEFAULT_CONF_DEVICE_CLASS = None
 DEFAULT_CONF_SCAN_INTERVAL = 0
 DEFAULT_CONF_OFFSET = 0
-DEFAULT_OBJECT_ID = ""
 
-CONF_DEVICE = "device"
-CONF_OFFSET = "offset"
-CONF_OBJECT_ID = "object_id"
-CONF_UNIQUE_ID = "unique_id"
 
 SCAN_INTERVAL = timedelta(minutes=2)
 
@@ -463,8 +463,10 @@ def _managed_sensor_entities(hass, module, config_entry):
 
 
 # noinspection PyAbstractClass
-class BusproSensor(SensorEntity):
-    """Representation of a Buspro switch."""
+class BusproSensor(BusproDeviceEntity, SensorEntity):
+    """Representation of a Buspro sensor."""
+
+    _owns_device = False
 
     def __init__(
         self,
@@ -497,7 +499,6 @@ class BusproSensor(SensorEntity):
         self._attr_device_info = device_info or device_info_for_address(
             hass, device.device_address
         )
-        self._device_update_cb = None
         self._offset = offset
         self._temperature = None
         self._brightness = None
@@ -507,15 +508,6 @@ class BusproSensor(SensorEntity):
         if scan_interval > 0:
             self._should_poll = True
         self.entity_id = generate_entity_id("sensor.{}", object_id, None, hass)
-
-    async def async_added_to_hass(self):
-        """Attach this YAML entity to its physical Buspro device."""
-        await super().async_added_to_hass()
-        attach_entity_to_physical_device(
-            self._hass, self, self._device.device_address
-        )
-        # Register the update callback only once added to hass.
-        self.async_register_callbacks()
 
     @callback
     def async_register_callbacks(self):
@@ -532,15 +524,6 @@ class BusproSensor(SensorEntity):
 
         self._device_update_cb = after_update_callback
         self._device.register_device_updated_cb(after_update_callback)
-
-    async def async_will_remove_from_hass(self):
-        if self._device_update_cb is not None:
-            try:
-                self._device.unregister_device_updated_cb(self._device_update_cb)
-            except ValueError:
-                pass
-            self._device_update_cb = None
-        await super().async_will_remove_from_hass()
 
     @property
     def should_poll(self):

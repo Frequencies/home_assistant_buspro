@@ -6,7 +6,6 @@ from typing import Optional, List
 from datetime import timedelta
 
 import homeassistant.helpers.config_validation as cv
-import homeassistant.helpers.event as event
 import voluptuous as vol
 from homeassistant.components.climate import (
     PLATFORM_SCHEMA,
@@ -28,9 +27,13 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import generate_entity_id
 
-from ..buspro import DATA_BUSPRO
-from .helpers.entity import attach_entity_to_physical_device, device_info_for_address
+from .entity import BusproDeviceEntity
+from .helpers.entity import device_info_for_address, sync_registry_enabled_state
 from .const import (
+    DATA_BUSPRO,
+    CONF_OBJECT_ID,
+    CONF_UNIQUE_ID,
+    DEFAULT_OBJECT_ID,
     CONF_CHANNELS,
     CONF_CHANNEL_NUMBER,
     CONF_DEVICE_TYPE,
@@ -51,7 +54,7 @@ from .catalog import DEVICE_CATALOG
 from .managed import channel_count as managed_channel_count
 from .managed import managed_device_info
 from .managed import build_channels as build_managed_channels
-from .managed import is_runtime_channel, registry_disabled_update
+from .managed import is_runtime_channel
 from .pybuspro.devices.climate import ControlFloorHeatingStatus, ControlPanelAC
 from .pybuspro.helpers.enums import (
     OnOffStatus,
@@ -80,11 +83,8 @@ HDL_TO_HA_PRESET = {
     4: PRESET_AWAY,
 }
 
-DEFAULT_OBJECT_ID = ""
 CONF_PRESET_MODES = "preset_modes"
 CONF_RELAY_ADDRESS = "relay_address"
-CONF_OBJECT_ID = "object_id"
-CONF_UNIQUE_ID = "unique_id"
 CONF_CHANNEL = "channel"
 CONF_TYPE = "type"
 CONF_FH_DEVICE_TYPE = "floor_heating_device_type"
@@ -361,8 +361,9 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
 
         for channel in channels:
             channel_enabled = is_runtime_channel(channel)
-            runtime_enabled = _sync_registry_enabled_state(
+            runtime_enabled = sync_registry_enabled_state(
                 entity_registry,
+                "climate",
                 channel[CONF_UNIQUE_ID],
                 channel_enabled,
             )
@@ -396,29 +397,8 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     async_add_entities(entities)
 
 
-def _sync_registry_enabled_state(entity_registry, unique_id, channel_enabled):
-    """Disable empty managed channels and re-enable configured channels."""
-    entity_id = entity_registry.async_get_entity_id("climate", DOMAIN, unique_id)
-    if entity_id is None:
-        return channel_enabled
 
-    entry = entity_registry.async_get(entity_id)
-    should_update, disabled_by = registry_disabled_update(
-        channel_enabled, entry.disabled_by
-    )
-    if should_update:
-        entry = entity_registry.async_update_entity(
-            entity_id,
-            disabled_by=(
-                er.RegistryEntryDisabler.INTEGRATION
-                if disabled_by == "integration"
-                else None
-            ),
-        )
-    return channel_enabled and entry.disabled_by is None
-
-
-class _BusproClimateBase(ClimateEntity):
+class _BusproClimateBase(BusproDeviceEntity, ClimateEntity):
     def __init__(
         self,
         hass,
@@ -438,10 +418,7 @@ class _BusproClimateBase(ClimateEntity):
         self._module = module
         self._relay_sensor = relay_sensor
         self._relay_sensor_is_on = relay_sensor.single_channel_is_on if relay_sensor is not None else None
-        self._device_update_cb = None
         self._relay_sensor_update_cb = None
-        self._unsub_start_poll = None
-        self._unsub_poll_interval = None
         self._configured_unique_id = unique_id
         self._channel_enabled = channel_enabled
         self._attr_device_info = device_info or device_info_for_address(
@@ -455,12 +432,7 @@ class _BusproClimateBase(ClimateEntity):
 
     @callback
     def async_register_callbacks(self):
-        async def after_update_callback(device):
-            self.async_write_ha_state()
-
-        self._device_update_cb = after_update_callback
-        self._device.register_device_updated_cb(after_update_callback)
-
+        super().async_register_callbacks()
         if self._relay_sensor is not None:
             async def after_relay_sensor_update_callback(device):
                 self._relay_sensor_is_on = device.single_channel_is_on
@@ -469,72 +441,21 @@ class _BusproClimateBase(ClimateEntity):
             self._relay_sensor_update_cb = after_relay_sensor_update_callback
             self._relay_sensor.register_device_updated_cb(after_relay_sensor_update_callback)
 
-    async def async_added_to_hass(self):
-        """Attach this YAML entity to its physical Buspro device."""
-        await super().async_added_to_hass()
-        attach_entity_to_physical_device(
-            self._hass, self, self._device.device_address
-        )
-
-        # Register update callbacks and the staggered poll timer only once the
-        # entity is added to hass (not from __init__).
-        self.async_register_callbacks()
-        stagger = hash(str(self._device.device_address)) % 300
-
-        @callback
-        def _start_polling(_now):
-            self._unsub_poll_interval = event.async_track_time_interval(
-                self._hass, self.async_update, self._polling_interval
-            )
-
-        self._unsub_start_poll = event.async_call_later(self._hass, stagger, _start_polling)
-
     async def async_will_remove_from_hass(self):
-        if self._unsub_start_poll is not None:
-            self._unsub_start_poll()
-            self._unsub_start_poll = None
-        if self._unsub_poll_interval is not None:
-            self._unsub_poll_interval()
-            self._unsub_poll_interval = None
-        if self._device_update_cb is not None:
-            try:
-                self._device.unregister_device_updated_cb(self._device_update_cb)
-            except ValueError:
-                pass
-            self._device_update_cb = None
-        if self._relay_sensor is not None and self._relay_sensor_update_cb is not None:
-            try:
-                self._relay_sensor.unregister_device_updated_cb(self._relay_sensor_update_cb)
-            except ValueError:
-                pass
-            self._relay_sensor_update_cb = None
-        # Detach devices from the bus so telegram callbacks and pending tasks
-        # are released on removal.
-        self._device.close()
         if self._relay_sensor is not None:
+            if self._relay_sensor_update_cb is not None:
+                try:
+                    self._relay_sensor.unregister_device_updated_cb(self._relay_sensor_update_cb)
+                except ValueError:
+                    pass
+                self._relay_sensor_update_cb = None
             self._relay_sensor.close()
         await super().async_will_remove_from_hass()
-
-    @property
-    def should_poll(self):
-        return False
 
     async def async_update(self, *args):
         await self._device.read_status()
         if self._relay_sensor is not None:
             await self._relay_sensor.read_sensor_status()
-
-    @property
-    def name(self):
-        return self._device.name
-
-    @property
-    def available(self):
-        connected = bool(
-            self._module.connected if self._module is not None
-            else self._hass.data[DATA_BUSPRO].connected
-        )
-        return self._channel_enabled and connected
 
     @property
     def native_temperature_unit(self):
@@ -565,10 +486,6 @@ class _BusproClimateBase(ClimateEntity):
         if self._configured_precision is not None:
             return self._configured_precision
         return super().precision
-
-    @property
-    def unique_id(self):
-        return self._configured_unique_id or self._device.device_identifier
 
 
 class BusproACClimate(_BusproClimateBase):
