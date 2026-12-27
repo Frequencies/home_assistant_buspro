@@ -21,8 +21,8 @@ Parameters (``scope 0, 0, 1`` unless noted):
     Eco mode: ``b0`` is always 0, ``b1`` the delay in seconds (10..99);
     0 means eco mode is disabled.
 ``0x13`` (1 byte)
-    Display language, 0..11 (the Setup Tool dropdown has 12 entries; 4 is
-    Russian). The order of the entries is not known.
+    Display language, 0..11, the position in the Setup Tool dropdown (see
+    ``LANGUAGES``; 4 is Russian).
 ``0x07`` (5 bytes, 4 written)
     Temperature broadcast: ``b0`` broadcast on/off, ``b1``/``b2`` target
     subnet / device, ``b3`` compensation with an offset of 10 (-8..+8) and the
@@ -87,6 +87,7 @@ from .settings import (  # noqa: F401
     HUMIDITY_COMPENSATION_RANGE,
     LANGUAGE,
     LANGUAGE_RANGE,
+    LANGUAGES,
     ON_BRIGHTNESS,
     PROXIMITY_SENSING,
     PROXIMITY_SENSITIVITY,

@@ -26,6 +26,7 @@ from pybuspro.devices.granite import (  # noqa: E402
     ECO_MODE,
     HUMIDITY_COMPENSATION,
     LANGUAGE,
+    LANGUAGES,
     ON_BRIGHTNESS,
     function_shortcut_field,
     page_field,
@@ -177,6 +178,13 @@ class GraniteSettingsTest(unittest.IsolatedAsyncioTestCase):
             )
         with self.assertRaises(ValueError):
             build(function_shortcut_field(1), 8)
+
+    async def test_language_codes_follow_the_setup_tool_dropdown(self):
+        self._load()
+        self.assertEqual(self.settings.value(LANGUAGE), 4)
+        self.assertEqual(LANGUAGES[4], "Russian")
+        self.assertEqual(LANGUAGES[11], "Turkish")
+        self.assertEqual(len(LANGUAGES), 12)
 
     async def test_ignores_other_sources_and_unknown_parameters(self):
         self.settings._telegram_received_cb(

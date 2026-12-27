@@ -138,7 +138,23 @@ FIELDS = {
 BIT_MASKS = {DISPLAY_HUMIDITY: 0x01, DISPLAY_TEMPERATURE: 0x02}
 ECO_DISABLED = 0
 ECO_DELAY_RANGE = (10, 99)
-LANGUAGE_RANGE = (0, 11)
+# Display languages in the order of the Setup Tool's dropdown; the position is
+# the code (Russian == 4 was read from the panel, 3..11 were written in turn).
+LANGUAGES = {
+    0: "Simplified Chinese",
+    1: "Traditional Chinese",
+    2: "Lower case English",
+    3: "Capital English",
+    4: "Russian",
+    5: "French",
+    6: "Italian",
+    7: "Serbian",
+    8: "Spanish",
+    9: "Czech",
+    10: "Ukrainian",
+    11: "Turkish",
+}
+LANGUAGE_RANGE = (0, len(LANGUAGES) - 1)
 TEMPERATURE_COMPENSATION_RANGE = (-8, 8)
 HUMIDITY_COMPENSATION_RANGE = (-10, 10)
 COMPENSATION_OFFSET = 10

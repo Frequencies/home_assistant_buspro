@@ -162,9 +162,6 @@ GRANITE_NUMBERS = (
     ),
     (granite.BROADCAST_SUBNET, "Temperature broadcast subnet", (0, 254), None, 1),
     (granite.BROADCAST_DEVICE, "Temperature broadcast device", (0, 254), None, 1),
-    # The order of the languages in the Setup Tool is not known, so this is
-    # the raw code (4 is Russian).
-    (granite.LANGUAGE, "Display language code", granite.LANGUAGE_RANGE, None, 1),
 )
 
 

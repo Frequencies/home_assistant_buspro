@@ -15,15 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   protocol (`0x2F02`..`0x2F05`) instead of the TILE.48 blocks:
   - numbers: indicator brightness (on), eco mode delay, proximity
     sensitivity, temperature compensation (-8..+8 °C), humidity compensation
-    (-10..+10 %RH), temperature broadcast subnet / device and the display
-    language code (the Setup Tool's language order is not known, 4 is
-    Russian);
+    (-10..+10 %RH), temperature broadcast subnet / device;
   - switches: eco mode, proximity sensing, temperature broadcast, display of
     humidity and of the indoor temperature, broadcast voltage, screensaver
     password and universal password, the seven page enables (scene,
     lighting, shading, music, HVAC, floor heating, fresh air) and the three
     scene shortcut enables;
-  - select: temperature display accuracy (0.5 °C / 1 °C) and the four
+  - select: display language (Simplified / Traditional Chinese, lower and
+    capital case English, Russian, French, Italian, Serbian, Spanish, Czech,
+    Ukrainian, Turkish), temperature display accuracy (0.5 °C / 1 °C) and the four
     function shortcuts of the Page setting Overview tab;
   - text: the four digit screensaver password (hidden in the UI, but stored
     as the entity state).

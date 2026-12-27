@@ -35,6 +35,7 @@ FUNCTION_OPTIONS = {
     name.replace("_", " ").capitalize(): code
     for code, name in granite.FUNCTION_NAMES.items()
 }
+LANGUAGE_OPTIONS = {name: code for code, name in granite.LANGUAGES.items()}
 TEMPERATURE_ACCURACY_OPTIONS = {"0.5 °C": 0, "1 °C": 1}
 
 
@@ -104,6 +105,17 @@ def _granite_selects(module, hass, config_entry):
                 granite.TEMPERATURE_ACCURACY,
                 "Temperature display accuracy",
                 TEMPERATURE_ACCURACY_OPTIONS,
+                device_info,
+                module,
+            )
+        )
+        entities.append(
+            BusproPanelSettingSelect(
+                settings,
+                address,
+                granite.LANGUAGE,
+                "Display language",
+                LANGUAGE_OPTIONS,
                 device_info,
                 module,
             )

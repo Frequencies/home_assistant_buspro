@@ -184,7 +184,6 @@ class PanelSettingsSetupTest(unittest.TestCase):
                 [
                     "eco_delay",
                     "humidity_compensation",
-                    "language",
                     "on_brightness",
                     "proximity_sensitivity",
                     "temperature_compensation",
@@ -228,6 +227,7 @@ class PanelSettingsSetupTest(unittest.TestCase):
             sorted(
                 [
                     "temperature_accuracy",
+                    "language",
                     "function_shortcut_1",
                     "function_shortcut_2",
                     "function_shortcut_3",
