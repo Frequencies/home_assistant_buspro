@@ -186,6 +186,37 @@ class GraniteSettingsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(LANGUAGES[11], "Turkish")
         self.assertEqual(len(LANGUAGES), 12)
 
+    async def test_humidity_and_voltage_replies(self):
+        s = self.settings
+        self.assertIsNone(s.humidity)
+        self.assertIsNone(s.voltage)
+        reply = OperateCode.BroadcastLuminanceResponse  # 0xE441
+        s._telegram_received_cb(_telegram(reply, [0x45, 0x00, 0x25]))
+        s._telegram_received_cb(_telegram(reply, [0x02, 0x00, 0x00, 0xE9]))
+        self.assertEqual(s.humidity, 37)
+        self.assertEqual(s.voltage, 23.3)
+        # Lux broadcasts, short frames, other panels and "no sensor" are ignored.
+        s._telegram_received_cb(_telegram(reply, [0x00, 0x01, 0x01, 0x2C, 0, 0]))
+        s._telegram_received_cb(_telegram(reply, [0x45, 0x00]))
+        s._telegram_received_cb(_telegram(reply, [0x45, 0x00, 0x50], (2, 99)))
+        self.assertEqual(s.humidity, 37)
+        s._telegram_received_cb(_telegram(reply, [0x45, 0x00, 0xFF]))
+        self.assertIsNone(s.humidity)
+
+    async def test_read_sensors_sends_the_setup_tool_requests(self):
+        sent = self.bus.network_interface.telegrams
+        with unittest.mock.patch(
+            "pybuspro.devices.granite.settings._READ_SPACING_SECONDS", 0
+        ):
+            await self.settings.read_sensors()
+        self.assertEqual(
+            [(t.operate_code, list(t.payload)) for t in sent],
+            [
+                (OperateCode.ReadGraniteSensor, [0x45, 0x00]),
+                (OperateCode.ReadGraniteSensor, [0x02, 0x00]),
+            ],
+        )
+
     async def test_ignores_other_sources_and_unknown_parameters(self):
         self.settings._telegram_received_cb(
             _telegram(

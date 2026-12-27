@@ -14,6 +14,11 @@ _READ_SPACING_SECONDS = 1
 _RETRY_SECONDS = 60
 _REFRESH_SECONDS = 30 * 60
 _WRITE_TIMEOUT_SECONDS = 5
+_SENSOR_SECONDS = 60
+
+# 0xE440 [id, 0] -> 0xE441 [id, 0, value...]
+_HUMIDITY_ID = 0x45  # one byte, percent
+_VOLTAGE_ID = 0x02  # two bytes, tenths of a volt
 
 # Parameter: scope bytes, id, bytes returned by a read, bytes written.
 _Parameter = namedtuple("_Parameter", "scope id length write_length")
@@ -193,6 +198,8 @@ class GraniteSettings(Device):
     def __init__(self, buspro, device_address):
         super().__init__(buspro, device_address)
         self._values = {}
+        self._humidity = None
+        self._voltage = None
         self._eco_delay = ECO_DELAY_RANGE[0]  # last delay seen, used to re-enable eco
         self._write_lock = asyncio.Lock()
         self._write_ack = {}
@@ -203,6 +210,7 @@ class GraniteSettings(Device):
         }
         self.register_telegram_received_cb(self._telegram_received_cb)
         self._refresh_task = asyncio.ensure_future(self._refresh_loop())
+        self._sensor_task = asyncio.ensure_future(self._sensor_loop())
 
     def _parameter_of(self, payload):
         """The parameter name and its data of a response payload."""
@@ -226,6 +234,15 @@ class GraniteSettings(Device):
             self._values[name] = data[: PARAMETERS[name].length]
             self._remember_eco_delay()
             self._call_device_updated()
+        elif code == OperateCode.BroadcastLuminanceResponse:
+            # 0xE441 also carries other sensors' lux; only these two ids with
+            # a zero sub-type are the panel's own readings.
+            if len(payload) >= 3 and payload[:2] == [_HUMIDITY_ID, 0]:
+                self._humidity = None if payload[2] == 0xFF else payload[2]
+                self._call_device_updated()
+            elif len(payload) >= 4 and payload[:2] == [_VOLTAGE_ID, 0]:
+                self._voltage = ((payload[2] << 8) | payload[3]) / 10
+                self._call_device_updated()
         elif code == OperateCode.WriteGraniteParameterResponse:
             name, _data = self._parameter_of(payload)
             if name is not None:
@@ -262,6 +279,32 @@ class GraniteSettings(Device):
                 OperateCode.ReadGraniteParameter,
                 [*parameter.scope, parameter.id],
             )
+
+    @property
+    def humidity(self):
+        """Measured humidity in percent; None until read."""
+        return self._humidity
+
+    @property
+    def voltage(self):
+        """Supply voltage in volts; None until read."""
+        return self._voltage
+
+    async def read_sensors(self):
+        """Ask for the humidity and the voltage."""
+        for index, sensor_id in enumerate((_HUMIDITY_ID, _VOLTAGE_ID)):
+            if index:
+                await asyncio.sleep(_READ_SPACING_SECONDS)
+            await self._send(OperateCode.ReadGraniteSensor, [sensor_id, 0])
+
+    async def _sensor_loop(self):
+        try:
+            await asyncio.sleep(startup_read_delay(self._device_address, base=30))
+            while not self._closed:
+                await self.read_sensors()
+                await asyncio.sleep(_SENSOR_SECONDS)
+        except asyncio.CancelledError:
+            pass
 
     async def _refresh_loop(self):
         try:
@@ -382,8 +425,9 @@ class GraniteSettings(Device):
 
     def close(self):
         self._closed = True
-        if not self._refresh_task.done():
-            self._refresh_task.cancel()
+        for task in (self._refresh_task, self._sensor_task):
+            if not task.done():
+                task.cancel()
         super().close()
         try:
             self.unregister_telegram_received_cb(self._telegram_received_cb)

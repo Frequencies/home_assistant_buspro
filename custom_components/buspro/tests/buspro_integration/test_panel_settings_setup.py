@@ -241,6 +241,35 @@ class PanelSettingsSetupTest(unittest.TestCase):
         self.assertEqual(list(self.settings), [(2, 100)])
         self.module.get_panel_settings.assert_not_called()
 
+    def test_granite_sensors(self):
+        entry = _Entry(
+            [_device("2.100", "HDL-MPTL4C.48"), _device("2.103", "HDL-MP2B/TILE.48")]
+        )
+        with patch(
+            "custom_components.buspro.helpers.sensor_settings.registry_device_definitions",
+            return_value=[],
+        ):
+            added = self.panel_sensor.granite_sensor_entities(
+                self.module, self.hass, entry
+            )
+        self.assertEqual(
+            [e._attr_unique_id for e in added],
+            ["buspro-2.100-granite-humidity", "buspro-2.100-granite-voltage"],
+        )
+        settings = self.settings[(2, 100)]
+        humidity, voltage = added
+        settings.humidity, settings.voltage = None, 23.3
+        self.assertFalse(humidity.available)
+        self.assertTrue(voltage.available)
+        settings.humidity = 37
+        self.assertTrue(humidity.available)
+        self.assertEqual(humidity.native_value, 37)
+        self.assertEqual(voltage.native_value, 23.3)
+        self.assertEqual(
+            (humidity._attr_device_class, humidity._attr_native_unit_of_measurement),
+            ("humidity", "%"),
+        )
+
     def test_button_sensors(self):
         added = []
         with patch(

@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     capital case English, Russian, French, Italian, Serbian, Spanish, Czech,
     Ukrainian, Turkish), temperature display accuracy (0.5 °C / 1 °C) and the four
     function shortcuts of the Page setting Overview tab;
+  - sensors: humidity (polled every minute, the panel does not broadcast it)
+    and the supply voltage (diagnostic);
   - text: the four digit screensaver password (hidden in the UI, but stored
     as the entity state).
   Values are read at startup and re-read after every confirmed write,

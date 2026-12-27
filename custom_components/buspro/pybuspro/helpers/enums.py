@@ -218,6 +218,7 @@ class OperateCode(Enum):
     ReadPanelButtonNameResponse = b'\xE0\x05'
     PanelBeginWrite = b'\x35\x4D'
     PanelBeginWriteResponse = b'\x35\x4E'
+    ReadGraniteSensor = b'\xE4\x40'  # response: BroadcastLuminanceResponse (0xE441)
     ReadGraniteParameterList = b'\x2F\x00'
     ReadGraniteParameterListResponse = b'\x2F\x01'
     ReadGraniteParameter = b'\x2F\x02'
