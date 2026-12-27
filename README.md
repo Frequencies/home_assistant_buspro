@@ -292,7 +292,8 @@ Registry entry.
 | `HDL-MSP07M.4C` | Temperature, illuminance, humidity, motion, two contacts; settings: PIR sensitivity, temperature compensation, sensor and dry-contact enables, LEDs, constant lighting |
 | `HDL-MS08M.4C` | Temperature, illuminance, motion |
 | `HDL-MS12M.4C` | Temperature, illuminance, humidity, motion, two contacts |
-| `HDL-MPTL3C.48`, `HDL-MPTL4C.48` | Temperature and panel actions |
+| `HDL-MPTL3C.48` | Temperature and panel actions |
+| `HDL-MPTL4C.48` | Temperature and panel actions; Granite settings: indicator brightness, eco mode, proximity, temperature / humidity compensation, temperature broadcast, displayed values, display accuracy, broadcast voltage, screensaver password, language |
 | `HDL-MPTL4.460` | Temperature and panel actions |
 | `HDL-MP4S/TILE.48` | Temperature, four button events, panel actions; settings: same as `HDL-MP2B/TILE.48` |
 | `HDL-MP2B/TILE.48` | Temperature, two button events, panel actions; settings: indicator brightness / colors / RGB mode, backlight, eco mode, press times, min dimming, lock, wake up, proximity, temperature broadcast / compensation |

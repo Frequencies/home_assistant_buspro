@@ -109,6 +109,15 @@ class PanelSettingsSetupTest(unittest.TestCase):
             return settings
 
         self.module.get_panel_settings.side_effect = _get
+
+        def _get_granite(address):
+            settings = MagicMock()
+            settings.loaded.return_value = True
+            settings.write = AsyncMock(return_value=True)
+            self.settings[address] = settings
+            return settings
+
+        self.module.get_granite_settings.side_effect = _get_granite
         self.hass = MagicMock()
         self.hass.data = {DATA_BUSPRO_CONFIG: {"entry_modules": {"e1": self.module}}}
 
@@ -145,6 +154,121 @@ class PanelSettingsSetupTest(unittest.TestCase):
             self.assertTrue(all(uid.startswith("buspro-2.103-") for uid in entities))
         self.assertEqual(list(self.settings), [(2, 103)])
         self.assertEqual(self.settings[(2, 103)].button_count, 2)
+
+    def test_granite_panel_gets_its_own_entities(self):
+        devices = [
+            _device("2.100", "HDL-MPTL4C.48"),
+            _device("2.103", "HDL-MP2B/TILE.48"),
+        ]
+        entry = _Entry(devices)
+        with patch(
+            "custom_components.buspro.helpers.sensor_settings.registry_device_definitions",
+            return_value=[],
+        ):
+            numbers = self.number._granite_settings_entities(
+                self.module, self.hass, entry
+            )
+            switches = self.switch._granite_settings_switches(
+                self.module, self.hass, entry
+            )
+            selects = self.panel_select._granite_selects(
+                self.module, self.hass, entry
+            )
+            texts = self.text.granite_text_entities(self.module, self.hass, entry)
+        fields = lambda entities: sorted(  # noqa: E731
+            e._attr_unique_id.rsplit("settings-", 1)[1] for e in entities
+        )
+        self.assertEqual(
+            fields(numbers),
+            sorted(
+                [
+                    "eco_delay",
+                    "humidity_compensation",
+                    "on_brightness",
+                    "proximity_sensitivity",
+                    "temperature_compensation",
+                    "broadcast_subnet",
+                    "broadcast_device",
+                ]
+            ),
+        )
+        self.assertEqual(
+            fields(switches),
+            sorted(
+                [
+                    "eco_mode",
+                    "proximity_sensing",
+                    "broadcast_temperature",
+                    "display_humidity",
+                    "display_temperature",
+                    "broadcast_voltage",
+                    "screensaver_password",
+                    "universal_password",
+                    *(
+                        f"page_{page}"
+                        for page in (
+                            "scene",
+                            "lighting",
+                            "shading",
+                            "music",
+                            "hvac",
+                            "floor_heating",
+                            "fresh_air",
+                        )
+                    ),
+                    "scene_shortcut_1",
+                    "scene_shortcut_2",
+                    "scene_shortcut_3",
+                ]
+            ),
+        )
+        self.assertEqual(
+            fields(selects),
+            sorted(
+                [
+                    "temperature_accuracy",
+                    "language",
+                    "function_shortcut_1",
+                    "function_shortcut_2",
+                    "function_shortcut_3",
+                    "function_shortcut_4",
+                ]
+            ),
+        )
+        self.assertEqual(fields(texts), ["password_code"])
+        for entity in numbers + switches + selects + texts:
+            self.assertTrue(entity._attr_unique_id.startswith("buspro-2.100-"))
+        self.assertEqual(list(self.settings), [(2, 100)])
+        self.module.get_panel_settings.assert_not_called()
+
+    def test_granite_sensors(self):
+        entry = _Entry(
+            [_device("2.100", "HDL-MPTL4C.48"), _device("2.103", "HDL-MP2B/TILE.48")]
+        )
+        with patch(
+            "custom_components.buspro.helpers.sensor_settings.registry_device_definitions",
+            return_value=[],
+        ):
+            added = self.panel_sensor.granite_sensor_entities(
+                self.module, self.hass, entry
+            )
+        self.assertEqual(
+            [e._attr_unique_id for e in added],
+            ["buspro-2.100-granite-humidity", "buspro-2.100-granite-voltage"],
+        )
+        settings = self.settings[(2, 100)]
+        humidity, voltage = added
+        settings.humidity, settings.voltage = None, 23.3
+        self.assertFalse(humidity.available)
+        self.assertTrue(voltage.available)
+        settings.humidity = 37
+        self.assertTrue(humidity.available)
+        self.assertEqual(humidity.native_value, 37)
+        self.assertEqual(voltage.native_value, 23.3)
+        self.assertEqual(
+            (humidity._attr_device_class, humidity._attr_native_unit_of_measurement),
+            ("humidity", "%"),
+        )
 
     def test_button_sensors(self):
         added = []

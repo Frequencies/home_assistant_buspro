@@ -11,7 +11,8 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import DATA_BUSPRO_CONFIG
 from .dimmer import dimmer_settings_definitions
 from .helpers.entity import parse_device_address
-from .panel import panel_settings_definitions
+from .panel import granite_settings_definitions, panel_settings_definitions
+from .pybuspro.devices import granite
 from .pybuspro.devices.dimmer import CURVES, dimming_curve_field
 from .pybuspro.devices.panel import (
     BUTTON_MODES,
@@ -30,6 +31,12 @@ MODE_OPTIONS = {
 }
 BUTTON_MODE_OPTIONS = {label: code for code, label in BUTTON_MODES.items()}
 COLOR_OPTIONS = {name.capitalize(): rgb for name, rgb in COLORS.items()}
+FUNCTION_OPTIONS = {
+    name.replace("_", " ").capitalize(): code
+    for code, name in granite.FUNCTION_NAMES.items()
+}
+LANGUAGE_OPTIONS = {name: code for code, name in granite.LANGUAGES.items()}
+TEMPERATURE_ACCURACY_OPTIONS = {"0.5 °C": 0, "1 °C": 1}
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
@@ -80,8 +87,52 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                         module,
                     )
                 )
+    entities.extend(_granite_selects(module, hass, config_entry))
     entities.extend(_dimmer_curve_selects(module, hass, config_entry))
     async_add_entities(entities)
+
+
+def _granite_selects(module, hass, config_entry):
+    entities = []
+    for address, (_spec, device_info) in granite_settings_definitions(
+        hass, config_entry
+    ).items():
+        settings = module.get_granite_settings(parse_device_address(address))
+        entities.append(
+            BusproPanelSettingSelect(
+                settings,
+                address,
+                granite.TEMPERATURE_ACCURACY,
+                "Temperature display accuracy",
+                TEMPERATURE_ACCURACY_OPTIONS,
+                device_info,
+                module,
+            )
+        )
+        entities.append(
+            BusproPanelSettingSelect(
+                settings,
+                address,
+                granite.LANGUAGE,
+                "Display language",
+                LANGUAGE_OPTIONS,
+                device_info,
+                module,
+            )
+        )
+        for number in range(1, granite.FUNCTION_COUNT + 1):
+            entities.append(
+                BusproPanelSettingSelect(
+                    settings,
+                    address,
+                    granite.function_shortcut_field(number),
+                    f"Function shortcut {number}",
+                    FUNCTION_OPTIONS,
+                    device_info,
+                    module,
+                )
+            )
+    return entities
 
 
 def _dimmer_curve_selects(module, hass, config_entry):

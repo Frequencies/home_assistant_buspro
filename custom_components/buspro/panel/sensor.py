@@ -9,7 +9,7 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.const import EntityCategory
 
 from ..helpers.entity import parse_device_address
-from . import panel_definitions, panel_settings_definitions
+from . import granite_settings_definitions, panel_definitions, panel_settings_definitions
 from ..pybuspro.devices.panel import BUTTON_MODES
 from ..const import DOMAIN
 from ..helpers.actions import decode_action
@@ -30,6 +30,78 @@ def panel_button_entities(module, hass, config_entry):
                 )
             )
     return entities
+
+
+# (name, property, device class, unit, category)
+GRANITE_SENSORS = (
+    ("Humidity", "humidity", "humidity", "%", None),
+    ("Supply voltage", "voltage", "voltage", "V", EntityCategory.DIAGNOSTIC),
+)
+
+
+def granite_sensor_entities(module, hass, config_entry):
+    entities = []
+    for address, (_spec, device_info) in granite_settings_definitions(
+        hass, config_entry
+    ).items():
+        settings = module.get_granite_settings(parse_device_address(address))
+        for name, attribute, device_class, unit, category in GRANITE_SENSORS:
+            entities.append(
+                BusproGraniteSensor(
+                    settings, address, name, attribute, device_class, unit,
+                    category, device_info, module,
+                )
+            )
+    return entities
+
+
+class BusproGraniteSensor(SensorEntity):
+    """A value the Granite panel measures (humidity, supply voltage)."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_state_class = "measurement"
+
+    def __init__(
+        self, settings, address, name, attribute, device_class, unit, category,
+        device_info, module,
+    ):
+        self._settings = settings
+        self._attribute = attribute
+        self._module = module
+        self._device_update_cb = None
+        self._attr_name = name
+        self._attr_device_class = device_class
+        self._attr_native_unit_of_measurement = unit
+        self._attr_entity_category = category
+        self._attr_unique_id = f"buspro-{address}-granite-{attribute}"
+        self._attr_device_info = device_info
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+
+        async def _updated(_device):
+            self.async_write_ha_state()
+
+        self._device_update_cb = _updated
+        self._settings.register_device_updated_cb(_updated)
+
+    async def async_will_remove_from_hass(self):
+        if self._device_update_cb is not None:
+            self._settings.unregister_device_updated_cb(self._device_update_cb)
+            self._device_update_cb = None
+        await super().async_will_remove_from_hass()
+
+    @property
+    def available(self):
+        return (
+            bool(self._module.connected)
+            and getattr(self._settings, self._attribute) is not None
+        )
+
+    @property
+    def native_value(self):
+        return getattr(self._settings, self._attribute)
 
 
 class BusproPanelButtonSensor(SensorEntity):
@@ -159,4 +231,5 @@ def panel_sensors(hass, module, config_entry):
             )
         )
     entities.extend(panel_button_entities(module, hass, config_entry))
+    entities.extend(granite_sensor_entities(module, hass, config_entry))
     return entities

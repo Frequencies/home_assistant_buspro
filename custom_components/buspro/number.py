@@ -16,7 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import DATA_BUSPRO_CONFIG
 from .dimmer import dimmer_settings_definitions
 from .helpers.entity import parse_device_address
-from .panel import panel_settings_definitions
+from .panel import granite_settings_definitions, panel_settings_definitions
 from .helpers.sensor_settings import sensor_settings_definitions
 from .pybuspro.devices.dimmer import (
     fail_level_field,
@@ -25,6 +25,7 @@ from .pybuspro.devices.dimmer import (
     max_dimming_field,
     power_on_level_field,
 )
+from .pybuspro.devices import granite
 from .pybuspro.devices.panel import (
     BACKLIGHT_BRIGHTNESS,
     BROADCAST_DEVICE,
@@ -109,6 +110,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     module = hass.data[DATA_BUSPRO_CONFIG]["entry_modules"][config_entry.entry_id]
     entities = _sensor_settings_entities(module, hass, config_entry)
     entities.extend(_panel_settings_entities(module, hass, config_entry))
+    entities.extend(_granite_settings_entities(module, hass, config_entry))
     entities.extend(_dimmer_settings_entities(module, hass, config_entry))
     async_add_entities(entities)
 
@@ -122,6 +124,54 @@ def _panel_settings_entities(module, hass, config_entry):
             parse_device_address(address), button_count=spec["button_count"]
         )
         for field, name, (minimum, maximum), unit, step in PANEL_NUMBERS:
+            entities.append(
+                BusproPanelSettingNumber(
+                    settings,
+                    address,
+                    field,
+                    name,
+                    minimum,
+                    maximum,
+                    unit,
+                    device_info,
+                    module,
+                    step,
+                )
+            )
+    return entities
+
+
+# Granite panels; ranges as shown by HDL Buspro Setup Tool.
+GRANITE_NUMBERS = (
+    (granite.ON_BRIGHTNESS, "Indicator brightness (on)", (0, 100), PERCENTAGE, 1),
+    (granite.ECO_DELAY, "Eco mode delay", granite.ECO_DELAY_RANGE, UnitOfTime.SECONDS, 1),
+    (granite.PROXIMITY_SENSITIVITY, "Proximity sensitivity", (0, 100), PERCENTAGE, 1),
+    (
+        granite.BROADCAST_COMPENSATION,
+        "Temperature compensation",
+        granite.TEMPERATURE_COMPENSATION_RANGE,
+        "°C",
+        1,
+    ),
+    (
+        granite.HUMIDITY_COMPENSATION,
+        "Humidity compensation",
+        granite.HUMIDITY_COMPENSATION_RANGE,
+        PERCENTAGE,
+        1,
+    ),
+    (granite.BROADCAST_SUBNET, "Temperature broadcast subnet", (0, 254), None, 1),
+    (granite.BROADCAST_DEVICE, "Temperature broadcast device", (0, 254), None, 1),
+)
+
+
+def _granite_settings_entities(module, hass, config_entry):
+    entities = []
+    for address, (_spec, device_info) in granite_settings_definitions(
+        hass, config_entry
+    ).items():
+        settings = module.get_granite_settings(parse_device_address(address))
+        for field, name, (minimum, maximum), unit, step in GRANITE_NUMBERS:
             entities.append(
                 BusproPanelSettingNumber(
                     settings,

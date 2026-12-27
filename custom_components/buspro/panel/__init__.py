@@ -11,6 +11,11 @@ def panel_settings_definitions(hass, config_entry):
     return settings_definitions(hass, config_entry, "panel_settings")
 
 
+def granite_settings_definitions(hass, config_entry):
+    """Return ``{address: (granite_settings_spec, device_info)}`` for Granite panels."""
+    return settings_definitions(hass, config_entry, "granite_settings")
+
+
 def panel_definitions(hass, config_entry):
     """Return supported panel addresses and their entity metadata."""
     panels = {}

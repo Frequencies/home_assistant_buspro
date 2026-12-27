@@ -5,6 +5,37 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.11.0] - 2026-12-27
+
+### Added
+
+- **Granite Display Panel settings for the HDL-MPTL4C.48**, decoded from an
+  HDL Buspro Setup Tool capture (Basic information tab) and shown as
+  configuration entities on the device. Granite panels use a parameter
+  protocol (`0x2F02`..`0x2F05`) instead of the TILE.48 blocks:
+  - numbers: indicator brightness (on), eco mode delay, proximity
+    sensitivity, temperature compensation (-8..+8 °C), humidity compensation
+    (-10..+10 %RH), temperature broadcast subnet / device;
+  - switches: eco mode, proximity sensing, temperature broadcast, display of
+    humidity and of the indoor temperature, broadcast voltage, screensaver
+    password and universal password, the seven page enables (scene,
+    lighting, shading, music, HVAC, floor heating, fresh air) and the three
+    scene shortcut enables;
+  - select: display language (Simplified / Traditional Chinese, lower and
+    capital case English, Russian, French, Italian, Serbian, Spanish, Czech,
+    Ukrainian, Turkish), temperature display accuracy (0.5 °C / 1 °C) and the four
+    function shortcuts of the Page setting Overview tab;
+  - sensors: humidity (polled every minute, the panel does not broadcast it)
+    and the supply voltage (diagnostic);
+  - text: the four digit screensaver password (hidden in the UI, but stored
+    as the entity state).
+  Values are read at startup and re-read after every confirmed write,
+  including writes made by the Setup Tool. Not supported yet: the source type
+  and bus address of the environment rows, the other environment rows
+  (outdoor temperature, TVOC, CO2, PM2.5), the date and time display, the
+  lighting and floor heating targets, the scene shortcut scenes and the Sleep
+  group.
+
 ## [3.10.1] - 2026-12-27
 
 ### Fixed

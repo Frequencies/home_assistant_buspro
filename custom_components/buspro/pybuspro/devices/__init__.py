@@ -4,6 +4,7 @@ from .device import Device
 from .dimmer import DimmerDiagnostics, DimmerSettings
 from .cover import Cover
 from .light import Light
+from .granite import GraniteSettings
 from .panel import PanelSettings
 from .relay import RelayModule
 from .scene import Scene
