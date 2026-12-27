@@ -177,6 +177,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                 device_address,
                 address,
                 device_info,
+                settings_lookup=module.find_panel_settings,
             )
         )
     entities.extend(panel_button_entities(module, hass, config_entry))

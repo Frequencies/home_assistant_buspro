@@ -470,6 +470,25 @@ class PanelSettings(Device):
             return None
         return MODE_TARGET_LIMITS.get(mode, DEFAULT_TARGET_LIMIT)
 
+    def buttons_for_target(self, subnet, device, channel):
+        """Buttons whose single-channel targets include this output channel.
+
+        Returns ``[(button, action or None), ...]`` from the targets read so
+        far; the level is not compared because toggling modes send both ON
+        and OFF for one target.
+        """
+        matches = []
+        for button, targets in sorted(self._button_targets.items()):
+            for target in targets:
+                if (
+                    target["type"] == TARGET_TYPE_SINGLE_CHANNEL
+                    and target["subnet"] == subnet
+                    and target["device"] == device
+                    and target["channel"] == channel
+                ):
+                    matches.append((button, target.get("action")))
+        return matches
+
     def button_targets(self, button):
         """Decoded targets of ``button``; None until they have been read."""
         return self._button_targets.get(button)

@@ -614,6 +614,22 @@ class PanelTargetWriteTest(unittest.IsolatedAsyncioTestCase):
         self.writes.clear()
         self.sent_codes.clear()
 
+    async def test_buttons_for_target(self):
+        await self._setup(
+            0x11,
+            {1: _entry(2, 5, 4), 2: _entry(2, 5, 6), 50: _entry(2, 5, 5)},
+        )
+        s = self.settings
+        self.assertEqual(s.buttons_for_target(2, 5, 4), [(1, "short_press")])
+        self.assertEqual(s.buttons_for_target(2, 5, 5), [(1, "long_press")])
+        self.assertEqual(s.buttons_for_target(2, 6, 4), [])
+        self.assertEqual(s.buttons_for_target(2, 5, 9), [])
+        # The same output used by two buttons is reported for both.
+        s._button_targets[2] = [
+            {"type": 0x59, "subnet": 2, "device": 5, "channel": 4, "index": 1}
+        ]
+        self.assertEqual(s.buttons_for_target(2, 5, 4), [(1, "short_press"), (2, None)])
+
     async def test_add_second_action_target_matches_capture(self):
         # Short / Long Press with channel 4 as the first action.
         await self._setup(0x11, {1: _entry(2, 5, 4)})

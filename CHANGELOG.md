@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0-beta.3] - 2026-12-27
+
+### Added
+
+- **A panel's Action event and Last action sensor now say which button caused
+  a channel command.** The command's target (module, channel) is matched with
+  the targets read from the panel: `button` and `button_name` are added to the
+  attributes, plus `button_action` (e.g. `long_press`) in the two-action
+  modes. When several buttons control the same output only `buttons` (the
+  list) is set. The sensor's state text is unchanged. Panels without settings
+  support, and buttons whose targets have not been read yet, report nothing
+  extra.
+
 ## [3.8.0-beta.2] - 2026-12-27
 
 ### Fixed

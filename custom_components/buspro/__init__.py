@@ -538,6 +538,10 @@ class BusproModule:
             )
         return self._panel_settings[key]
 
+    def find_panel_settings(self, device_address):
+        """The panel settings object for an address, or None if it has none."""
+        return self._panel_settings.get(tuple(device_address))
+
     def get_logic_controller(self, device_address):
         """Return shared diagnostics for a physical logic controller."""
         from .pybuspro.devices import LogicControllerDiagnostics

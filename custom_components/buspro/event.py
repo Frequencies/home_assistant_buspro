@@ -58,7 +58,31 @@ def _channel_entity(hass, target_address, channel):
     }
 
 
-def _decode_action(telegram, hass=None):
+def _button_attributes(panel_settings, target_address, channel):
+    """Which panel button(s) own the target a command went to.
+
+    ``button`` / ``button_name`` / ``button_action`` are set only when exactly
+    one button matches; ``buttons`` lists every match otherwise.
+    """
+    if panel_settings is None or len(target_address) != 2:
+        return {}
+    matches = panel_settings.buttons_for_target(*target_address, channel)
+    buttons = sorted({button for button, _action in matches})
+    if not buttons:
+        return {}
+    if len(buttons) > 1:
+        return {"buttons": buttons}
+    attributes = {"button": buttons[0]}
+    name = panel_settings.button_name(buttons[0])
+    if name:
+        attributes["button_name"] = name
+    actions = {action for _button, action in matches if action}
+    if len(actions) == 1:
+        attributes["button_action"] = actions.pop()
+    return attributes
+
+
+def _decode_action(telegram, hass=None, panel_settings=None):
     """Decode a panel command into an event type and readable attributes."""
     payload = list(telegram.payload or ())
     target_address = tuple(telegram.target_address or ())
@@ -109,6 +133,7 @@ def _decode_action(telegram, hass=None):
         if channel_entity is not None:
             attributes["target_entity"] = channel_entity["entity_id"]
             attributes["target_entity_name"] = channel_entity["name"]
+        attributes.update(_button_attributes(panel_settings, target_address, channel))
         return event_type, attributes
 
     if telegram.operate_code == OperateCode.SceneControl:
@@ -177,6 +202,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                 device_address,
                 address,
                 device_info,
+                settings_lookup=module.find_panel_settings,
             )
         )
 
@@ -364,10 +390,13 @@ class BusproPanelActionEvent(EventEntity):
     _attr_name = "Action"
     _attr_should_poll = False
 
-    def __init__(self, hass, buspro, device_address, address, device_info):
+    def __init__(
+        self, hass, buspro, device_address, address, device_info, settings_lookup=None
+    ):
         self._hass = hass
         self._buspro = buspro
         self._device_address = device_address
+        self._settings_lookup = settings_lookup
         self._telegram_cb = self._handle_telegram
         self._attr_unique_id = f"{DOMAIN}-{address}-action"
         self._attr_device_info = device_info
@@ -390,7 +419,13 @@ class BusproPanelActionEvent(EventEntity):
         if tuple(telegram.source_address or ()) != self._device_address:
             return
 
-        decoded = _decode_action(telegram, self._hass)
+        decoded = _decode_action(
+            telegram,
+            self._hass,
+            self._settings_lookup(self._device_address)
+            if self._settings_lookup
+            else None,
+        )
         if decoded is None:
             return
         event_type, attributes = decoded
@@ -405,10 +440,13 @@ class BusproPanelLastActionSensor(SensorEntity):
     _attr_name = "Last action"
     _attr_should_poll = False
 
-    def __init__(self, hass, buspro, device_address, address, device_info):
+    def __init__(
+        self, hass, buspro, device_address, address, device_info, settings_lookup=None
+    ):
         self._hass = hass
         self._buspro = buspro
         self._device_address = device_address
+        self._settings_lookup = settings_lookup
         self._telegram_cb = self._handle_telegram
         self._attr_unique_id = f"{DOMAIN}-{address}-last-action"
         self._attr_device_info = device_info
@@ -430,7 +468,13 @@ class BusproPanelLastActionSensor(SensorEntity):
     def _handle_telegram(self, telegram):
         if tuple(telegram.source_address or ()) != self._device_address:
             return
-        decoded = _decode_action(telegram, self._hass)
+        decoded = _decode_action(
+            telegram,
+            self._hass,
+            self._settings_lookup(self._device_address)
+            if self._settings_lookup
+            else None,
+        )
         if decoded is None:
             return
         event_type, attributes = decoded
