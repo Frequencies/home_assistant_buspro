@@ -521,14 +521,14 @@ class BusproModule:
             )
         return self._dimmer_diagnostics[key]
 
-    def get_dimmer_settings(self, device_address, channel_count):
+    def get_dimmer_settings(self, device_address, channel_count, blocks=None):
         """Return the shared per-channel configuration of a dimmer."""
         from .pybuspro.devices import DimmerSettings
 
         key = tuple(device_address)
         if key not in self._dimmer_settings:
             self._dimmer_settings[key] = DimmerSettings(
-                self.hdl, key, channel_count
+                self.hdl, key, channel_count, blocks
             )
             diagnostics = self._dimmer_diagnostics.get(key)
             if diagnostics is not None:

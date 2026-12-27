@@ -19,9 +19,11 @@ from .helpers.entity import parse_device_address
 from .helpers.panel_settings import panel_settings_definitions
 from .helpers.sensor_settings import sensor_settings_definitions
 from .pybuspro.devices.dimmer_settings import (
+    fail_level_field,
     high_limit_field,
     low_limit_field,
     max_dimming_field,
+    power_on_level_field,
 )
 from .pybuspro.devices.panel_settings import (
     BACKLIGHT_BRIGHTNESS,
@@ -137,33 +139,47 @@ def _panel_settings_entities(module, hass, config_entry):
     return entities
 
 
+# block -> (field name builder, label)
+DIMMER_NUMBERS = (
+    ("low", low_limit_field, "low limit"),
+    ("high", high_limit_field, "high limit"),
+    ("max", max_dimming_field, "max dimming"),
+    ("fail", fail_level_field, "fail level"),
+    ("power_on", power_on_level_field, "power on level"),
+)
+
+# Modules with more channels than this (DALI) get their per-channel entities
+# disabled; enable the channels in use from the entity registry.
+DIMMER_ENABLED_CHANNELS = 8
+
+
 def _dimmer_settings_entities(module, hass, config_entry):
     entities = []
-    for address, (channel_count, device_info) in dimmer_settings_definitions(
+    for address, (blocks, channel_count, device_info) in dimmer_settings_definitions(
         hass, config_entry
     ).items():
         settings = module.get_dimmer_settings(
-            parse_device_address(address), channel_count
+            parse_device_address(address), channel_count, blocks
         )
         for channel in range(1, channel_count + 1):
-            for field, name in (
-                (low_limit_field(channel), "low limit"),
-                (high_limit_field(channel), "high limit"),
-                (max_dimming_field(channel), "max dimming"),
-            ):
-                entities.append(
-                    BusproDimmerSettingNumber(
-                        settings,
-                        address,
-                        field,
-                        f"Channel {channel} {name}",
-                        0,
-                        100,
-                        PERCENTAGE,
-                        device_info,
-                        module,
-                    )
+            for block, field_for, label in DIMMER_NUMBERS:
+                if block not in blocks:
+                    continue
+                entity = BusproDimmerSettingNumber(
+                    settings,
+                    address,
+                    field_for(channel),
+                    f"Channel {channel} {label}",
+                    0,
+                    100,
+                    PERCENTAGE,
+                    device_info,
+                    module,
                 )
+                entity._attr_entity_registry_enabled_default = (
+                    channel_count <= DIMMER_ENABLED_CHANNELS
+                )
+                entities.append(entity)
     return entities
 
 

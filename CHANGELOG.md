@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Values are read at startup and re-read after every confirmed write,
   including writes made by the Setup Tool. The function type (Lighting /
   Switching) is not supported yet.
+- **Dimmer channel settings for the SB-DN-DALI64**, decoded from Setup Tool
+  captures: per-channel low limit, high limit, fail level and power-on level
+  (0-100 %) as numbers. The module has no max dimming or curve. It answers a
+  write after about 1.5 s with an "accepted" reply and announces completion
+  later, which HDL Studio reports as a time out although the value is stored.
+  Its 256 entities are disabled by default; enable the channels you use.
 
 ### Changed
 

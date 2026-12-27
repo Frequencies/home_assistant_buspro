@@ -46,7 +46,7 @@ DIMMER_MODELS = {
         "dimmer_diagnostics": True,
         # Per-channel low / high limit, max dimming and dimming curve,
         # decoded from Setup Tool captures (pybuspro/devices/dimmer_settings.py).
-        "dimmer_settings": True,
+        "dimmer_settings": ("low", "high", "max", "curve"),
     },
     "HDL-MRDA0610.433": {
         "device_type": DEVICE_TYPE_DIMMER,
@@ -59,5 +59,7 @@ DIMMER_MODELS = {
     "SB-DN-DALI64": {
         "device_type": DEVICE_TYPE_DIMMER,
         "channels": 64,
+        # Decoded from Setup Tool captures of an SB-DN-DALI64.
+        "dimmer_settings": ("low", "high", "fail", "power_on"),
     },
 }

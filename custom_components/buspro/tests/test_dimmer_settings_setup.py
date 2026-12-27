@@ -87,8 +87,8 @@ class DimmerSettingsSetupTest(unittest.TestCase):
         self.settings = {}
         self.module = MagicMock(connected=True)
 
-        def _get(address, channel_count):
-            settings = MagicMock(channel_count=channel_count)
+        def _get(address, channel_count, blocks=None):
+            settings = MagicMock(channel_count=channel_count, blocks=blocks)
             settings.loaded.return_value = True
             settings.write = AsyncMock(return_value=True)
             self.settings[address] = settings
@@ -134,9 +134,24 @@ class DimmerSettingsSetupTest(unittest.TestCase):
         ]
         numbers = self._entities(devices, "number")
         selects = self._entities(devices, "select")
-        self.assertEqual(len(numbers), 18)
+        # 2.9: 6 channels x (low, high, max) numbers and a curve select;
+        # DALI: 64 channels x (low, high, fail, power on) numbers, no select.
+        self.assertEqual(len(numbers), 6 * 3 + 64 * 4)
         self.assertEqual(len(selects), 6)
-        self.assertEqual(len(self.settings), 1)
+        self.assertEqual(len(self.settings), 2)
+        self.assertEqual(self.settings[(2, 1)].blocks, ("low", "high", "fail", "power_on"))
+        self.assertEqual(self.settings[(2, 9)].blocks, ("low", "high", "max", "curve"))
+        self.assertIn("buspro-2.1-settings-fail_level_64", numbers)
+        self.assertIn("buspro-2.1-settings-power_on_level_2", numbers)
+        self.assertNotIn("buspro-2.1-settings-max_dimming_1", numbers)
+        self.assertNotIn("buspro-2.1-settings-dimming_curve_1", selects)
+        # DALI channels are opt-in, the 6-channel dimmer's are on.
+        self.assertFalse(
+            numbers["buspro-2.1-settings-low_limit_1"]._attr_entity_registry_enabled_default
+        )
+        self.assertTrue(
+            numbers["buspro-2.9-settings-low_limit_1"]._attr_entity_registry_enabled_default
+        )
         self.assertIn("buspro-2.9-settings-low_limit_1", numbers)
         self.assertIn("buspro-2.9-settings-high_limit_6", numbers)
         self.assertIn("buspro-2.9-settings-max_dimming_3", numbers)
@@ -150,12 +165,12 @@ class DimmerSettingsSetupTest(unittest.TestCase):
             (number._attr_native_min_value, number._attr_native_max_value), (0, 100)
         )
         asyncio.run(number.async_set_native_value(15.0))
-        (settings,) = self.settings.values()
+        settings = self.settings[(2, 9)]
         settings.write.assert_awaited_once_with("low_limit_2", 15)
 
     def test_number_reports_unconfirmed_write(self):
         numbers = self._entities([_device("2.9", "HDL-MDLED0605.432")], "number")
-        (settings,) = self.settings.values()
+        settings = self.settings[(2, 9)]
         settings.write.return_value = False
         with self.assertRaises(_HomeAssistantError) as raised:
             asyncio.run(
@@ -169,7 +184,7 @@ class DimmerSettingsSetupTest(unittest.TestCase):
         self.assertEqual(
             select._attr_options, ["Curve 1.0", "Curve 1.5", "Curve 2.0", "Curve 3.0"]
         )
-        (settings,) = self.settings.values()
+        settings = self.settings[(2, 9)]
         settings.value.return_value = 2
         self.assertEqual(select.current_option, "Curve 2.0")
         asyncio.run(select.async_select_option("Curve 3.0"))

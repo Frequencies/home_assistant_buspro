@@ -271,7 +271,13 @@ def _dimmer_diagnostic_entities(hass, module, config_entry):
     """Create read-only configuration diagnostics for supported dimmers."""
     entities = []
     # Dimmers with editable settings expose the limits as numbers instead.
-    configurable = dimmer_settings_definitions(hass, config_entry)
+    configurable = {
+        address
+        for address, (blocks, _channels, _info) in dimmer_settings_definitions(
+            hass, config_entry
+        ).items()
+        if "low" in blocks
+    }
     for address, (channel_count, device_info) in dimmer_diagnostic_definitions(
         hass, config_entry
     ).items():

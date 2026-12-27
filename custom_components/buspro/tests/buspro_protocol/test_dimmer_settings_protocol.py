@@ -13,13 +13,16 @@ sys.path.insert(0, str(Path(__file__).parents[2]))
 
 from pybuspro.core.telegram import Telegram  # noqa: E402
 from pybuspro.devices.dimmer import DimmerDiagnostics  # noqa: E402
+from pybuspro.devices import dimmer_settings as dimmer_settings_module  # noqa: E402
 from pybuspro.devices.dimmer_settings import (  # noqa: E402
     CURVES,
     DimmerSettings,
     dimming_curve_field,
+    fail_level_field,
     high_limit_field,
     low_limit_field,
     max_dimming_field,
+    power_on_level_field,
 )
 from pybuspro.helpers.enums import OperateCode  # noqa: E402
 
@@ -251,6 +254,123 @@ class DimmerSettingsTest(unittest.IsolatedAsyncioTestCase):
             list(CURVES.values()),
             ["Curve 1.0", "Curve 1.5", "Curve 2.0", "Curve 3.0"],
         )
+
+
+# SB-DN-DALI64 (2.1, 64 channels), replies to the Setup Tool's "Read".
+DALI = (2, 1)
+DALI_LOW = [0] + [0x38] * 26 + [0] * 38
+DALI_HIGH = [1] + [0x64] * 64
+DALI_FAIL = [3] + [0] * 64
+DALI_POWER_ON = [4] + [0] * 64
+
+
+class DaliSettingsTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.bus = _Bus()
+        self.settings = DimmerSettings(
+            self.bus, DALI, 64, ("low", "high", "fail", "power_on")
+        )
+        self.addCleanup(self.settings.close)
+        for payload in (DALI_LOW, DALI_HIGH, DALI_FAIL, DALI_POWER_ON):
+            self._feed(OperateCode.ReadLimitOfEveryChannelResponse, payload)
+
+    def _feed(self, code, payload):
+        self.settings._telegram_received_cb(_telegram(code, payload, DALI))
+
+    def _sent(self):
+        return [
+            (t.operate_code, list(t.payload))
+            for t in self.bus.network_interface.telegrams
+        ]
+
+    async def test_all_four_limit_blocks_are_decoded(self):
+        s = self.settings
+        self.assertEqual(s.value(low_limit_field(1)), 56)
+        self.assertEqual(s.value(low_limit_field(26)), 56)
+        self.assertEqual(s.value(low_limit_field(27)), 0)
+        self.assertEqual(s.value(high_limit_field(64)), 100)
+        self.assertEqual(s.value(fail_level_field(2)), 0)
+        self.assertEqual(s.value(power_on_level_field(2)), 0)
+        # DALI has no max dimming / curve block.
+        self.assertFalse(s.loaded(max_dimming_field(1)))
+        self.assertFalse(s.loaded(dimming_curve_field(1)))
+        with self.assertRaises(RuntimeError):
+            s.build_write_payload(max_dimming_field(1), 50)
+
+    async def test_write_payloads_match_setup_tool(self):
+        build = self.settings.build_write_payload
+        # Capture: channel 2 high limit 90, fail level 30, power on 40.
+        high = build(high_limit_field(2), 90)
+        self.assertEqual(high, [1, 100, 90] + [100] * 62)
+        self.assertEqual(build(fail_level_field(2), 30), [3, 0, 30] + [0] * 62)
+        self.assertEqual(build(power_on_level_field(2), 40), [4, 0, 40] + [0] * 62)
+        self.assertEqual(
+            build(low_limit_field(1), 0), [0, 0] + [0x38] * 25 + [0] * 38
+        )
+
+    async def test_reads_only_the_blocks_it_has(self):
+        original = dimmer_settings_module._READ_SPACING_SECONDS
+        dimmer_settings_module._READ_SPACING_SECONDS = 0
+        self.addCleanup(
+            setattr, dimmer_settings_module, "_READ_SPACING_SECONDS", original
+        )
+        await self.settings.read()
+        self.assertEqual(
+            self._sent(), [(OperateCode.ReadLimitOfEveryChannel, [t]) for t in (0, 1, 3, 4)]
+        )
+
+    async def test_accepted_ack_completes_a_pending_write(self):
+        async def _ack():
+            await asyncio.sleep(0)
+            self._feed(OperateCode.WriteLimitOfEveryChannelResponse, [0xF8])
+
+        ack = asyncio.ensure_future(_ack())
+        self.assertTrue(await self.settings.write(fail_level_field(2), 30))
+        await ack
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        self.assertEqual(self.settings.value(fail_level_field(2)), 30)
+        self.assertEqual(
+            self._sent(),
+            [
+                (OperateCode.WriteLimitOfEveryChannel, [3, 0, 30] + [0] * 62),
+                (OperateCode.ReadLimitOfEveryChannel, [3]),
+            ],
+        )
+
+    async def test_completion_notice_rereads_its_block(self):
+        # The module announces with F019 [type] once the ballasts are done.
+        self._feed(OperateCode.WriteLimitOfEveryChannelResponse, [4])
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        self.assertEqual(self._sent(), [(OperateCode.ReadLimitOfEveryChannel, [4])])
+
+    async def test_foreign_accepted_acks_are_debounced_into_one_reread(self):
+        original = dimmer_settings_module._REREAD_DELAY_SECONDS
+        original_spacing = dimmer_settings_module._READ_SPACING_SECONDS
+        dimmer_settings_module._REREAD_DELAY_SECONDS = 0.02
+        dimmer_settings_module._READ_SPACING_SECONDS = 0
+        self.addCleanup(setattr, dimmer_settings_module, "_REREAD_DELAY_SECONDS", original)
+        self.addCleanup(
+            setattr, dimmer_settings_module, "_READ_SPACING_SECONDS", original_spacing
+        )
+        # HDL Studio repeats each write five times; every one is acknowledged.
+        for _ in range(5):
+            self._feed(OperateCode.WriteLimitOfEveryChannelResponse, [0xF8])
+        await asyncio.sleep(0.01)
+        self.assertEqual(self._sent(), [])
+        await asyncio.sleep(0.1)
+        self.assertEqual(
+            self._sent(),
+            [(OperateCode.ReadLimitOfEveryChannel, [t]) for t in (0, 1, 3, 4)],
+        )
+
+    async def test_no_reply_times_out(self):
+        original = dimmer_settings_module._WRITE_TIMEOUT_SECONDS
+        dimmer_settings_module._WRITE_TIMEOUT_SECONDS = 0.01
+        self.addCleanup(setattr, dimmer_settings_module, "_WRITE_TIMEOUT_SECONDS", original)
+        self.assertFalse(await self.settings.write(power_on_level_field(2), 40))
+        self.assertEqual(self.settings.value(power_on_level_field(2)), 0)
 
 
 class DimmerDiagnosticsLimitsTest(unittest.IsolatedAsyncioTestCase):

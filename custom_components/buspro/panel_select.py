@@ -87,11 +87,13 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
 def _dimmer_curve_selects(module, hass, config_entry):
     entities = []
     curve_options = {label: code for code, label in CURVES.items()}
-    for address, (channel_count, device_info) in dimmer_settings_definitions(
+    for address, (blocks, channel_count, device_info) in dimmer_settings_definitions(
         hass, config_entry
     ).items():
+        if "curve" not in blocks:
+            continue
         settings = module.get_dimmer_settings(
-            parse_device_address(address), channel_count
+            parse_device_address(address), channel_count, blocks
         )
         for channel in range(1, channel_count + 1):
             entities.append(
