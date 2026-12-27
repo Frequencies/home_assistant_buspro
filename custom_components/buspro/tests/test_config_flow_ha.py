@@ -9,6 +9,7 @@ ensure_homeassistant_stubs()
 from homeassistant.const import CONF_ADDRESS, CONF_MODEL, CONF_NAME
 
 from custom_components.buspro import config_flow as cf
+from custom_components.buspro.flow import options as options_flow
 from custom_components.buspro.const import (
     CONF_DEVICE_TYPE,
     CONF_HOST,
@@ -72,16 +73,23 @@ class _FakeHass:
 
 class ConfigFlowTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.orig_validate = cf._async_validate_connectivity
+        self.orig_validate = cf.async_validate_connectivity
 
     async def asyncTearDown(self):
-        cf._async_validate_connectivity = self.orig_validate
+        self._set_validate(self.orig_validate)
+
+    @staticmethod
+    def _set_validate(func):
+        # The config flow and the options flow each look the helper up in
+        # their own module.
+        cf.async_validate_connectivity = func
+        options_flow.async_validate_connectivity = func
 
     async def test_user_step_success_creates_entry(self):
         async def ok_validate(hass, data, probe_socket=True):
             return None
 
-        cf._async_validate_connectivity = ok_validate
+        self._set_validate(ok_validate)
         flow = cf.ConfigFlow()
         flow.hass = _FakeHass()
 
@@ -95,7 +103,7 @@ class ConfigFlowTests(unittest.IsolatedAsyncioTestCase):
         async def bad_validate(hass, data, probe_socket=True):
             raise cf.InvalidHost()
 
-        cf._async_validate_connectivity = bad_validate
+        self._set_validate(bad_validate)
         flow = cf.ConfigFlow()
         flow.hass = _FakeHass()
 
@@ -184,7 +192,7 @@ class ConfigFlowTests(unittest.IsolatedAsyncioTestCase):
         async def ok_validate(hass, data, probe_socket=True):
             return None
 
-        cf._async_validate_connectivity = ok_validate
+        self._set_validate(ok_validate)
         entry = _FakeEntry(data={CONF_HOST: '1.1.1.1', CONF_PORT: 6000})
         flow = cf.BusproOptionsFlow(entry)
         flow.hass = _FakeHass()
@@ -206,7 +214,7 @@ class ConfigFlowTests(unittest.IsolatedAsyncioTestCase):
         async def ok_validate(hass, data, probe_socket=True):
             return None
 
-        cf._async_validate_connectivity = ok_validate
+        self._set_validate(ok_validate)
         hass = _FakeHass()
         entry = _FakeEntry(
             entry_id='entry-1',

@@ -6,7 +6,7 @@ from tests.bootstrap import ensure_homeassistant_stubs
 
 ensure_homeassistant_stubs()
 
-from custom_components.buspro import config_flow as cf
+from custom_components.buspro.flow import helpers as fh
 from custom_components.buspro.bus_scanner import DiscoveredDevice
 
 
@@ -24,20 +24,20 @@ def _device(channel_count, dimmer_evidence):
 
 class ScanMappingTest(unittest.TestCase):
     def test_regular_dimmer_stays_dimmer(self):
-        self.assertEqual(cf._infer_device_type(_device(4, True)), "dimmer")
+        self.assertEqual(fh.infer_device_type(_device(4, True)), "dimmer")
 
     def test_relay_stays_relay(self):
-        self.assertEqual(cf._infer_device_type(_device(12, False)), "relay")
+        self.assertEqual(fh.infer_device_type(_device(12, False)), "relay")
 
     def test_twelve_channels_with_dimmer_levels_is_mixed_output(self):
         dev = _device(12, True)
-        device_type = cf._infer_device_type(dev)
+        device_type = fh.infer_device_type(dev)
         self.assertEqual(device_type, "mixed_output")
-        self.assertEqual(cf._pick_model(device_type, 12), "HDL-MHIOU.432")
+        self.assertEqual(fh.pick_model(device_type, 12), "HDL-MHIOU.432")
 
     def test_mixed_output_scan_record_routes_channels_per_platform(self):
         dev = _device(12, True)
-        record = cf._build_managed_device(
+        record = fh.build_managed_device(
             dev, "mixed_output", "HDL-MHIOU.432", "Mixed"
         )
         types = {c["number"]: c["device_type"] for c in record["channels"]}
@@ -51,8 +51,8 @@ class ScanMappingTest(unittest.TestCase):
 
 class ChannelTypeHintTest(unittest.TestCase):
     def test_mhiou_hint_groups_ranges_with_localized_labels(self):
-        types = cf.DEVICE_CATALOG["HDL-MHIOU.432"]["channel_types"]
-        hint = cf._channel_type_hint(
+        types = fh.DEVICE_CATALOG["HDL-MHIOU.432"]["channel_types"]
+        hint = fh.channel_type_hint(
             {"component.buspro.selector.device_type.options.dimmer": "Variateur"},
             list(range(1, 13)),
             types,
@@ -60,7 +60,7 @@ class ChannelTypeHintTest(unittest.TestCase):
         self.assertEqual(hint, "1-2: Variateur; 3-12: Relay")
 
     def test_no_channel_types_gives_empty_hint(self):
-        self.assertEqual(cf._channel_type_hint({}, [1, 2], None), "")
+        self.assertEqual(fh.channel_type_hint({}, [1, 2], None), "")
 
 
 if __name__ == "__main__":
