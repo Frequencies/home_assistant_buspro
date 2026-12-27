@@ -4,15 +4,13 @@
 
 ---
 
-De integratie beheert de gateway en fysieke HDL Buspro-apparaten via de
-Home Assistant-interface. De volledige lijst met modellen, entiteiten en
-services staat in de [Engelse documentatie](../README.md).
-
-> **Belangrijke opmerking**: Voor gedetailleerde configuratie van apparaten, YAML-voorbeelden, beschikbare services en ontwikkelingsgids, raadpleeg de [Engelse documentatie](../README.md). Deze pagina biedt informatie over installatie en initiële configuratie.
+# Met de HDL Buspro-integratie bedient u uw HDL Buspro-systeem vanuit Home Assistant.
 
 ## Installatie
 
 ### HACS (aanbevolen)
+
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Frequencies&repository=home_assistant_buspro&category=integration)
 
 1. Open **HACS > Integraties**.
 2. Open het menu met de drie punten en selecteer **Aangepaste repositories**.
@@ -21,7 +19,7 @@ services staat in de [Engelse documentatie](../README.md).
 4. Zoek **HDL Buspro**, open het en selecteer **Downloaden**.
 5. Start Home Assistant opnieuw wanneer HACS daarom vraagt.
 
-Latere versies kunnen via **HACS > Integraties** worden geïnstalleerd. Start
+Latere versies kunt u daarna via **HACS > Integraties** installeren. Start
 Home Assistant na elke update van de integratie opnieuw.
 
 ### Handmatige installatie
@@ -36,176 +34,212 @@ Home Assistant na elke update van de integratie opnieuw.
 ### Gatewayconfiguratie
 1. Open **Instellingen > Apparaten & diensten > Integratie toevoegen** en
    selecteer **HDL Buspro**.
-2. Voer de gatewayhost en UDP-poorten in. De normale poort is `6000`.
-3. Voer een vrij Buspro-adres voor Home Assistant in als `subnet.apparaat`.
-   De standaardwaarde is `200.200`; deze mag niet aan een ander Buspro-apparaat
-   toebehoren.
+2. Voer de gatewayhost en de UDP-poorten in. Poort `6000` is de normale standaardwaarde.
+3. Voer een ongebruikt Buspro-adres voor Home Assistant in, in de vorm `subnet.device`.
+   De standaardwaarde is `200.200`; dit adres mag niet bij een ander Buspro-apparaat horen.
 
 ### Apparaten toevoegen
-Nadat u de gatewayconfiguratie hebt voltooid:
+Nadat de gatewayconfiguratie is voltooid:
 
 1. Open **Instellingen > Apparaten & diensten > HDL Buspro > Configureren**.
-2. Selecteer **Apparaat toevoegen** en kies het type (Relais, Dimmer, Ventilator, Gordijn, enz.).
-3. Selecteer het model (of **Generiek** voor onbekende modellen met aantal kanalen).
-4. Voer Buspro-adres, apparaatnaam en kanaalnamen in (lege namen schakelen kanalen uit).
-5. Selecteer **Opslaan**.
+2. Klik op **Apparaat toevoegen** om een fysieke Buspro-module toe te voegen.
+3. **Selecteer het apparaattype** (Relais, Dimmer, Gordijn, Klimaat, Sensor, enz.).
+4. **Selecteer het exacte model** dat bij uw hardware past.
+5. **Voer het Buspro-adres in** in de vorm `subnet.device` (bijv. `1.5`).
+6. **Voer de apparaatnaam in** (bijv. "Woonkamerverlichting").
+7. **Geef elk kanaal een naam** — laat het veld leeg om een kanaal uit te schakelen.
+8. Klik op **Opslaan**.
 
-Home Assistant groepeert automatisch alle entiteiten onder één apparaatregistervermelding.
+Home Assistant groepeert entiteiten automatisch per fysieke module in het apparaatregister.
 
-**Voor gedetailleerde UI- en YAML-configuratievoorbeelden voor alle apparaattypes, zie [../en/DEVICE_EXAMPLES.md](../en/DEVICE_EXAMPLES.md).**
+**Voor UI- en YAML-configuratievoorbeelden van alle apparaattypen, zie [DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md).**
 
 ### Apparaten bewerken
 
-Open **Configureren > Apparaat bewerken** om een bestaand apparaat te wijzigen.
-U kunt:
+Open **Configureren > Apparaat bewerken** om een bestaand apparaat te wijzigen. U kunt:
 - Het apparaat hernoemen
-- Individuele kanalen hernoemen, inschakelen of uitschakelen
-- Het model wijzigen (kan het aantal kanalen veranderen)
+- Afzonderlijke kanalen hernoemen, inschakelen of uitschakelen
+- Het model wijzigen (dit kan het aantal kanalen veranderen)
 - Het apparaat volledig verwijderen
 
-Via de interface beheerde apparaten ondersteunen volledige bewerking. Legacy
-YAML-apparaten kunnen naamgevingsbesturingselementen van het register
-beschikbaar stellen, maar hun protocolconfiguratie moet nog steeds in YAML
-worden gewijzigd. Start Home Assistant opnieuw na YAML-wijzigingen.
+Via de interface beheerde apparaten kunt u volledig bewerken. Bij verouderde YAML-apparaten zijn de naaminstellingen van het register soms beschikbaar, maar hun protocolconfiguratie moet u nog steeds in YAML wijzigen. Start Home Assistant opnieuw na een YAML-wijziging.
 
-### Voorbeeld: 4-kanaals relaismodule toevoegen
+### Snel voorbeeld: een 4-kanaals relaismodule toevoegen
 
 1. Model: `HDL-MR0410.431` (4 relaiskanalen)
 2. Buspro-adres: `1.10`
-3. Apparaatnaam: "Kamer relais"
-4. Kanaalnamen:
-   - Kanaal 1: "Plafondlicht"
-   - Kanaal 2: "Wandlamp"
-   - Kanaal 3: "" (uitgeschakeld)
-   - Kanaal 4: "Ventilator"
+3. Apparaatnaam: "Kamerrelais"
+4. Kanaalnamen: "Plafondlamp", "Wandlamp", "", "Ventilator"
+5. Klik op **Opslaan**
 
-Na het opslaan maakt Home Assistant:
-- `light.room_relays_ceiling_light`
-- `light.room_relays_wall_lamp`
-- `switch.room_relays_fan`
+Home Assistant maakt één schakelaar per kanaal met een naam: `switch.hdl_buspro_relay_1_10_1`,
+`switch.hdl_buspro_relay_1_10_2` en `switch.hdl_buspro_relay_1_10_4`, met de namen
+"Plafondlamp", "Wandlamp" en "Ventilator". Kanaal 3 heeft geen naam en blijft
+daarom uitgeschakeld. Entiteit-ID's kunt u in Home Assistant hernoemen.
 
-Voor volledige UI- en YAML-voorbeelden voor alle apparaattypen, raadpleeg **[../en/DEVICE_EXAMPLES.md](../en/DEVICE_EXAMPLES.md)**.
+Voor volledige UI- en YAML-voorbeelden van alle apparaattypen, zie **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)**.
 
-## Incompatibele wijzigingen in 2.2.0
+## Configuratieopties
 
-- Adressen, namen, aantallen apparaten en kanaaltoewijzingen zijn niet langer
-  ingebouwd in de integratie. Ze worden opgeslagen in de opties van de
-  configuratie-entry.
-- Het exacte model bepaalt het fysieke aantal kanalen en de gemaakte entiteiten.
-- Een kanaal zonder naam is uitgeschakeld en wordt niet aangemaakt.
-- Het Buspro-adres van Home Assistant wordt standaard gemigreerd naar
-  `200.200`. Dit adres moet vrij zijn op het netwerk.
-- Paneelgebeurtenissen worden nu gedecodeerd als `channel_on`, `channel_off`,
-  `channel_level`, `scene` en universele-schakelaargebeurtenissen.
-- De ingebouwde `Buspro`-constructor vereist nu `client_address`.
+De buspro-integratie ondersteunt zowel **configuratie via de UI** als **YAML-configuratie**:
 
-## Bijwerken
+### Configuratie via de UI
+De eenvoudigste manier om apparaten toe te voegen — zie **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)** voor stapsgewijze voorbeelden van alle apparaattypen.
 
-1. Start Home Assistant opnieuw nadat het component is vervangen.
-2. Open **Instellingen > Apparaten & diensten > HDL Buspro > Configureren**.
-3. Controleer de gateway, UDP-poorten en een vrij Buspro-adres voor Home
-   Assistant.
-4. Selecteer voor elk apparaat het exacte model en controleer de kanaalnamen.
-5. Controleer automatiseringen die paneelgebeurtenissen gebruiken.
-6. Verwijder oude YAML-entiteiten pas of zet ze pas in commentaar nadat de via
-   de interface beheerde vervangers zijn gecontroleerd.
+### YAML-configuratie
+De integratie ondersteunt twee aanvullende YAML-benaderingen:
+- **Entiteitgericht** (verouderd) — afzonderlijke entiteitsbestanden, geordend per domein
+- **Apparaatgericht** (modern) — volledige apparaatdefinities met alle kanalen
 
-Configureer hetzelfde fysieke kanaal niet tegelijk in YAML en via de
-interface. Dit veroorzaakt dubbele entiteiten en protocolabonnementen.
+**Voor volledige YAML-documentatie, voorbeelden en best practices, zie [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md)** (ook beschikbaar in [Беларуская](../be/DUAL_MODE_YAML.md) | [Deutsch](../de/DUAL_MODE_YAML.md) | [Español](../es/DUAL_MODE_YAML.md) | [Français](../fr/DUAL_MODE_YAML.md) | [Italiano](../it/DUAL_MODE_YAML.md) | [Nederlands](DUAL_MODE_YAML.md) | [Norsk](../no/DUAL_MODE_YAML.md) | [Русский](../ru/DUAL_MODE_YAML.md) | [Українська](../uk/DUAL_MODE_YAML.md))
 
-## YAML-configuratie (verouderd)
+<a id="command-confirmation"></a>
 
-YAML-apparaatconfiguratie wordt volledig ondersteund naast gatewaybeheer via
-configuratie-entry. U kunt lampen, gordijnen, schakelaars, ventilators,
-klimaatbeheersing, sensoren en binaire sensoren via YAML definiëren terwijl de
-gateway via de integratieinterface wordt beheerd.
+## Opdrachtbevestiging
 
-**Opmerking**: Nieuwe apparaten moeten de interface **Configureren > Apparaat
-toevoegen** gebruiken in plaats van YAML, omdat deze apparaatgroepering,
-modelsturende mogelijkheden en beheer van kanaaltoestand biedt. YAML wordt
-aanbevolen voor:
-- Apparaten met niet-standaard of verouderde profielen
-- Migratie van oudere Buspro-integraties
-- Complexe automatisering of sensorsjablonen
+Via YAML geconfigureerde apparaten kunnen wachten tot het apparaat elke opdracht bevestigt.
 
-### YAML-syntaxisvoorbeeld
+- **Zonder bevestiging** (standaard): een opdracht wordt één keer verzonden en Home
+  Assistant toont direct de nieuwe status. Lampen en ventilatoren verzenden een opdracht
+  één keer opnieuw als het apparaat niet binnen 0,8 s heeft geantwoord (`ack_retry_enabled`).
+- **Met bevestiging:** de actie wacht tot het apparaat antwoordt. Een opdracht
+  geldt als bevestigd wanneer het apparaat het bijbehorende antwoord stuurt: het
+  kanaalantwoord met succes voor lampen, schakelaars en ventilatoren, het gordijnantwoord
+  voor het aangestuurde kanaal voor gordijnen, en het besturingsantwoord voor AC-panelen
+  en vloerverwarming. Komt er binnen `confirmation_timeout` geen antwoord, dan wordt
+  de opdracht opnieuw verzonden, tot maximaal `confirmation_retries` extra keren. Is
+  de opdracht dan nog steeds niet bevestigd, dan mislukt de actie met een foutmelding
+  in Home Assistant en keert de entiteit terug naar de laatste status die het apparaat meldde.
 
-Voeg toe aan uw `configuration.yaml`:
+Gebruik dit waar een verloren opdracht ertoe doet: belangrijke belastingen, verwarming,
+of een bus met storingen.
+
+### Configuratie
+
+Beschikbaar voor YAML-apparaten van het type `light`, `switch`, `cover`, `fan` en `climate`
+(apparaten die via de UI zijn toegevoegd, hebben deze opties niet):
 
 ```yaml
 light:
   - platform: buspro
     devices:
-      "1.5.1":
-        name: "Plafondlicht"
-        dimmable: true
-      "1.5.2":
-        name: "Wandlamp"
-        dimmable: false
-
-cover:
-  - platform: buspro
-    devices:
-      "2.10.1":
-        name: "Woonkamergordijn"
-        running_time: 45
-
-climate:
-  - platform: buspro
-    devices:
-      "3.1":
-        name: "Slaapkamer klimaat"
-        profile: "ac"
+      "1.10.1":
+        name: "Critical Light"
+        enable_confirmation: true
+        confirmation_timeout: 5.0        # seconds
+        confirmation_retries: 3          # extra attempts
 ```
 
-### Platformconfiguratie
+**Parameters:**
+- `enable_confirmation` (boolean, standaard: `false`) — Bevestiging in-/uitschakelen
+- `confirmation_timeout` (float, standaard: `5.0`) — Aantal seconden wachten op elk antwoord (0.1-60)
+- `confirmation_retries` (integer, standaard: `3`) — Extra pogingen na de eerste (0-10)
 
-Elk platform (`light`, `cover`, `fan`, `climate`, `sensor`, `binary_sensor`,
-`switch`) accepteert:
+**Aanbevolen instellingen:**
+- Relais/Schakelaar/Lamp/Ventilator: `timeout: 5.0`, `retries: 3`
+- Rolluik/Gordijn: `timeout: 10.0`, `retries: 2` (mechanisch, langzamer)
+- Klimaat: `timeout: 5.0`, `retries: 3`
 
-| Sleutel | Type | Beschrijving |
-| --- | --- | --- |
-| `devices` | dict | Vereist. Toewijzing van Buspro-adressen aan apparaatconfiguraties. |
-| `running_time` | int | Standaard overgangstijd in seconden (0 = geen overgang). Per apparaat overschrijfbaar. |
-| `ack_retry_enabled` | bool | Verzend opnieuw zonder ACK (platformstandaard; per apparaat overschrijfbaar). |
+Voor volledige voorbeelden, zie **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)**.
 
-Elke apparaatsleutel is het **Buspro-adres** in formaat:
-- **Lamp, gordijn, ventilator, schakelaar**: `subnet.apparaat.kanaal` (bijv., `1.5.2`)
-- **Klimaat, sensor, binaire sensor**: `subnet.apparaat` (bijv., `3.1`)
+## Incompatibele wijzigingen in 2.2.0
 
-Elke apparaatconfiguratie ondersteunt:
-- `name` (vereist): Weergavenaam
-- `running_time`, `dimmable`, `ack_retry_enabled` (platformspecifiek, optioneel)
-- `profile` (optioneel, voor klimaatsensoren — bijv., `"ac"`, `"floor_heating"`)
-- `object_id` (optioneel): Entity-ID-slug
-- `unique_id` (optioneel): Voor handmatige bediening van entiteitregister
+Lees deze sectie voordat u bijwerkt vanaf 2.1.x.
+
+> [!WARNING]
+> Deze versie wijzigt het eigendom van apparaten, het aanmaken van kanalen, de
+> betekenis van paneelgebeurtenissen en de ingebouwde Python-constructor. Werk
+> de controlelijst voor het bijwerken af voordat u verouderde YAML verwijdert.
+
+1. **Installatiespecifieke apparaten zijn niet langer ingebouwd in de integratie.**
+   Apparaatadressen, namen, kanaaltoewijzingen en aantallen apparaten horen nu
+   bij de opties van het configuratie-item of bij het apparaatregister van Home
+   Assistant. De apparaatcatalogus bevat alleen hardwaremogelijkheden.
+
+2. **Via de interface beheerde relaismodules gebruiken hun fysieke aantal kanalen.**
+   `HDL-MR1210.433` biedt altijd 12 kanaalplaatsen en
+   `HDL-MR1610.433` altijd 16. Een bestaand apparaat kan niet worden teruggebracht
+   tot minder dan het fysieke aantal kanalen van zijn model.
+
+3. **Een lege kanaalnaam schakelt het kanaal uit.**
+   Uitgeschakelde kanalen worden niet aangemaakt, maken geen protocolobjecten aan
+   en worden door de integratie als uitgeschakeld gemarkeerd in het entiteitenregister.
+   Voert u een naam in, dan wordt het kanaal weer ingeschakeld.
+
+4. **Het exacte model bepaalt de aangemaakte entiteiten.**
+   Een generiek `HDL panel` heeft geen bekend aantal knoppen. Selecteer het fysieke
+   model om knopgebeurtenissen aan te maken. Een modelwijziging laadt het
+   configuratie-item opnieuw.
+
+5. **Home Assistant heeft een eigen Buspro-adres.**
+   Bestaande configuratie-items worden gemigreerd naar `200.200`. Dit adres moet
+   ongebruikt zijn op het Buspro-netwerk en kan worden gewijzigd onder
+   **Configureren > Gateway-instellingen**.
+
+6. **Het bron-IP van pakketten is niet langer hardgecodeerd.**
+   De integratie leidt het af uit de route naar de geconfigureerde gateway. Een
+   Home Assistant-host met meerdere netwerkinterfaces moet de gateway via de
+   bedoelde LAN-interface routeren.
+
+7. **Paneelactiegebeurtenissen worden nu gedecodeerd.**
+   Controleer automatiseringen die de oude ruwe actiewaarden gebruiken. Gebeurtenissen
+   gebruiken `channel_on`, `channel_off`, `channel_level`, `scene`,
+   `universal_switch_on` of `universal_switch_off`, met doel- en samenvattingsattributen
+   waar die kunnen worden bepaald.
+
+8. **De ingebouwde Python-API is gewijzigd.**
+   Wie `pybuspro.Buspro` rechtstreeks gebruikt, moet `client_address` opgeven; zie
+   [pybuspro/README.md](../../custom_components/buspro/pybuspro/README.md).
+
+De integratie leest tijdens de migratie nog steeds verouderde YAML-entiteiten. Configureer
+hetzelfde fysieke kanaal niet zowel in YAML als via de interface, want dat kan
+dubbele entiteiten en dubbele protocolabonnementen veroorzaken.
+
+## Controlelijst voor het bijwerken
+
+1. Start Home Assistant opnieuw nadat het aangepaste component is vervangen.
+2. Open **Instellingen > Apparaten & diensten > HDL Buspro > Configureren**.
+3. Controleer de gatewayhost, de poorten en het ongebruikte Buspro-adres van Home Assistant.
+4. Open elk fysiek apparaat en selecteer het exacte model.
+5. Controleer de naam van elk relaiskanaal. Lege kanalen blijven bewust uitgeschakeld.
+6. Controleer automatiseringen die paneelactiegebeurtenissen gebruiken.
+7. Verwijder gemigreerde YAML-entiteiten, of zet ze in commentaar, pas nadat hun
+   via de interface beheerde vervangers de verwachte entiteit-ID's hebben behouden.
 
 ## Gateway-instellingen
 
-Voeg **HDL Buspro** toe vanuit **Instellingen > Apparaten en services** en configureer:
+Voeg **HDL Buspro** toe via **Instellingen > Apparaten & diensten** en configureer:
 
-- **Host**: hostnaam of IPv4-adres van de HDL-gateway.
+- **Host**: hostnaam of IPv4-adres van de HDL IP-gateway.
 - **Poort**: primaire UDP-poort, normaal `6000`.
-- **UDP-verzend-/ontvangstpoorten**: wijzig deze alleen voor een niet-standaard gateway.
-- **Home Assistant Buspro-adres**: een ongebruikte `subnet.device`-identiteit, zoals de migratie standaard `200.200`.
+- **UDP-verzend-/ontvangstpoorten**: wijzig deze alleen bij een niet-standaard gateway.
+- **Buspro-adres van Home Assistant**: een ongebruikte `subnet.device`-identiteit, zoals
+  de migratiestandaard `200.200`.
 
-UDP heeft geen verbindingshandshake. Setup valideert adresresolutie, routering en creatie van de lokale ontvangersocket zonder aan te nemen dat een apparaat bestaat onder een hardgecodeerd Buspro-adres.
+UDP kent geen handshake bij het verbinden. De configuratie controleert adresresolutie,
+routering en het aanmaken van de lokale ontvangstsocket, zonder aan te nemen dat er een
+apparaat op een hardgecodeerd Buspro-adres bestaat.
 
 ## Apparaatbeheer
 
-Open **Configureren** in de integratie en kies:
+Open **Configureren** bij de integratie en kies:
 
-- **Gateway-instellingen** om netwerkinstellingen en clientidentiteit bij te werken.
-- **Apparaat toevoegen** om een apparaattype, model, Buspro-adres en kanaal- of capaciteitsnamen te selecteren.
-- **Apparaat bewerken** om kanalen een nieuwe naam te geven, kanalen in of uit te schakelen, een door de gebruikersinterface beheerd apparaat te verwijderen of het model van een bestaande registervermelding te corrigeren.
+- **Gateway-instellingen** om de netwerkinstellingen en de clientidentiteit bij te werken.
+- **Apparaat toevoegen** om een apparaattype, model, Buspro-adres en kanaal- of
+  functienamen te selecteren.
+- **Apparaat bewerken** om kanalen te hernoemen, kanalen in of uit te schakelen, een
+  via de interface beheerd apparaat te verwijderen, of het model van een bestaand
+  registerapparaat te corrigeren.
 
-Fysieke adressen worden in Home Assistant weergegeven als het serienummer van het apparaat. Entities die tot één fysieke module behoren, zijn gekoppeld aan één apparaatregistervermelding.
+Fysieke adressen worden in Home Assistant getoond als serienummer van het apparaat.
+Entiteiten die bij één fysieke module horen, zijn gekoppeld aan hetzelfde item in het
+apparaatregister.
 
 ## Ondersteunde modellen
 
-| Model | Home Assistant-ondersteuning |
+| Model | Ondersteuning in Home Assistant |
 | --- | --- |
-| `HDL-MBUS01IP.431` | Metagegevens gatewayapparaat |
+| `HDL-MBUS01IP.431` | Metagegevens van het gatewayapparaat |
 | `HDL-MCLog.431` | Connectiviteit, firmwarequery, laatst gezien, logicagebeurtenissen |
 | `HDL-MR0410.431` | 4 relaiskanalen |
 | `HDL-MR0810.432` | 8 relaiskanalen |
@@ -220,104 +254,152 @@ Fysieke adressen worden in Home Assistant weergegeven als het serienummer van he
 | `HDL-MR1216.433` | 12 relaiskanalen met hoog vermogen |
 | `HDL-MR1616.434` | 16 relaiskanalen met hoog vermogen |
 | `HDL-MR1216D.433` | 12 relaiskanalen met hoog vermogen |
-| `HDL-MR0420C.431`, `HDL-MR0820C.432`, `HDL-MR1220C.433` | 4/8/12 relaiskanalen met hoge stroom |
+| `HDL-MR0420C.431`, `HDL-MR0820C.432`, `HDL-MR1220C.433` | 4/8/12 relaiskanalen voor hoge stroom |
 | `HDL-MD0206.432` | 2 dimkanalen |
 | `HDL-MD0403.432` | 4 dimkanalen |
 | `HDL-MD0602.432` | 6 dimkanalen |
-| `HDL-MDT0203.433` | 2 trailing-edge dimkanalen |
-| `HDL-MDT0203.532` | 2 trailing-edge dimkanalen |
-| `HDL-MDT04015.433` | 4 trailing-edge dimkanalen |
-| `HDL-MDT04015.532` | 4 trailing-edge dimkanalen |
-| `HDL-MDT06015.433` | 6 trailing-edge dimkanalen |
-| `HDL-MDT06015.533` | 6 trailing-edge dimkanalen |
-| `HDL-MDLED0605.432` | 6 dimkanalen en diagnostiek |
-| `HDL-MRDA0610.432` | 6 balastbesturings-dimkanalen |
-| `HDL-MRDA0610.433` | 6 balastbesturings-dimkanalen |
+| `HDL-MDT0203.433` | 2 fase-afsnijdingsdimkanalen (trailing edge) |
+| `HDL-MDT0203.532` | 2 fase-afsnijdingsdimkanalen (trailing edge) |
+| `HDL-MDT04015.433` | 4 fase-afsnijdingsdimkanalen (trailing edge) |
+| `HDL-MDT04015.532` | 4 fase-afsnijdingsdimkanalen (trailing edge) |
+| `HDL-MDT06015.433` | 6 fase-afsnijdingsdimkanalen (trailing edge) |
+| `HDL-MDT06015.533` | 6 fase-afsnijdingsdimkanalen (trailing edge) |
+| `HDL-MDLED0605.432` | 6 dimkanalen en diagnostiek; instellingen per kanaal: ondergrens, bovengrens, maximaal dimniveau, dimcurve |
+| `HDL-MRDA0610.432` | 6 dimkanalen voor voorschakelapparaatsturing |
+| `HDL-MRDA0610.433` | 6 dimkanalen voor voorschakelapparaatsturing |
 | `HDL-MHIOU.432`, `HDL-MHIOU-II.432` | 2 dimkanalen (1-2) en 10 relaiskanalen (3-12) |
-| `SB-DN-DALI64` | Tot 64 DALI-kanalen |
-| `HDL-MS04.432` | 4 droge contactkanalen |
-| `HDL-MS24.232` | 24 droge contactkanalen |
-| `HDL-MSP02.4C` | Temperatuur, verlichtingssterkte, beweging |
-| `HDL-MSP07M.4C` | Temperatuur, verlichtingssterkte, vochtigheid, beweging, twee contacten |
+| `SB-DN-DALI64` | Tot 64 DALI-kanalen; instellingen per kanaal (standaard uitgeschakeld, schakel de kanalen in die u gebruikt): ondergrens, bovengrens, storingsniveau, inschakelniveau |
+| `HDL-MS04.432` | 4 droge-contactkanalen |
+| `HDL-MS24.232` | 24 droge-contactkanalen |
+| `HDL-MSP02.4C` | Temperatuur, verlichtingssterkte, beweging; instellingen: PIR-gevoeligheid, temperatuur- en verlichtingssterktecompensatie, sensoren in-/uitschakelen, PIR-led, constante verlichting |
+| `HDL-MSP07M.4C` | Temperatuur, verlichtingssterkte, luchtvochtigheid, beweging, twee contacten; instellingen: PIR-gevoeligheid, temperatuurcompensatie, sensoren en droge contacten in-/uitschakelen, leds, constante verlichting |
 | `HDL-MS08M.4C` | Temperatuur, verlichtingssterkte, beweging |
-| `HDL-MS12M.4C` | Temperatuur, verlichtingssterkte, vochtigheid, beweging, twee contacten |
+| `HDL-MS12M.4C` | Temperatuur, verlichtingssterkte, luchtvochtigheid, beweging, twee contacten |
 | `HDL-MPTL3C.48`, `HDL-MPTL4C.48` | Temperatuur en paneelacties |
 | `HDL-MPTL4.460` | Temperatuur en paneelacties |
-| `HDL-MP4S/TILE.48` | Temperatuur, vier knopgebeurtenissen, paneelacties |
-| `HDL-MP2B/TILE.48` | Temperatuur, twee knopgebeurtenissen, paneelacties |
-| `HDL-MP4B-A/TILE.48` | Temperatuur, vier knopgebeurtenissen, paneelacties |
-| `HDL-MP4B/TILE.48` | Temperatuur, vier knopgebeurtenissen, paneelacties |
+| `HDL-MP4S/TILE.48` | Temperatuur, vier knopgebeurtenissen, paneelacties; instellingen: dezelfde als `HDL-MP2B/TILE.48` |
+| `HDL-MP2B/TILE.48` | Temperatuur, twee knopgebeurtenissen, paneelacties; instellingen: helderheid / kleuren / RGB-modus van de indicator, achtergrondverlichting, eco-modus, druktijden, minimaal dimniveau, vergrendeling, activeren, nabijheid, temperatuur uitzenden / compensatie |
+| `HDL-MP4B-A/TILE.48` | Temperatuur, vier knopgebeurtenissen, paneelacties; instellingen: dezelfde als `HDL-MP2B/TILE.48` |
+| `HDL-MP4B/TILE.48` | Temperatuur, vier knopgebeurtenissen, paneelacties; instellingen: dezelfde als `HDL-MP2B/TILE.48` |
 | `HDL-MP2B.480` | Temperatuur, twee knopgebeurtenissen, paneelacties |
 | `HDL-MP4B.480` | Temperatuur, vier knopgebeurtenissen, paneelacties |
 | `HDL-MPL8.431` | Temperatuur, acht knopgebeurtenissen, paneelacties |
 | `HDL-M/PT4.1` | Temperatuur, vier knopgebeurtenissen, paneelacties |
-| `HDL-MFH04.432` | 4 vloerverwarming kanalen |
-| `HDL-MFH06.432` | 6 vloerverwarming kanalen |
-| `HDL-M/HVAC8.1` | AC-klimaatentities |
-| `HDL-MPED4.431` | AC-klimaatentities |
-| `HDL-MW02.431` | 2 gordijn-/ dekekanalen |
-| `HDL-MWM45.431` | Gordijn-/ dekingentities (configureerbare kanalen) |
+| `HDL-MFH04.432` | 4 vloerverwarmingskanalen |
+| `HDL-MFH06.432` | 6 vloerverwarmingskanalen |
+| `HDL-M/HVAC8.1` | AC-klimaatentiteiten |
+| `HDL-MPED4.431` | AC-klimaatentiteiten |
+| `HDL-MW02.431` | 2 gordijn-/rolluikkanalen |
+| `HDL-MWM45.431` | Gordijn-/rolluikentiteiten (configureerbare kanalen) |
 
-Generieke AC-, gordijn-, variabele snelheid ventilator-, aan/uit ventilator-, universele schakelaar- en paneelprofielen zijn ook beschikbaar. Hun fysieke adres en elk configureerbaar aantal uitgangen worden door de gebruiker verstrekt; ze zijn geen installatievoorraad.
+Er zijn ook generieke profielen beschikbaar voor AC, gordijn, ventilator met variabele
+snelheid, aan/uit-ventilator, universele schakelaar en paneel. Hun fysieke adres en een
+eventueel configureerbaar aantal uitgangen geeft de gebruiker op; ze maken geen deel uit
+van de installatie-inventaris.
 
-Sommige modellen worden toegevoegd via familietoewijzing of generieke protocolcompatibiliteit. Bij het starten van integratie registreert Buspro expliciete modelondersteuningsnotities voor deze modellen (bijvoorbeeld modelgevalideerd versus familietoegekend gedrag) samen met gedetecteerde fysieke adressen.
+Sommige modellen zijn toegevoegd via familietoewijzing of generieke protocolcompatibiliteit.
+Bij het starten van de integratie logt Buspro voor die modellen expliciete opmerkingen over
+de modelondersteuning (bijvoorbeeld per model gevalideerd tegenover via de familie
+toegewezen gedrag), samen met de gedetecteerde fysieke adressen.
 
-Voor verouderde YAML-apparaten normaliseert de integratie nu ontbrekende profielen met behulp van catalogusmodelmetagegevens. Onbekende modellen en niet-ondersteunde profielreeksen worden gerapporteerd als startwaarschuwingen en vallen vervolgens terug op generiek `sensor_status`-gedrag om de functionaliteit van de setup te behouden.
+Voor verouderde YAML-apparaten vult de integratie ontbrekende profielen nu aan op basis van
+de modelmetagegevens uit de catalogus. Onbekende modellen en niet-ondersteunde profielnamen
+worden bij het opstarten als waarschuwing gemeld en vallen daarna terug op het generieke
+`sensor_status`-gedrag, zodat de configuratie blijft werken.
 
-## Hulpprogramma catalogusonderhoud
+## Hulpprogramma voor catalogusonderhoud
 
-Om de integratiecatalogus te vergelijken met de onderhouden officiële HDL-modellenlijst, voert u uit:
+Voer het volgende uit om de catalogus van de integratie te vergelijken met de bijgehouden
+officiële lijst met HDL-modellen:
 
 ```bash
 python3 custom_components/buspro/tools/check_catalog_models.py
 ```
 
-Het hulpprogramma leest `custom_components/buspro/devices/official_models.json` en drukt af:
+Het hulpprogramma leest `custom_components/buspro/catalog/official_models.json` en
+toont:
 
-- officiële modellen ontbreken in `DEVICE_CATALOG`
-- catalogusmodellen niet aanwezig in de officiële lijst
-- virtuele alleen-integratiegeneriekemodellen
+- officiële modellen die ontbreken in `DEVICE_CATALOG`
+- catalogusmodellen die niet in de officiële lijst staan
+- virtuele generieke modellen die alleen in de integratie bestaan
 
-Gebruik stricte modus voor CI-achtige controles (niet-nul uitgang wanneer officiële modellen ontbreken uit de catalogus):
+Gebruik de strikte modus voor controles zoals in CI (exitcode ongelijk aan nul wanneer
+officiële modellen in de catalogus ontbreken):
 
 ```bash
 python3 custom_components/buspro/tools/check_catalog_models.py --strict
 ```
 
-## Entiteitgedrag
+## Gedrag van entiteiten
 
 ### Relais
 
-Een gedeelde coördinator voert eenmaal per fysieke module een query uit op de relaisstatus en distribueert het antwoord naar alle ingeschakelde kanaalentiteiten. Uitgeschakelde kanalen abonneren zich niet en bevragen de bus niet.
+Eén gedeelde coördinator vraagt de relaisstatus één keer per fysieke module op en
+verdeelt het antwoord over alle ingeschakelde kanaalentiteiten. Uitgeschakelde kanalen
+abonneren zich niet op de bus en bevragen deze ook niet.
 
-### Paneelen
+### Panelen
 
-Bekende knoppenPaneelen maken per fysieke knop één `event`-entiteit, een `Action`-gebeurtenis en een `Last action`-sensor. UI-knopgebeurtenissentiteiten vertegenwoordigen ontvangen fysieke Buspro-knoptelegrammen; ze simuleren geen hardwaredruk.
+Bekende knoppanelen maken één `event`-entiteit per fysieke knop, een `Action`-gebeurtenis
+en een `Last action`-sensor. Knopgebeurtenisentiteiten in de UI staan voor ontvangen
+telegrammen van fysieke Buspro-knoppen; ze simuleren geen druk op de hardwareknop.
+
+Panelen met instellingen in de modeltabel krijgen ook configuratie-entiteiten
+(getallen, schakelaars en keuzelijsten voor helderheid, kleuren, eco-modus, druktijden
+enzovoort), één diagnostische sensor per knop met de naam en de doelen, en
+één tekstentiteit per knopactie met de doellijst, bijvoorbeeld
+`2.5:4, 2.5:5=50` (`subnet.device:channel`, optioneel `=level`). Als u de
+tekst bewerkt, worden de doelen van het paneel herschreven, zoals op het tabblad Button
+setting van HDL Buspro Setup Tool. De acties `buspro.set_panel_button_target` en
+`buspro.clear_panel_button_target` wijzigen afzonderlijke doelen.
 
 ### Dimmers
 
-Ondersteunde dimmers kunnen connectiviteit, maximale helderheid per kanaal, laadtype en protocolgemelde minimale helderheid weergeven. `Not reported` betekent dat het apparaat de protocolsentinel in plaats van een bruikbare waarde retourneerde.
+Ondersteunde dimmers kunnen connectiviteit, maximale helderheid per kanaal,
+lasttype en de door het protocol gemelde minimale helderheid tonen. `Not reported` betekent
+dat het apparaat de sentinelwaarde van het protocol teruggaf in plaats van een bruikbare
+waarde. Dimmers met instellingen in de modeltabel tonen die als getal- en keuzelijstentiteiten.
+Ze worden bij het opstarten gelezen en na elke bevestigde schrijfactie opnieuw gelezen.
+
+### Multisensoren
+
+Multisensoren met instellingen in de modeltabel tonen die als getal- en schakelaarentiteiten
+(PIR-gevoeligheid, compensatie, sensoren in-/uitschakelen, leds, constante
+verlichting).
 
 ### Logicacontroller
 
-`HDL-MCLog.431` stelt alleen-lezen connectiviteit, firmwareversie, laatst gezien en logicagebeurtenisentiteiten beschikbaar. Sommige firmware reageert niet op de standaard firmwarequery; in dat geval blijft de firmware-entiteit onbeschikbaar. Logicablokken kunnen niet worden geschreven omdat het wijzigen ervan controlleerprogrammering kan overschrijven.
+`HDL-MCLog.431` biedt alleen-lezen entiteiten voor connectiviteit, firmwareversie, laatst
+gezien en logicagebeurtenissen. Sommige firmware beantwoordt de standaard firmwarequery
+niet; in dat geval blijft de firmware-entiteit niet beschikbaar. Logicablokken zijn niet
+schrijfbaar, omdat wijzigingen de programmering van de controller kunnen overschrijven.
 
 ## Services
 
-- `buspro.activate_scene`
-- `buspro.set_universal_switch`
-- `buspro.send_message`
+- `buspro.activate_scene` — voert een scène uit: `address` (`[subnet, device]`),
+  `scene_address` (`[area, scene]`).
+- `buspro.set_universal_switch` — stelt een universele schakelaar in: `address`,
+  `switch_number`, `status` (`1` aan, `0` uit).
+- `buspro.send_message` — verzendt een ruw telegram: `address`, `operate_code`
+  (twee bytes), `payload` (lijst met bytes).
+- `buspro.set_panel_button_target` — stelt één doel van een paneelknop in:
+  `address`, `button`, `action` (`first`/`second`), `position` (vanaf 1;
+  zonder deze waarde wordt het doel aan het einde toegevoegd), `target_address`, `channel`,
+  `level` (standaard 100).
+- `buspro.clear_panel_button_target` — verwijdert het doel op `position` (latere
+  doelen schuiven op), of zonder `position` alle doelen van die actie.
 
-`buspro.send_message` verzendt een onbewerkt protocolcommando en mag alleen worden gebruikt met een geverifieerde HDL-bewerkingscode en payload.
+`buspro.send_message` verzendt een ruwe protocolopdracht en mag alleen worden gebruikt met
+een geverifieerde HDL-bewerkingscode en payload.
 
-## YAML-configuratie (legacy)
+## YAML-configuratie (verouderd)
 
-YAML-apparaatconfiguratie wordt volledig ondersteund naast beheer van config-entry-gateways. U kunt lampen, rolgordijnen, schakelaars, ventilatoren, klimaat, sensoren en binaire sensoren via YAML definiëren terwijl de gateway wordt beheerd via de integratie-UI.
+YAML-apparaatconfiguratie wordt volledig ondersteund naast gatewaybeheer via het configuratie-item. U kunt lampen, gordijnen, schakelaars, ventilatoren, klimaatbeheersing, sensoren en binaire sensoren via YAML definiëren, terwijl de gateway via de UI van de integratie wordt beheerd.
 
-**Opmerking**: Nieuwe apparaten moeten de integratie-UI **Configureren > Apparaat toevoegen** gebruiken in plaats van YAML, omdat deze apparaatgroepering, modelgestuurde mogelijkheden en kanaalstuatsbeheer biedt. YAML wordt aanbevolen voor:
-- Apparaten met niet-standaard of legacy-profielen
-- Migratie van oudere Buspro-integraties
-- Complexe automatisering of sensortemplates
+**Opmerking**: Gebruik voor nieuwe apparaten de UI van de integratie, **Configureren > Apparaat toevoegen**, in plaats van YAML. Die biedt apparaatgroepering, modelgestuurde mogelijkheden en beheer van de kanaalstatus. YAML wordt aanbevolen voor:
+- Apparaten met niet-standaard of verouderde profielen
+- Migratie vanaf oudere Buspro-integraties
+- Complexe automatiseringen of sensorsjablonen
 
 ### YAML-syntaxisvoorbeeld
 
@@ -326,121 +408,102 @@ Voeg dit toe aan uw `configuration.yaml`:
 ```yaml
 light:
   - platform: buspro
+    running_time: 2              # default transition, seconds
     devices:
       "1.5.1":
         name: "Ceiling light"
-        dimmable: true
       "1.5.2":
         name: "Wall lamp"
         dimmable: false
+        running_time: 0
+
+switch:
+  - platform: buspro
+    devices:
+      "1.6.3":
+        name: "Pump"
 
 cover:
   - platform: buspro
     devices:
       "2.10.1":
         name: "Living room curtain"
-        running_time: 45
+        invert: false
+
+fan:
+  - platform: buspro
+    devices:
+      "1.7.1":
+        name: "Bathroom fan"
+        dimmable: false
 
 climate:
   - platform: buspro
     devices:
-      "3.1":
-        name: "Bedroom climate"
-        profile: "ac"
+      - address: "3.1"
+        name: "Bedroom AC"
+        type: ac
+      - address: "3.2"
+        name: "Bathroom floor"
+        type: floor_heating
+        preset_modes: [home, away, sleep]
+        relay_address: "1.6.4"
+
+sensor:
+  - platform: buspro
+    devices:
+      - address: "1.20"
+        name: "Hall temperature"
+        type: temperature
+
+binary_sensor:
+  - platform: buspro
+    devices:
+      - address: "1.20"
+        name: "Hall motion"
+        type: motion
+      - address: "1.21.5"
+        name: "Scene switch 5"
+        type: universal_switch
 ```
 
 ### Platformconfiguratie
 
-Elk platform (`light`, `cover`, `fan`, `climate`, `sensor`, `binary_sensor`, `switch`) accepteert:
+`light`, `switch`, `cover` en `fan` gebruiken een `devices`-mapping met als sleutel
+`subnet.device.channel` (bijvoorbeeld `"1.5.2"`). `climate`, `sensor` en
+`binary_sensor` gebruiken een `devices`-lijst waarvan elk item een `address` heeft.
 
-| Sleutel | Type | Beschrijving |
-| --- | --- | --- |
-| `devices` | dict | Vereist. Toewijzing van Buspro-adressen aan apparaatconfiguraties. |
-| `running_time` | int | Standaard overgangstijd in seconden (0 = geen overgang). Per apparaat overschreven. |
-| `ack_retry_enabled` | bool | Herhaal zendingen zonder ACK (platformstandaard; per-apparaat overschrijvingen). |
+| Platform | Opties |
+| --- | --- |
+| `light`, `fan` | Platform: `running_time` (standaardovergang, seconden), `ack_retry_enabled` (standaard `true`). Apparaat: `name`, `running_time`, `dimmable` (standaard `true`), `ack_retry_enabled`. |
+| `switch` | Apparaat: `name`. |
+| `cover` | Apparaat: `name`, `invert` (openen en sluiten omwisselen). |
+| `climate` | `address` (`subnet.device`), `name`, `type` (`floor_heating` standaard, of `ac`), `floor_heating_device_type` (`dlp` of `module`), `channel` (1-6, modulekanaal), `preset_modes` (`none`, `home`, `sleep`, `away`), `relay_address` (`subnet.device.channel` van het verwarmingsrelais, voor de status verwarmen/inactief), `min_temp`, `max_temp`, `precision` (`1`, `0.5` of `0.1`). |
+| `sensor` | `address`, `name`, `type` (`temperature`, `illuminance`, `humidity`), `device` (sensorprofiel, bijv. `12in1`, `sensors_in_one`, `dlp`), `offset`, `unit_of_measurement`, `device_class`, `scan_interval` (seconden, `0` = niet pollen). |
+| `binary_sensor` | `address`, `name`, `type` (`motion`, `dry_contact_1`, `dry_contact_2`, of `universal_switch`, `single_channel`, `dry_contact` met `address` `subnet.device.number`), `device`, `device_class`, `scan_interval`. |
 
-Elke apparaatsleutel is het **Buspro-adres** in formaat:
-- **Lamp, rolgordijn, ventilator, schakelaar**: `subnet.device.channel` (bijv. `1.5.2`)
-- **Klimaat, sensor, binaire sensor**: `subnet.device` (bijv. `3.1`)
-
-Elke apparaatconfiguratie ondersteunt:
-- `name` (vereist): Weergavenaam
-- `running_time`, `dimmable`, `ack_retry_enabled` (platformspecifiek, optioneel)
-- `profile` (optioneel, voor klimaatsensoren — bijv. `"ac"`, `"floor_heating"`)
-- `object_id` (optioneel): Entity-ID-slug
-- `unique_id` (optioneel): Voor handmatig beheer in het entiteitsregister
+Alle apparaten accepteren ook `object_id` (slug van de entiteit-ID) en `unique_id`;
+`light`, `switch`, `cover`, `fan` en `climate` accepteren de opties voor
+[opdrachtbevestiging](#command-confirmation).
 
 ## Ontwikkeling
 
-### Test-suites uitvoeren
+### De testsuites uitvoeren
 
-Vanuit de Home Assistant-configuratiemap:
+De tests draaien zonder geïnstalleerde Home Assistant (ze gebruiken lichte stubs).
+Elk bestand draait als afzonderlijk script, net als in CI; vanuit de hoofdmap van de repository:
 
 ```bash
-# Alle protocoltests uitvoeren (19 tests)
-python3 -m unittest discover -s custom_components/buspro/tests/buspro_protocol -v
+export PYTHONPATH="$PWD:$PWD/custom_components/buspro"
+for f in $(find custom_components/buspro/tests -name 'test_*.py' | sort); do
+  python3 "$f" || echo "FAIL: $f"
+done
 
-# Alle integratietests uitvoeren (18 tests)
-python3 -m unittest discover -s custom_components/buspro/tests/buspro_integration -v
-
-# Of afzonderlijke testbestanden uitvoeren
-python3 custom_components/buspro/tests/buspro_protocol/test_sensor_protocol.py
-python3 custom_components/buspro/tests/buspro_protocol/test_relay_coordinator.py
-python3 custom_components/buspro/tests/buspro_protocol/test_logic_controller_protocol.py
-python3 custom_components/buspro/tests/buspro_protocol/test_config_isolation.py
-python3 custom_components/buspro/tests/buspro_protocol/test_device_lifecycle.py
-python3 custom_components/buspro/tests/buspro_integration/test_device_catalog.py
-python3 custom_components/buspro/tests/buspro_integration/test_managed_device_logic.py
-python3 custom_components/buspro/tests/buspro_integration/test_model_notes_logging.py
-python3 custom_components/buspro/tests/buspro_integration/test_yaml_normalization.py
+# Or a single file
+python3 custom_components/buspro/tests/buspro_protocol/test_command_confirmation.py
 ```
 
-Protocoltests bestrijken telegramanalyse, apparaatcoördinatie en veiligheid van
-kerntaken/callbacks. Integratietests bestrijken apparaatcatalogus, logica voor
-beheerde apparaten, YAML-normalisatie en tracking van modelondersteuning.
-
-## Opdrachtbevestiging (NIEUW!)
-
-De integratie ondersteunt nu **optionele opdrachtbevestiging** om ervoor te zorgen dat statuswijzigingen van apparaten in Home Assistant pas worden weergegeven nadat het fysieke apparaat de ontvangst en uitvoering heeft bevestigd.
-
-### Wat is het?
-
-- **Zonder bevestiging:** Opdrachten worden verzonden en de interface wordt onmiddellijk bijgewerkt (~5ms), maar als het apparaat de opdracht niet ontvangt vanwege netwerkstoring, is de interfacestatus onjuist.
-- **Met bevestiging:** Het systeem wacht op apparaatbevestiging (100-500ms), waardoor perfecte synchronisatie tussen Home Assistant en het fysieke apparaat wordt gegarandeerd.
-
-### Wanneer te gebruiken?
-
-Schakel bevestiging in voor:
-- **Kritieke apparaten** — Noodrelais, hoofdschakelaars
-- **Onbetrouwbare netwerken** — Hoge storing, paketverlies
-- **Automatiseringsafhankelijkheden** — Wanneer automatiseringen afhankelijk zijn van nauwkeurige status
-- **Veiligheidskritieke systemen** — HVAC, vloerverwarming, belangrijke belastingen
-
-### Configuratie
-
-Voeg bevestiging toe aan elk apparaat in YAML:
-
-```yaml
-light:
-  - platform: buspro
-    devices:
-      "1.10.1":
-        name: "Kritiek Licht"
-        enable_confirmation: true
-        confirmation_timeout: 5.0        # seconden
-        confirmation_retries: 3          # opnieuw proberen
-```
-
-**Parameters:**
-- `enable_confirmation` (boolean, standaard: `false`) — Bevestiging in-/uitschakelen
-- `confirmation_timeout` (float, standaard: `5.0`) — Time-out in seconden (0.1-60)
-- `confirmation_retries` (integer, standaard: `3`) — Aantal pogingen (0-10)
-
-**Aanbevolen instellingen per apparaattype:**
-- Relais/Schakelaar/Licht: `timeout: 5.0`, `retries: 3`
-- Jaloezie/Gordijn: `timeout: 10.0`, `retries: 2` (mechanisch, langzamer)
-- Klimaat: `timeout: 5.0`, `retries: 3`
-- Ventilator: `timeout: 5.0`, `retries: 3`
-
-Voor volledige voorbeelden en best practices raadpleegt u **[DEVICE_EXAMPLES.md](docs/nl/DEVICE_EXAMPLES.md)**.
-
+`tests/buspro_protocol/` dekt de `pybuspro`-bibliotheek: het parsen van telegrammen,
+instellingenprotocollen, opdrachtbevestiging en transport. `tests/buspro_integration/`
+dekt de kant van Home Assistant: config flow, configuratie, platforms, services, de
+apparaatcatalogus en YAML-normalisatie.
