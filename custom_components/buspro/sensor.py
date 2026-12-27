@@ -53,6 +53,8 @@ from .panel.sensor import panel_sensors
 from .managed import runtime_managed_devices
 from .yaml_compat import is_device_centric
 from .yaml_compat.sensor import PLATFORM_SCHEMA, async_setup_platform  # noqa: F401
+from .helpers.entity import managed_channel_state
+from homeassistant.helpers import entity_registry as er
 
 
 SCAN_INTERVAL = timedelta(minutes=2)
@@ -112,6 +114,7 @@ def _compound_sensor_entities(hass, module):
 
 def _managed_sensor_entities(hass, module, config_entry):
     """Create measurement entities for UI-managed multisensors."""
+    entity_registry = er.async_get(hass)
     entities = []
     for device_config in runtime_managed_devices(hass, config_entry):
         if device_config[CONF_DEVICE_TYPE] != DEVICE_TYPE_MULTISENSOR:
@@ -122,6 +125,11 @@ def _managed_sensor_entities(hass, module, config_entry):
         for channel in device_config[CONF_CHANNELS]:
             sensor_type = channel[CONF_CHANNEL_NUMBER]
             if sensor_type not in SENSOR_TYPES:
+                continue
+            channel_enabled, create = managed_channel_state(
+                entity_registry, "sensor", channel
+            )
+            if not create:
                 continue
             # sensors-in-one lux/humidity only arrive in the polled 0x1605
             # response, so one entity has to keep asking. Bus telegrams are
@@ -141,6 +149,7 @@ def _managed_sensor_entities(hass, module, config_entry):
                     name=channel[CONF_NAME],
                     device_info=info,
                     module=module,
+                    channel_enabled=channel_enabled,
                 )
             )
     return entities
@@ -166,10 +175,13 @@ class BusproSensor(BusproDeviceEntity, SensorEntity):
         name=None,
         device_info=None,
         module=None,
+        channel_enabled=True,
     ):
         self._hass = hass
         self._device = device
         self._module = module
+        self._channel_enabled = channel_enabled
+        self._attr_entity_registry_enabled_default = channel_enabled
         # Keep the configured key for the fallback unique_id so existing
         # entities keep their registry identity.
         self._configured_sensor_type = sensor_type
@@ -228,7 +240,7 @@ class BusproSensor(BusproDeviceEntity, SensorEntity):
         connected = bool(
             self._module.connected if self._module is not None
             else self._hass.data[DATA_BUSPRO].connected
-        )
+        ) and self._channel_enabled
 
         if self._sensor_type == TEMPERATURE:
             return connected and self._current_temperature is not None

@@ -89,7 +89,10 @@ def device_record(device, device_catalog, logger=_LOGGER):
     names, existing, disabled = {}, {}, set()
     if yaml_channels is None:
         # No channel list: every channel or capability, named after the device.
-        names = {key: f"{name} {key}" for key in keys}
+        # Same defaults as the options flow ("Hall AC Climate", "Relays 3").
+        names = {
+            key: f"{name} {str(key).replace('_', ' ').title()}" for key in keys
+        }
     for channel in yaml_channels or ():
         key = _channel_key(channel.get(CONF_CHANNEL_NUMBER), keys)
         if key is None:

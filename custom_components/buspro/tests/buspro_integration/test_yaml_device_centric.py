@@ -85,7 +85,7 @@ class DeviceRecordTest(unittest.TestCase):
         channels = _channels(record)
         self.assertEqual(list(channels), ["climate"])
         self.assertTrue(channels["climate"]["enabled"])
-        self.assertEqual(channels["climate"]["name"], "AC climate")
+        self.assertEqual(channels["climate"]["name"], "AC Climate")
 
     def test_configurable_outputs_use_listed_numbers(self):
         record = device_record(

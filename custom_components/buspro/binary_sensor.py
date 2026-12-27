@@ -53,6 +53,8 @@ from .logic_controller.binary_sensor import logic_controller_connectivity_sensor
 from .managed import runtime_managed_devices
 from .yaml_compat import is_device_centric
 from .yaml_compat.binary_sensor import PLATFORM_SCHEMA, async_setup_platform  # noqa: F401
+from .helpers.entity import managed_channel_state
+from homeassistant.helpers import entity_registry as er
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -102,6 +104,7 @@ def _compound_binary_sensor_entities(hass, module):
 
 def _managed_binary_sensor_entities(hass, module, config_entry):
     """Create binary entities for UI-managed Buspro devices."""
+    entity_registry = er.async_get(hass)
     entities = []
     for device_config in runtime_managed_devices(hass, config_entry):
         device_type = device_config[CONF_DEVICE_TYPE]
@@ -110,6 +113,11 @@ def _managed_binary_sensor_entities(hass, module, config_entry):
 
         if device_type == DEVICE_TYPE_DRY_CONTACT:
             for channel in device_config[CONF_CHANNELS]:
+                channel_enabled, create = managed_channel_state(
+                    entity_registry, "binary_sensor", channel
+                )
+                if not create:
+                    continue
                 channel_number = int(channel[CONF_CHANNEL_NUMBER])
                 sensor = module.get_sensor(
                     address,
@@ -128,12 +136,18 @@ def _managed_binary_sensor_entities(hass, module, config_entry):
                         name=channel[CONF_NAME],
                         device_info=info,
                         module=module,
+                        channel_enabled=channel_enabled,
                     )
                 )
             continue
 
         if device_type == DEVICE_TYPE_UNIVERSAL_SWITCH:
             for channel in device_config[CONF_CHANNELS]:
+                channel_enabled, create = managed_channel_state(
+                    entity_registry, "binary_sensor", channel
+                )
+                if not create:
+                    continue
                 switch_number = int(channel[CONF_CHANNEL_NUMBER])
                 sensor = module.get_sensor(
                     address,
@@ -152,6 +166,7 @@ def _managed_binary_sensor_entities(hass, module, config_entry):
                         name=channel[CONF_NAME],
                         device_info=info,
                         module=module,
+                        channel_enabled=channel_enabled,
                     )
                 )
             continue
@@ -167,6 +182,11 @@ def _managed_binary_sensor_entities(hass, module, config_entry):
                 CONF_DRY_CONTACT_2,
             }:
                 continue
+            channel_enabled, create = managed_channel_state(
+                entity_registry, "binary_sensor", channel
+            )
+            if not create:
+                continue
             entities.append(
                 BusproBinarySensor(
                     hass,
@@ -179,6 +199,7 @@ def _managed_binary_sensor_entities(hass, module, config_entry):
                     name=channel[CONF_NAME],
                     device_info=info,
                     module=module,
+                    channel_enabled=channel_enabled,
                 )
             )
     return entities
@@ -202,10 +223,13 @@ class BusproBinarySensor(BusproDeviceEntity, BinarySensorEntity):
         name=None,
         device_info=None,
         module=None,
+        channel_enabled=True,
     ):
         self._hass = hass
         self._device = device
         self._module = module
+        self._channel_enabled = channel_enabled
+        self._attr_entity_registry_enabled_default = channel_enabled
         self._sensor_type = sensor_type
         self._configured_unique_id = unique_id
         self._configured_name = name

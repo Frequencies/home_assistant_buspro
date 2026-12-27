@@ -26,6 +26,8 @@ from .const import (
 from .managed import managed_device_info
 from .managed import runtime_managed_devices
 from .yaml_compat.cover import PLATFORM_SCHEMA, async_setup_platform  # noqa: F401
+from .helpers.entity import managed_channel_state
+from homeassistant.helpers import entity_registry as er
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +37,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     from .pybuspro.devices import Cover
 
     module = hass.data[DATA_BUSPRO_CONFIG]["entry_modules"][config_entry.entry_id]
+    entity_registry = er.async_get(hass)
     entities = []
     for device_config in runtime_managed_devices(hass, config_entry):
         if device_config[CONF_DEVICE_TYPE] != DEVICE_TYPE_COVER:
@@ -42,12 +45,20 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         address = tuple(int(part) for part in device_config["address"].split("."))
         info = managed_device_info(device_config)
         for channel in device_config[CONF_CHANNELS]:
+            channel_enabled, create = managed_channel_state(
+                entity_registry, "cover", channel
+            )
+            if not create:
+                continue
             device = Cover(
                 module.hdl,
                 address,
                 int(channel[CONF_CHANNEL_NUMBER]),
                 channel[CONF_NAME],
             )
+            if not channel_enabled:
+                # A disabled entity is never added, so nothing would close it.
+                device.close()
             entities.append(
                 BusproCover(
                     hass,
@@ -57,6 +68,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                     channel[CONF_UNIQUE_ID],
                     device_info=info,
                     module=module,
+                    channel_enabled=channel_enabled,
                 )
             )
     async_add_entities(entities)
@@ -74,10 +86,13 @@ class BusproCover(BusproDeviceEntity, CoverEntity):
         unique_id=None,
         device_info=None,
         module=None,
+        channel_enabled=True,
     ):
         self._hass = hass
         self._device = device
         self._module = module
+        self._channel_enabled = channel_enabled
+        self._attr_entity_registry_enabled_default = channel_enabled
         self._invert = invert
         self._configured_unique_id = unique_id
         self._attr_device_info = device_info or device_info_for_address(

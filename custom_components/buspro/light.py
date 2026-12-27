@@ -27,19 +27,17 @@ from homeassistant.helpers.restore_state import (
 )
 
 from .entity import BusproDeviceEntity
-from .helpers.entity import device_info_for_address, sync_registry_enabled_state
+from .helpers.entity import device_info_for_address, managed_channel_state
 from .const import (
     CONF_OBJECT_ID,
     CONF_UNIQUE_ID,
     CONF_CHANNEL_NUMBER,
-    CONF_DEVICE_TYPE,
     DATA_BUSPRO_CONFIG,
     DEVICE_TYPE_DIMMER,
 )
 from .managed import (
     runtime_managed_devices,
     channels_for_device_type,
-    is_runtime_channel,
     managed_device_info,
 )
 from .yaml_compat.light import PLATFORM_SCHEMA, async_setup_platform  # noqa: F401
@@ -60,17 +58,11 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         for channel in channels_for_device_type(
             device_config, DEVICE_TYPE_DIMMER
         ):
-            channel_enabled = True
-            if CONF_DEVICE_TYPE in channel:
-                channel_enabled = is_runtime_channel(channel)
-                runtime_enabled = sync_registry_enabled_state(
-                    entity_registry,
-                    "light",
-                    channel[CONF_UNIQUE_ID],
-                    channel_enabled,
-                )
-                if not runtime_enabled and channel_enabled:
-                    continue
+            channel_enabled, create = managed_channel_state(
+                entity_registry, "light", channel
+            )
+            if not create:
+                continue
             device = Light(
                 module.hdl,
                 address,

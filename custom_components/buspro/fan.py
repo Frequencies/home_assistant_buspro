@@ -31,6 +31,8 @@ from .catalog import DEVICE_CATALOG
 from .managed import managed_device_info
 from .managed import runtime_managed_devices
 from .yaml_compat.fan import PLATFORM_SCHEMA, async_setup_platform  # noqa: F401
+from .helpers.entity import managed_channel_state
+from homeassistant.helpers import entity_registry as er
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,6 +42,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     from .pybuspro.devices import Light
 
     module = hass.data[DATA_BUSPRO_CONFIG]["entry_modules"][config_entry.entry_id]
+    entity_registry = er.async_get(hass)
     entities = []
     for device_config in runtime_managed_devices(hass, config_entry):
         if device_config[CONF_DEVICE_TYPE] != DEVICE_TYPE_FAN:
@@ -50,12 +53,20 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             DEVICE_CATALOG[device_config["model"]].get("dimmable", True)
         )
         for channel in device_config[CONF_CHANNELS]:
+            channel_enabled, create = managed_channel_state(
+                entity_registry, "fan", channel
+            )
+            if not create:
+                continue
             device = Light(
                 module.hdl,
                 address,
                 int(channel[CONF_CHANNEL_NUMBER]),
                 channel[CONF_NAME],
             )
+            if not channel_enabled:
+                # A disabled entity is never added, so nothing would close it.
+                device.close()
             entities.append(
                 BusproFan(
                     hass,
@@ -66,6 +77,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                     channel[CONF_UNIQUE_ID],
                     device_info=info,
                     module=module,
+                    channel_enabled=channel_enabled,
                 )
             )
     async_add_entities(entities)
@@ -84,10 +96,13 @@ class BusproFan(BusproDeviceEntity, RestoreEntity, FanEntity):
         unique_id=None,
         device_info=None,
         module=None,
+        channel_enabled=True,
     ):
         self._hass = hass
         self._device = device
         self._module = module
+        self._channel_enabled = channel_enabled
+        self._attr_entity_registry_enabled_default = channel_enabled
         self._running_time = running_time
         self._dimmable = dimmable
         self._configured_unique_id = unique_id

@@ -216,3 +216,19 @@ def sync_registry_enabled_state(entity_registry, domain, unique_id, channel_enab
             ),
         )
     return channel_enabled and entry.disabled_by is None
+
+
+def managed_channel_state(entity_registry, domain, channel):
+    """Return ``(enabled, create)`` for a managed channel.
+
+    ``enabled``: the channel is configured (it has a name and is not disabled
+    in YAML); its entity is created disabled otherwise, and an entity the
+    integration disabled earlier is enabled again once it is configured.
+    ``create``: False when the user disabled the entity of a configured
+    channel; no entity and no protocol object are created for it then.
+    """
+    enabled = bool(channel.get("enabled", True))
+    runtime_enabled = sync_registry_enabled_state(
+        entity_registry, domain, channel["unique_id"], enabled
+    )
+    return enabled, runtime_enabled or not enabled

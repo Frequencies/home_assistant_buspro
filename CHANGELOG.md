@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **An empty channel name now disables the channel for every device type.**
+  This was only applied to relays, floor heating and the channels of mixed
+  (MHIOU) modules; dimmers, covers, fans, dry contacts, universal switches
+  and multisensor capabilities created every channel. **After updating**,
+  entities of unnamed channels of those devices are disabled by the
+  integration; name the channel under **Configure > Edit device** to enable
+  it again. Entities you disabled yourself stay disabled. For device-centric
+  YAML, `enabled: false` or a missing channel has the same effect.
+
 ### Fixed
 
 - **Climate entities work again on Home Assistant before 2026.12.** 3.8.1
