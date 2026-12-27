@@ -40,6 +40,7 @@ def ensure_homeassistant_stubs():
         EVENT = 'event'
         NUMBER = 'number'
         SELECT = 'select'
+        TEXT = 'text'
     ha_const.Platform = _Platform
 
     ha_core = types.ModuleType('homeassistant.core')

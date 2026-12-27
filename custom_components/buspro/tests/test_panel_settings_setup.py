@@ -47,6 +47,9 @@ def _stubs():
     switch.PLATFORM_SCHEMA = MagicMock()
     select = types.ModuleType("homeassistant.components.select")
     select.SelectEntity = _Entity
+    text = types.ModuleType("homeassistant.components.text")
+    text.TextEntity = _Entity
+    text.TextMode = enum.Enum("TextMode", "TEXT PASSWORD")
     sensor = types.ModuleType("homeassistant.components.sensor")
     sensor.SensorEntity = _Entity
     entity = types.ModuleType("homeassistant.helpers.entity")
@@ -59,6 +62,7 @@ def _stubs():
         "homeassistant.components.switch": switch,
         "homeassistant.components.select": select,
         "homeassistant.components.sensor": sensor,
+        "homeassistant.components.text": text,
         "homeassistant.helpers.entity": entity,
         "homeassistant.exceptions": exceptions,
     }
@@ -88,7 +92,7 @@ class PanelSettingsSetupTest(unittest.TestCase):
             if not hasattr(ha_const, attr):
                 setattr(ha_const, attr, value)
                 self.addCleanup(delattr, ha_const, attr)
-        for name in ("number", "switch", "panel_select", "panel_buttons"):
+        for name in ("number", "switch", "panel_select", "panel_buttons", "text"):
             full = f"custom_components.buspro.{name}"
             sys.modules.pop(full, None)
             self.addCleanup(sys.modules.pop, full, None)
@@ -178,6 +182,72 @@ class PanelSettingsSetupTest(unittest.TestCase):
             {"target_count": 1, "targets": [{"channel": 4}]},
         )
         settings.button_name.assert_called_with(1)
+
+    def test_target_text_entities(self):
+        with patch(
+            "custom_components.buspro.helpers.sensor_settings.registry_device_definitions",
+            return_value=[],
+        ):
+            added = self.text.panel_target_entities(
+                self.module, self.hass, _Entry([_device("2.103", "HDL-MP2B/TILE.48")])
+            )
+        self.assertEqual(
+            [e._attr_unique_id for e in added],
+            [
+                "buspro-2.103-settings-button_1_targets",
+                "buspro-2.103-settings-button_1_targets_2",
+                "buspro-2.103-settings-button_2_targets",
+                "buspro-2.103-settings-button_2_targets_2",
+            ],
+        )
+        settings = self.settings[(2, 103)]
+        first, second = added[0], added[1]
+        self.assertEqual((first.name, second.name), (
+            "Button 1 targets", "Button 1 second action targets"))
+        self.assertEqual(first._attr_native_max, 255)
+
+        settings.target_list.return_value = [
+            {"type": 0x59, "subnet": 2, "device": 5, "channel": 4, "level": 100,
+             "time": "0:00", "raw": "59020504640000"},
+            {"type": 0x59, "subnet": 2, "device": 5, "channel": 5, "level": 50,
+             "time": "0:00", "raw": "59020505320000"},
+        ]
+        self.assertTrue(first.available)
+        self.assertEqual(first.native_value, "2.5:4, 2.5:5=50")
+        settings.target_list.return_value = None
+        self.assertFalse(first.available)
+        self.assertIsNone(first.native_value)
+
+        # The second action reports its name from the mode.
+        settings.target_limit.return_value = 49
+        settings.button_mode.return_value = 0x11
+        self.assertEqual(
+            second.extra_state_attributes,
+            {"target_limit": 49, "mode": "Short / Long Press", "action": "long_press"},
+        )
+        settings.button_mode.return_value = 0x01
+        self.assertNotIn("action", second.extra_state_attributes)
+
+        settings.target_list.return_value = []
+        settings.replace_button_targets = AsyncMock(return_value=True)
+        asyncio.run(first.async_set_value("2.5:4, 2.5:5=50"))
+        (button, action, entries), _ = settings.replace_button_targets.call_args
+        self.assertEqual((button, action, len(entries)), (1, 0, 2))
+        asyncio.run(second.async_set_value(""))
+        self.assertEqual(settings.replace_button_targets.call_args.args[1:], (1, []))
+
+        with self.assertRaises(_HomeAssistantError):
+            asyncio.run(first.async_set_value("nonsense"))
+        settings.replace_button_targets.side_effect = ValueError("too many")
+        with self.assertRaises(_HomeAssistantError):
+            asyncio.run(first.async_set_value("2.5:4"))
+        settings.replace_button_targets.side_effect = None
+        settings.replace_button_targets.return_value = False
+        with self.assertRaises(_HomeAssistantError):
+            asyncio.run(first.async_set_value("2.5:4"))
+        settings.target_list.return_value = None
+        with self.assertRaises(_HomeAssistantError):
+            asyncio.run(first.async_set_value("2.5:4"))
 
     def test_four_button_tile_gets_four_buttons_of_selects(self):
         entities = self._entities([_device("2.104", "HDL-MP4B/TILE.48")], "select")

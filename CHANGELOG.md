@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0-beta.5] - 2026-12-27
+
+### Added
+
+- **Button targets can be edited in the UI.** Each panel button (up to four)
+  gets a configuration text entity "Button N targets" holding the whole list
+  as `subnet.device:channel` separated by commas, with an optional `=level`
+  (100 is ON): `2.5:4, 2.5:5=50`. Editing it rewrites only the slots that
+  changed and keeps the time of unchanged targets; an empty text removes all
+  targets. The two-action modes also get "Button N second action targets"
+  (unavailable otherwise), and the entity attributes show the mode, the
+  action and the target limit. A target of another type or with a time is
+  shown as `#` plus its raw bytes and is kept when the text is saved
+  unchanged. Changing a button's mode now reads its targets again.
+
 ## [3.8.0-beta.4] - 2026-12-27
 
 ### Fixed

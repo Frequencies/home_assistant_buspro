@@ -88,6 +88,7 @@ ENTRY_PLATFORMS = [
     Platform.FAN,
     Platform.NUMBER,
     Platform.SELECT,
+    Platform.TEXT,
 ]
 
 SERVICE_BUSPRO_SEND_MESSAGE = "send_message"

@@ -56,6 +56,7 @@ param, t1, t2]``
 
 import asyncio
 import logging
+import re
 from collections import namedtuple
 
 from .control import _GenericControl
@@ -285,6 +286,53 @@ def decode_button_name(data):
     return bytes(data[:NAME_LENGTH]).split(b"\x00")[0].decode(
         NAME_ENCODING, errors="replace"
     )
+
+
+def format_target(target):
+    """Compact text of a decoded target: ``2.5:4`` or ``2.5:4=50`` (level).
+
+    A target that cannot be written that way (other type, non-zero time) is
+    shown as ``#`` plus its 7 raw bytes in hex, which parses back unchanged.
+    """
+    if target["type"] == TARGET_TYPE_SINGLE_CHANNEL and target["time"] == "0:00":
+        text = f"{target['subnet']}.{target['device']}:{target['channel']}"
+        return text if target["level"] == 100 else f"{text}={target['level']}"
+    return "#" + target["raw"]
+
+
+_TARGET_TEXT = re.compile(r"^(\d+)\.(\d+):(\d+)(?:=(\d+))?$")
+_RAW_TARGET_TEXT = re.compile(r"^#([0-9a-fA-F]{14})$")
+
+
+def parse_targets(text):
+    """Parse ``2.5:4, 2.5:5=50`` into 7-byte target entries (see format_target)."""
+    entries = []
+    for token in re.split(r"[,;\n]", text or ""):
+        token = token.strip()
+        if not token:
+            continue
+        raw = _RAW_TARGET_TEXT.match(token)
+        if raw:
+            entries.append(bytes.fromhex(raw.group(1)))
+            continue
+        match = _TARGET_TEXT.match(token)
+        if not match:
+            raise ValueError(
+                f"{token!r} is not a target; use subnet.device:channel[=level], "
+                "for example 2.5:4 or 2.5:4=50"
+            )
+        subnet, device, channel = (int(match.group(i)) for i in (1, 2, 3))
+        level = 100 if match.group(4) is None else int(match.group(4))
+        if not (0 <= subnet <= 254 and 0 <= device <= 254):
+            raise ValueError(f"{subnet}.{device} is not a valid device address")
+        if not 1 <= channel <= 255:
+            raise ValueError(f"{channel} is not a valid channel")
+        if not 0 <= level <= 100:
+            raise ValueError(f"{level} is out of range 0..100")
+        entries.append(
+            bytes([TARGET_TYPE_SINGLE_CHANNEL, subnet, device, channel, level, 0, 0])
+        )
+    return entries
 
 
 def decode_target(payload):
@@ -628,6 +676,45 @@ class PanelSettings(Device):
         await self.read_button_info([button])
         return ok
 
+    def target_list(self, button, action):
+        """Targets of one action as read from the panel, or None if unavailable.
+
+        Unavailable: not read yet, the mode supports no targets, or the mode
+        has no such action.
+        """
+        try:
+            return self._action_targets(button, action)[2]
+        except (RuntimeError, ValueError):
+            return None
+
+    async def replace_button_targets(self, button, action, entries):
+        """Make one action's list equal ``entries`` (7-byte target entries).
+
+        Only the slots that differ are written; entries equal to the current
+        one at the same position keep their time bytes.
+        """
+        first, limit, current = self._action_targets(button, action)
+        if len(entries) > limit:
+            raise ValueError(
+                f"{len(entries)} targets given, this mode supports {limit} per action"
+            )
+        if any(len(entry) != 7 for entry in entries):
+            raise ValueError("A target entry is 7 bytes")
+        old = [bytes.fromhex(target["raw"]) for target in current]
+        new = [bytes(entry) for entry in entries]
+        for position, entry in enumerate(old[: len(new)]):
+            if new[position][:5] == entry[:5]:
+                new[position] = entry
+        writes = []
+        for position in range(max(len(old), len(new))):
+            desired = new[position] if position < len(new) else UNUSED_TARGET
+            existing = old[position] if position < len(old) else UNUSED_TARGET
+            if desired != existing:
+                writes.append((first + position, desired))
+        ok = await self._write_slots(button, writes) if writes else True
+        await self.read_button_info([button])
+        return ok
+
     async def clear_button_target(self, button, action, position=None):
         """Remove one target (later ones move up) or all of the action's."""
         first, _limit, current = self._action_targets(button, action)
@@ -792,6 +879,9 @@ class PanelSettings(Device):
                 ]
                 self._remember_eco_delay()
                 self._call_device_updated()
+                if block == BUTTON_MODES_BLOCK:
+                    # The mode decides the target limit and actions.
+                    self._spawn(self.read_button_info([index + 1]))
             return success
 
     def close(self):

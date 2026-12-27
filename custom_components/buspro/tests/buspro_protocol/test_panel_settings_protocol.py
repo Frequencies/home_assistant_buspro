@@ -39,6 +39,8 @@ from pybuspro.devices.panel_settings import (  # noqa: E402
     SECOND_ACTION,
     decode_button_name,
     decode_target,
+    format_target,
+    parse_targets,
     indicator_mode_field,
     indicator_off_color_field,
     indicator_on_color_field,
@@ -557,6 +559,39 @@ def _entry(subnet, device, channel, level=0x64):
 UNUSED = bytes([0x00] + [0xFF] * 6)
 
 
+class TargetTextTest(unittest.TestCase):
+    def test_parse(self):
+        self.assertEqual(
+            parse_targets("2.5:4, 2.5:5=50;\n2.6:1=0"),
+            [_entry(2, 5, 4), _entry(2, 5, 5, 50), _entry(2, 6, 1, 0)],
+        )
+        self.assertEqual(parse_targets(""), [])
+        self.assertEqual(parse_targets(" , "), [])
+        self.assertEqual(
+            parse_targets("#59020501640300"), [bytes.fromhex("59020501640300")]
+        )
+
+    def test_parse_rejects_bad_targets(self):
+        for bad in ("2.5", "2.5:", "a.b:c", "2.255:1", "2.5:0", "2.5:256", "2.5:1=101", "2.5:1 2.5:2"):
+            with self.assertRaises(ValueError, msg=bad):
+                parse_targets(bad)
+
+    def test_format_round_trips_through_parse(self):
+        for entry in (
+            _entry(2, 5, 4),
+            _entry(2, 5, 5, 50),
+            _entry(2, 5, 6, 0),
+            bytes.fromhex("59020501640300"),  # has a time: shown raw
+            bytes.fromhex("12020501640000"),  # other type: shown raw
+        ):
+            target = decode_target([1, 1, *entry])
+            self.assertEqual(parse_targets(format_target(target)), [entry])
+        self.assertEqual(format_target(decode_target([1, 1, *_entry(2, 5, 4)])), "2.5:4")
+        self.assertEqual(
+            format_target(decode_target([1, 1, *_entry(2, 5, 5, 50)])), "2.5:5=50"
+        )
+
+
 class PanelTargetWriteTest(unittest.IsolatedAsyncioTestCase):
     """Target writes against a fake panel that keeps its slots (clicks.pcapng)."""
 
@@ -582,6 +617,8 @@ class PanelTargetWriteTest(unittest.IsolatedAsyncioTestCase):
                 if self.ack_writes:
                     self.slots[(payload[0], payload[1])] = bytes(payload[2:9])
                     reply(_telegram(OperateCode.WritePanelButtonTargetResponse, payload[:2]))
+            elif code == OperateCode.WritePanelButtonModes:
+                reply(_telegram(OperateCode.WritePanelButtonModesResponse, [0xF8]))
             elif code == OperateCode.ReadPanelButtonTarget:
                 entry = self.slots.get(tuple(payload), UNUSED)
                 reply(
@@ -678,6 +715,70 @@ class PanelTargetWriteTest(unittest.IsolatedAsyncioTestCase):
         )
         # One prelude for the whole batch.
         self.assertEqual(self.sent_codes.count(OperateCode.PanelBeginWrite), 1)
+
+    async def test_replace_writes_only_changed_slots(self):
+        await self._setup(
+            0x07, {1: _entry(2, 5, 1), 2: _entry(2, 5, 2), 3: _entry(2, 5, 3)}
+        )
+        # Slot 1 is unchanged, slot 2 gets a new channel, slot 3 is dropped.
+        ok = await self.settings.replace_button_targets(
+            1, FIRST_ACTION, parse_targets("2.5:1, 2.5:9")
+        )
+        self.assertTrue(ok)
+        self.assertEqual(
+            self.writes, [(1, 2, *_entry(2, 5, 9)), (1, 3, *UNUSED)]
+        )
+        self.assertEqual(
+            [t["channel"] for t in self.settings.button_targets(1)], [1, 9]
+        )
+        self.writes.clear()
+        self.sent_codes.clear()
+        # Same list again: nothing written, not even the prelude.
+        await self.settings.replace_button_targets(
+            1, FIRST_ACTION, parse_targets("2.5:1, 2.5:9")
+        )
+        self.assertEqual((self.writes, self.sent_codes.count(OperateCode.PanelBeginWrite)), ([], 0))
+
+    async def test_replace_keeps_the_time_of_unchanged_entries(self):
+        await self._setup(0x07, {1: bytes.fromhex("59020501640307")})
+        await self.settings.replace_button_targets(
+            1, FIRST_ACTION, parse_targets("2.5:1, 2.5:2")
+        )
+        # Only the new second slot is written; slot 1 keeps its 3:07 time.
+        self.assertEqual([w[1] for w in self.writes], [2])
+        self.assertEqual(self.slots[(1, 1)], bytes.fromhex("59020501640307"))
+
+    async def test_replace_second_action_and_clear_all(self):
+        await self._setup(0x11, {1: _entry(2, 5, 4), 50: _entry(2, 5, 5)})
+        await self.settings.replace_button_targets(
+            1, SECOND_ACTION, parse_targets("2.5:5, 2.5:6")
+        )
+        self.assertEqual(self.writes, [(1, 51, *_entry(2, 5, 6))])
+        self.writes.clear()
+        await self.settings.replace_button_targets(1, FIRST_ACTION, [])
+        self.assertEqual(self.writes, [(1, 1, *UNUSED)])
+
+    async def test_replace_validation_and_target_list(self):
+        self.assertIsNone(self.settings.target_list(1, FIRST_ACTION))  # not read
+        await self._setup(0x01, {1: _entry(2, 5, 4)})  # Single ON/OFF: 1 target
+        self.assertEqual(len(self.settings.target_list(1, FIRST_ACTION)), 1)
+        self.assertIsNone(self.settings.target_list(1, SECOND_ACTION))
+        with self.assertRaises(ValueError):
+            await self.settings.replace_button_targets(
+                1, FIRST_ACTION, parse_targets("2.5:1, 2.5:2")
+            )
+        with self.assertRaises(ValueError):
+            await self.settings.replace_button_targets(1, FIRST_ACTION, [b"\x59\x02"])
+        await self._setup(0x00)  # Invalid: no targets at all
+        self.assertIsNone(self.settings.target_list(1, FIRST_ACTION))
+        self.assertEqual(self.writes, [])
+
+    async def test_mode_write_refreshes_the_buttons_targets(self):
+        await self._setup(0x07, {1: _entry(2, 5, 1)})
+        self.assertTrue(await self.settings.write(button_mode_field(1), 0x11))
+        for _ in range(100):
+            await asyncio.sleep(0)
+        self.assertIn(OperateCode.ReadPanelButtonTarget, self.sent_codes)
 
     async def test_validation(self):
         with self.assertRaises(RuntimeError):  # nothing read yet
