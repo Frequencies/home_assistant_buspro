@@ -45,7 +45,7 @@ DIMMER_MODELS = {
         "channels": 6,
         "dimmer_diagnostics": True,
         # Per-channel low / high limit, max dimming and dimming curve,
-        # decoded from Setup Tool captures (pybuspro/devices/dimmer_settings.py).
+        # decoded from Setup Tool captures (pybuspro/devices/dimmer/settings.py).
         "dimmer_settings": ("low", "high", "max", "curve"),
     },
     "HDL-MRDA0610.433": {

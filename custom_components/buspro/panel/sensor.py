@@ -10,7 +10,7 @@ from homeassistant.const import EntityCategory
 
 from ..helpers.entity import parse_device_address
 from . import panel_definitions, panel_settings_definitions
-from ..pybuspro.devices.panel_settings import BUTTON_MODES
+from ..pybuspro.devices.panel import BUTTON_MODES
 from ..const import DOMAIN
 from ..helpers.actions import decode_action
 

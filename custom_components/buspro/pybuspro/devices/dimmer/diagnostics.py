@@ -3,9 +3,9 @@
 import asyncio
 import time
 
-from .control import _GenericControl
-from .device import Device
-from ..helpers.enums import OperateCode
+from ..control import _GenericControl
+from ..device import Device
+from ...helpers.enums import OperateCode
 
 
 class DimmerDiagnostics(Device):

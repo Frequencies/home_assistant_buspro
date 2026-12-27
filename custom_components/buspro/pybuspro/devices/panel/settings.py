@@ -1,358 +1,56 @@
-"""Configuration of HDL smart panels (HDL-MP2B/TILE.48).
-
-Decoded from an HDL Buspro Setup Tool capture of one panel. A block is read
-with an empty request (``indicator``: ``[button]``) and written with the same
-bytes it returns, acknowledged with ``[0xF8]`` (``indicator``: ``[button,
-0xF8]``). Before every write the Setup Tool sends ``0x354D [0, 0]``, which the
-panel acknowledges with ``[0xF8]``; this class does the same.
-
-``levels`` (0xE010/0xE012, 3 bytes)
-    ``b0`` indicator brightness in the off state, ``b1`` in the on state
-    (percent), ``b2`` lock control (1 == panel locked).
-
-``behaviour`` (0xE138/0xE13A, 11 bytes)
-    ``b1`` backlight brightness 0..10, ``b5`` wake up and trigger,
-    ``b6`` indicator brightness in eco mode (percent), ``b8`` proximity
-    sensing, ``b9`` proximity sensitivity (percent). ``b0`` is eco mode and
-    its delay in one: 10..99 is the delay in seconds with eco enabled, 100
-    (0x64) means eco disabled. ``b2``, ``b3`` (0x14), ``b4``, ``b7`` and
-    ``b10`` (0 or 0x64 depending on the panel) are kept as read.
-
-``press_times`` (0xE0E0/0xE0E2)
-    The reply is ``[0xF8, *6 bytes]``, the write is those 6 bytes plus two
-    zero bytes. ``b1`` minimum dimming brightness (percent), ``b3`` long
-    press and ``b5`` double click in 0.1 s.
-
-``temperature`` (0xE0F8/0xE0FA)
-    The reply is 5 bytes, the write the first 4: ``b0`` broadcast on/off,
-    ``b1``/``b2`` target subnet / device, ``b3`` temperature compensation
-    with an offset of 10 (0x02 == -8, 0x0A == 0, 0x12 == +8). The 5th reply
-    byte is the measured temperature and is not written back.
-
-``indicator_<n>`` (0x354B/0x3549, 8 bytes, one per button)
-    ``[button, RGB mode, on R, G, B, off R, G, B]``. RGB mode 0 == no action,
-    1 == flash once, 2 == last status.
-
-``button_modes`` (0xE008/0xE00A)
-    ``[mode of button 1, 2, 3, 4]``, see ``BUTTON_MODES``. The reply carries
-    four more bytes that change between reads and are ignored; the write is
-    the four mode bytes only.
-
-Button names and targets are read only (``Button setting`` tab):
-
-``0xE004 [button]`` -> ``0xE005 [button, name x 20]``
-    Name in the Windows ANSI code page (cp1251 on the capture), zero padded.
-``0xE000 [button, n]`` -> ``0xE001 [button, n, type, subnet, device, channel,
-param, t1, t2]``
-    Target ``n`` (1-based). Type 0x59 is "single channel control": param is
-    the level (0x64 == ON) and ``t1:t2`` the time shown as "Param 3". A target
-    with type 0x00 / 0xFF or subnet 0xFF is unused and ends the list. In the
-    two-action modes (``MODE_ACTIONS``) the second action's list starts at
-    slot 50. Written with ``0xE002`` (same layout, acknowledged with
-    ``[button, n]``) after the ``0x354D`` prelude, one prelude per batch.
-    Deleting writes an unused entry; the Setup Tool also moves the later
-    entries up so that a list never has a gap.
-"""
+"""Reads and writes the configuration blocks, names and targets of one panel."""
 
 import asyncio
 import logging
-import re
-from collections import namedtuple
 
-from .control import _GenericControl
-from .device import Device, startup_read_delay
-from ..helpers.enums import OperateCode, SuccessOrFailure
+from ..control import _GenericControl
+from ..device import Device, startup_read_delay
+from ...helpers.enums import OperateCode, SuccessOrFailure
+from .fields import (
+    BEHAVIOUR_BLOCK,
+    BLOCKS,
+    BUTTON_MODE,
+    BUTTON_MODES,
+    BUTTON_MODES_BLOCK,
+    BYTE_LIMITS,
+    COLOR,
+    COMPENSATION_OFFSET,
+    COMPENSATION_RANGE,
+    DEFAULT_TARGET_LIMIT,
+    ECO,
+    ECO_DELAY,
+    ECO_DELAY_RANGE,
+    ECO_DISABLED,
+    ECO_MODE,
+    FIELDS,
+    FLAG,
+    INDICATOR_BLOCK,
+    MAX_MODE_BUTTONS,
+    MAX_TARGETS,
+    MODE,
+    MODE_ACTIONS,
+    MODE_TARGET_LIMITS,
+    OFFSET,
+    PERCENT,
+    RGB_MODES,
+    SECOND_ACTION,
+    SECOND_ACTION_FIRST_SLOT,
+    TENTHS,
+    UNUSED_TARGET,
+    _INDICATOR,
+    button_mode_field,
+    indicator_block,
+    indicator_mode_field,
+    indicator_off_color_field,
+    indicator_on_color_field,
+)
+from .targets import (
+    TARGET_TYPE_SINGLE_CHANNEL,
+    decode_button_name,
+    decode_target,
+)
 
 _LOGGER = logging.getLogger(__name__)
-
-_Block = namedtuple(
-    "_Block",
-    "read read_response write write_response length prefixed write_length",
-)
-
-LEVELS_BLOCK = "levels"
-BEHAVIOUR_BLOCK = "behaviour"
-PRESS_TIMES_BLOCK = "press_times"
-TEMPERATURE_BLOCK = "temperature"
-INDICATOR_BLOCK = "indicator"
-BUTTON_MODES_BLOCK = "button_modes"
-
-BLOCKS = {
-    LEVELS_BLOCK: _Block(
-        OperateCode.ReadPanelLevels,
-        OperateCode.ReadPanelLevelsResponse,
-        OperateCode.WritePanelLevels,
-        OperateCode.WritePanelLevelsResponse,
-        3,
-        False,
-        3,
-    ),
-    BEHAVIOUR_BLOCK: _Block(
-        OperateCode.ReadPanelBehaviour,
-        OperateCode.ReadPanelBehaviourResponse,
-        OperateCode.WritePanelBehaviour,
-        OperateCode.WritePanelBehaviourResponse,
-        11,
-        False,
-        11,
-    ),
-    PRESS_TIMES_BLOCK: _Block(
-        OperateCode.ReadPanelPressTimes,
-        OperateCode.ReadPanelPressTimesResponse,
-        OperateCode.WritePanelPressTimes,
-        OperateCode.WritePanelPressTimesResponse,
-        6,
-        True,
-        8,
-    ),
-    TEMPERATURE_BLOCK: _Block(
-        OperateCode.ReadPanelTemperatureBroadcast,
-        OperateCode.ReadPanelTemperatureBroadcastResponse,
-        OperateCode.WritePanelTemperatureBroadcast,
-        OperateCode.WritePanelTemperatureBroadcastResponse,
-        5,
-        False,
-        4,
-    ),
-    BUTTON_MODES_BLOCK: _Block(
-        OperateCode.ReadPanelButtonModes,
-        OperateCode.ReadPanelButtonModesResponse,
-        OperateCode.WritePanelButtonModes,
-        OperateCode.WritePanelButtonModesResponse,
-        4,
-        False,
-        4,
-    ),
-}
-_INDICATOR = _Block(
-    OperateCode.ReadPanelIndicator,
-    OperateCode.ReadPanelIndicatorResponse,
-    OperateCode.WritePanelIndicator,
-    OperateCode.WritePanelIndicatorResponse,
-    8,
-    False,
-    8,
-)
-
-OFF_BRIGHTNESS = "off_brightness"
-ON_BRIGHTNESS = "on_brightness"
-LOCK = "lock"
-BACKLIGHT_BRIGHTNESS = "backlight_brightness"
-WAKE_UP = "wake_up"
-ECO_INDICATOR_BRIGHTNESS = "eco_indicator_brightness"
-PROXIMITY_SENSING = "proximity_sensing"
-PROXIMITY_SENSITIVITY = "proximity_sensitivity"
-MIN_DIMMING_BRIGHTNESS = "min_dimming_brightness"
-LONG_PRESS = "long_press"
-DOUBLE_CLICK = "double_click"
-BROADCAST_TEMPERATURE = "broadcast_temperature"
-BROADCAST_SUBNET = "broadcast_subnet"
-BROADCAST_DEVICE = "broadcast_device"
-
-BROADCAST_COMPENSATION = "temperature_compensation"
-ECO_MODE = "eco_mode"
-ECO_DELAY = "eco_delay"
-
-FLAG, PERCENT, TENTHS, BYTE, MODE, COLOR, ECO, OFFSET, BUTTON_MODE = (
-    "flag",
-    "percent",
-    "tenths",
-    "byte",
-    "mode",
-    "color",
-    "eco",
-    "offset",
-    "button_mode",
-)
-
-ECO_DISABLED = 0x64
-ECO_DELAY_RANGE = (10, 99)
-COMPENSATION_RANGE = (-8, 8)
-COMPENSATION_OFFSET = 10
-
-# field -> (block, byte index, kind)
-FIELDS = {
-    OFF_BRIGHTNESS: (LEVELS_BLOCK, 0, PERCENT),
-    ON_BRIGHTNESS: (LEVELS_BLOCK, 1, PERCENT),
-    LOCK: (LEVELS_BLOCK, 2, FLAG),
-    BACKLIGHT_BRIGHTNESS: (BEHAVIOUR_BLOCK, 1, BYTE),
-    WAKE_UP: (BEHAVIOUR_BLOCK, 5, FLAG),
-    ECO_INDICATOR_BRIGHTNESS: (BEHAVIOUR_BLOCK, 6, PERCENT),
-    PROXIMITY_SENSING: (BEHAVIOUR_BLOCK, 8, FLAG),
-    PROXIMITY_SENSITIVITY: (BEHAVIOUR_BLOCK, 9, PERCENT),
-    MIN_DIMMING_BRIGHTNESS: (PRESS_TIMES_BLOCK, 1, PERCENT),
-    LONG_PRESS: (PRESS_TIMES_BLOCK, 3, TENTHS),
-    DOUBLE_CLICK: (PRESS_TIMES_BLOCK, 5, TENTHS),
-    BROADCAST_TEMPERATURE: (TEMPERATURE_BLOCK, 0, FLAG),
-    BROADCAST_SUBNET: (TEMPERATURE_BLOCK, 1, BYTE),
-    BROADCAST_DEVICE: (TEMPERATURE_BLOCK, 2, BYTE),
-    BROADCAST_COMPENSATION: (TEMPERATURE_BLOCK, 3, OFFSET),
-    ECO_MODE: (BEHAVIOUR_BLOCK, 0, ECO),
-    ECO_DELAY: (BEHAVIOUR_BLOCK, 0, ECO),
-}
-
-# Maximum value a BYTE field may take.
-BYTE_LIMITS = {BACKLIGHT_BRIGHTNESS: 10, BROADCAST_SUBNET: 254, BROADCAST_DEVICE: 254}
-
-# Indicator RGB mode, byte 1 of the indicator block.
-RGB_MODES = {0: "no_action", 1: "flash_once", 2: "last_status"}
-
-# Button mode codes, from writing every entry of the Setup Tool's dropdown in
-# its order (2.103 buttons mode.pcapng).
-BUTTON_MODES = {
-    0x00: "Invalid",
-    0x02: "Single ON",
-    0x03: "Single OFF",
-    0x01: "Single ON/OFF",
-    0x04: "Combination ON",
-    0x05: "Combination OFF",
-    0x07: "Combination ON/OFF",
-    0x0A: "Dblclick/Single",
-    0x0B: "Dblclick/Combined",
-    0x06: "Momentary",
-    0x11: "Short / Long Press",
-    0x10: "Short Press / Long Jog",
-}
-MAX_MODE_BUTTONS = 4
-
-# Targets a button supports in each mode, as listed by the Setup Tool. The
-# double click / long press modes allow 49 per action: the first action's
-# targets are slots 1..49, the second action's start at slot 50 (0x32).
-MAX_TARGETS = 99
-MODE_TARGET_LIMITS = {
-    0x00: 0,
-    0x04: 99,
-    0x05: 99,
-    0x07: 99,
-    0x0A: 49,
-    0x0B: 49,
-    0x11: 49,
-    0x10: 49,
-}
-SECOND_ACTION_FIRST_SLOT = 50
-# Modes with two actions: (first action, second action).
-MODE_ACTIONS = {
-    0x0A: ("single_click", "double_click"),
-    0x0B: ("combination", "double_click"),
-    0x11: ("short_press", "long_press"),
-    0x10: ("short_press", "long_jog"),
-}
-UNUSED_TARGET = bytes([0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
-FIRST_ACTION, SECOND_ACTION = 0, 1
-DEFAULT_TARGET_LIMIT = 1  # single ON / OFF / ON/OFF and momentary
-
-
-def button_mode_field(button):
-    return f"button_mode_{button}"
-
-
-# Colors the Setup Tool offers for the indicators (red, green, yellow, black
-# were captured; the others are the other RGB corners).
-COLORS = {
-    "black": (0x00, 0x00, 0x00),
-    "red": (0xFF, 0x00, 0x00),
-    "green": (0x00, 0xFF, 0x00),
-    "blue": (0x00, 0x00, 0xFF),
-    "yellow": (0xFF, 0xFF, 0x00),
-    "cyan": (0x00, 0xFF, 0xFF),
-    "magenta": (0xFF, 0x00, 0xFF),
-    "white": (0xFF, 0xFF, 0xFF),
-}
-
-
-def indicator_mode_field(button):
-    return f"indicator_mode_{button}"
-
-
-def indicator_on_color_field(button):
-    return f"indicator_on_color_{button}"
-
-
-def indicator_off_color_field(button):
-    return f"indicator_off_color_{button}"
-
-
-def indicator_block(button):
-    return f"{INDICATOR_BLOCK}_{button}"
-
-
-NAME_LENGTH = 20
-NAME_ENCODING = "cp1251"
-TARGET_TYPE_SINGLE_CHANNEL = 0x59
-_TARGET_TIMEOUT_SECONDS = 2
-
-
-def decode_button_name(data):
-    return bytes(data[:NAME_LENGTH]).split(b"\x00")[0].decode(
-        NAME_ENCODING, errors="replace"
-    )
-
-
-def format_target(target):
-    """Compact text of a decoded target: ``2.5:4`` or ``2.5:4=50`` (level).
-
-    A target that cannot be written that way (other type, non-zero time) is
-    shown as ``#`` plus its 7 raw bytes in hex, which parses back unchanged.
-    """
-    if target["type"] == TARGET_TYPE_SINGLE_CHANNEL and target["time"] == "0:00":
-        text = f"{target['subnet']}.{target['device']}:{target['channel']}"
-        return text if target["level"] == 100 else f"{text}={target['level']}"
-    return "#" + target["raw"]
-
-
-_TARGET_TEXT = re.compile(r"^(\d+)\.(\d+):(\d+)(?:=(\d+))?$")
-_RAW_TARGET_TEXT = re.compile(r"^#([0-9a-fA-F]{14})$")
-
-
-def parse_targets(text):
-    """Parse ``2.5:4, 2.5:5=50`` into 7-byte target entries (see format_target)."""
-    entries = []
-    for token in re.split(r"[,;\n]", text or ""):
-        token = token.strip()
-        if not token:
-            continue
-        raw = _RAW_TARGET_TEXT.match(token)
-        if raw:
-            entries.append(bytes.fromhex(raw.group(1)))
-            continue
-        match = _TARGET_TEXT.match(token)
-        if not match:
-            raise ValueError(
-                f"{token!r} is not a target; use subnet.device:channel[=level], "
-                "for example 2.5:4 or 2.5:4=50"
-            )
-        subnet, device, channel = (int(match.group(i)) for i in (1, 2, 3))
-        level = 100 if match.group(4) is None else int(match.group(4))
-        if not (0 <= subnet <= 254 and 0 <= device <= 254):
-            raise ValueError(f"{subnet}.{device} is not a valid device address")
-        if not 1 <= channel <= 255:
-            raise ValueError(f"{channel} is not a valid channel")
-        if not 0 <= level <= 100:
-            raise ValueError(f"{level} is out of range 0..100")
-        entries.append(
-            bytes([TARGET_TYPE_SINGLE_CHANNEL, subnet, device, channel, level, 0, 0])
-        )
-    return entries
-
-
-def decode_target(payload):
-    """Decode a 0xE001 reply, or return None for an unused target."""
-    if len(payload) < 9 or payload[2] in (0x00, 0xFF) or payload[3] == 0xFF:
-        return None
-    target = {
-        "index": payload[1],
-        "type": payload[2],
-        "subnet": payload[3],
-        "device": payload[4],
-        "channel": payload[5],
-        "level": payload[6],
-        "time": f"{payload[7]}:{payload[8]:02d}",
-        "raw": bytes(payload[2:9]).hex(),
-    }
-    if payload[2] == TARGET_TYPE_SINGLE_CHANNEL:
-        target["type_name"] = "single_channel"
-    return target
-
 
 _SUCCESS = SuccessOrFailure.Success.value[0]
 _READ_SPACING_SECONDS = 1
@@ -360,6 +58,7 @@ _RETRY_SECONDS = 60
 _REFRESH_SECONDS = 30 * 60
 _WRITE_TIMEOUT_SECONDS = 5
 _PRELUDE_TIMEOUT_SECONDS = 2
+_TARGET_TIMEOUT_SECONDS = 2
 
 
 class PanelSettings(Device):

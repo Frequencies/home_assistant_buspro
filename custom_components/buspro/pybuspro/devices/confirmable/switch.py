@@ -20,10 +20,10 @@ Configuration:
 """
 
 import asyncio
-from .confirmable import ConfirmableDevice
-from .control import _SingleChannelControl
-from .device import Device
-from ..helpers.enums import OperateCode
+from .base import ConfirmableDevice
+from ..control import _SingleChannelControl
+from ..device import Device
+from ...helpers.enums import OperateCode
 
 
 class Switch(ConfirmableDevice, Device):

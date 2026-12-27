@@ -10,7 +10,7 @@ ensure_homeassistant_stubs()
 from custom_components.buspro.pybuspro.core.telegram import Telegram
 from custom_components.buspro.pybuspro.helpers.enums import OperateCode
 from custom_components.buspro.pybuspro.devices.light import Light
-from custom_components.buspro.pybuspro.devices.light_confirmable import Light as LightConfirmable
+from custom_components.buspro.pybuspro.devices.confirmable.light import Light as LightConfirmable
 
 CLIENT_ADDRESS = (1, 100)
 DEVICE_ADDRESS = (1, 10)

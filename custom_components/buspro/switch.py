@@ -20,7 +20,7 @@ from .helpers.entity import (
 )
 from .panel import panel_settings_definitions
 from .helpers.sensor_settings import sensor_settings_definitions
-from .pybuspro.devices.panel_settings import (
+from .pybuspro.devices.panel import (
     BROADCAST_TEMPERATURE,
     ECO_MODE,
     LOCK,

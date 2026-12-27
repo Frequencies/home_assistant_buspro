@@ -89,7 +89,7 @@ class OperateCode(Enum):
     ReadLimitOfEveryChannel = b'\xF0\x16'
     ReadLimitOfEveryChannelResponse = b'\xF0\x17'
     # Dimmer channel limits / curve as used by HDL Buspro Setup Tool, decoded
-    # from captures on HDL-MDLED0605.432 (see devices/dimmer_settings.py).
+    # from captures on HDL-MDLED0605.432 (see devices/dimmer/settings.py).
     WriteLimitOfEveryChannel = b'\xF0\x18'
     WriteLimitOfEveryChannelResponse = b'\xF0\x19'
     ReadMaxDimmingOfEveryChannel = b'\xF0\x20'
@@ -185,7 +185,7 @@ class OperateCode(Enum):
 
     # Smart-panel (HDL-MP2B/TILE.48) configuration blocks, as used by HDL
     # Buspro Setup Tool. Decoded from a bus capture, see
-    # devices/panel_settings.py.
+    # devices/panel/.
     ReadPanelLevels = b'\xE0\x10'
     ReadPanelLevelsResponse = b'\xE0\x11'
     WritePanelLevels = b'\xE0\x12'

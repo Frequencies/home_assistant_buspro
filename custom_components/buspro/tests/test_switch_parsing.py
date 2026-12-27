@@ -10,7 +10,7 @@ ensure_homeassistant_stubs()
 from custom_components.buspro.pybuspro.core.telegram import Telegram
 from custom_components.buspro.pybuspro.helpers.enums import OperateCode
 from custom_components.buspro.pybuspro.devices.switch import Switch
-from custom_components.buspro.pybuspro.devices.switch_confirmable import Switch as SwitchConfirmable
+from custom_components.buspro.pybuspro.devices.confirmable.switch import Switch as SwitchConfirmable
 
 CLIENT_ADDRESS = (1, 100)
 DEVICE_ADDRESS = (1, 10)
@@ -149,7 +149,7 @@ class TestSwitchSceneControlResponse(unittest.TestCase):
 
 
 class TestSwitchConfirmableSingleChannelControlResponse(unittest.TestCase):
-    """SwitchConfirmable (switch_confirmable.py).
+    """SwitchConfirmable (confirmable/switch.py).
     Same as Switch but with length guard (>= 3 bytes) and mark_confirmed.
     """
     def setUp(self):

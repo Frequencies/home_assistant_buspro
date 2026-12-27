@@ -2,10 +2,10 @@ import asyncio
 import logging
 
 # from ..helpers.generics import Generics
-from .control import _ReadSensorStatus, _ReadStatusOfUniversalSwitch, _ReadStatusOfChannels, _ReadFloorHeatingStatus, \
+from ..control import _ReadSensorStatus, _ReadStatusOfUniversalSwitch, _ReadStatusOfChannels, _ReadFloorHeatingStatus, \
     _ReadDryContactStatus, _ReadSensorsInOneStatus
-from .device import Device, startup_read_delay
-from ..helpers.enums import *
+from ..device import Device, startup_read_delay
+from ...helpers.enums import *
 
 _LOGGER = logging.getLogger(__name__)
 

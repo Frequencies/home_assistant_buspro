@@ -28,11 +28,11 @@ Configuration:
 """
 
 import asyncio
-from .confirmable import ConfirmableDevice
-from .control import _ReadStatusOfChannels, _SingleChannelControl
-from .device import Device, startup_read_delay
-from ..helpers.enums import OperateCode
-from ..helpers.generics import Generics
+from .base import ConfirmableDevice
+from ..control import _ReadStatusOfChannels, _SingleChannelControl
+from ..device import Device, startup_read_delay
+from ...helpers.enums import OperateCode
+from ...helpers.generics import Generics
 
 
 class Light(ConfirmableDevice, Device):

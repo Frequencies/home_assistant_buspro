@@ -28,10 +28,10 @@ Configuration:
 """
 
 import asyncio
-from .confirmable import ConfirmableDevice
-from .control import _GenericControl
-from .device import Device, startup_read_delay
-from ..helpers.enums import OperateCode
+from .base import ConfirmableDevice
+from ..control import _GenericControl
+from ..device import Device, startup_read_delay
+from ...helpers.enums import OperateCode
 
 
 class Cover(ConfirmableDevice, Device):

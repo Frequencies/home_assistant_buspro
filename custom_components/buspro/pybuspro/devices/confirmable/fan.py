@@ -21,10 +21,10 @@ Configuration:
 """
 
 import asyncio
-from .confirmable import ConfirmableDevice
-from .control import _SingleChannelControl
-from .device import Device, startup_read_delay
-from ..helpers.enums import OperateCode
+from .base import ConfirmableDevice
+from ..control import _SingleChannelControl
+from ..device import Device, startup_read_delay
+from ...helpers.enums import OperateCode
 
 
 class Fan(ConfirmableDevice, Device):
@@ -162,7 +162,7 @@ class Fan(ConfirmableDevice, Device):
 
     async def read_status(self):
         """Request current fan speed status."""
-        from .control import _ReadStatusOfChannels
+        from ..control import _ReadStatusOfChannels
 
         rsc = _ReadStatusOfChannels(self._buspro)
         rsc.subnet_id, rsc.device_id = self._device_address

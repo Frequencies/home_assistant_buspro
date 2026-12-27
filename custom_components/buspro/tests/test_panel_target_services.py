@@ -12,7 +12,7 @@ ensure_homeassistant_stubs()
 
 import custom_components.buspro as buspro_init  # noqa: E402
 from custom_components.buspro import services  # noqa: E402
-from custom_components.buspro.pybuspro.devices.panel_settings import (  # noqa: E402
+from custom_components.buspro.pybuspro.devices.panel import (  # noqa: E402
     FIRST_ACTION,
     SECOND_ACTION,
 )

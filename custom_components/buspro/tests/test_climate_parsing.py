@@ -11,7 +11,7 @@ ensure_homeassistant_stubs()
 from custom_components.buspro.pybuspro.core.telegram import Telegram
 from custom_components.buspro.pybuspro.helpers.enums import OperateCode, SuccessOrFailure, WorkType
 from custom_components.buspro.pybuspro.devices.climate import Climate, FloorHeating
-from custom_components.buspro.pybuspro.devices.climate_confirmable import (
+from custom_components.buspro.pybuspro.devices.confirmable.climate import (
     FloorHeating as FloorHeatingConfirmable,
     PanelAC as PanelACConfirmable,
 )
@@ -482,7 +482,7 @@ class TestFloorHeatingBroadcastTemperature(unittest.TestCase):
 
 
 class TestFloorHeatingConfirmableReadStatusResponse(unittest.TestCase):
-    """Opcode 0x1945 in FloorHeatingConfirmable (climate_confirmable.py).
+    """Opcode 0x1945 in FloorHeatingConfirmable (confirmable/climate.py).
 
     DIFFERENT layout from climate.py FloorHeating for the same opcode:
       climate.py:    [temp_type, current_temp, status, mode, ...]
@@ -542,7 +542,7 @@ class TestFloorHeatingConfirmableReadStatusResponse(unittest.TestCase):
 
 
 class TestPanelACConfirmableReadPanelACResponse(unittest.TestCase):
-    """PanelAC (climate_confirmable.py) — same parsing as Climate plus mark_confirmed."""
+    """PanelAC (confirmable/climate.py) — same parsing as Climate plus mark_confirmed."""
     def setUp(self):
         self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
         self._patcher.start()

@@ -10,7 +10,7 @@ ensure_homeassistant_stubs()
 from custom_components.buspro.pybuspro.core.telegram import Telegram
 from custom_components.buspro.pybuspro.helpers.enums import OperateCode
 from custom_components.buspro.pybuspro.devices.cover import Cover
-from custom_components.buspro.pybuspro.devices.cover_confirmable import Cover as CoverConfirmable
+from custom_components.buspro.pybuspro.devices.confirmable.cover import Cover as CoverConfirmable
 
 CLIENT_ADDRESS = (1, 100)
 DEVICE_ADDRESS = (1, 10)

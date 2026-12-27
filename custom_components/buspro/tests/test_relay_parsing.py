@@ -10,7 +10,7 @@ ensure_homeassistant_stubs()
 from custom_components.buspro.pybuspro.core.telegram import Telegram
 from custom_components.buspro.pybuspro.helpers.enums import OperateCode
 from custom_components.buspro.pybuspro.devices.relay import RelayModule
-from custom_components.buspro.pybuspro.devices.relay_confirmable import RelayChannel
+from custom_components.buspro.pybuspro.devices.confirmable.relay import RelayChannel
 
 CLIENT_ADDRESS = (1, 100)
 DEVICE_ADDRESS = (1, 10)
@@ -184,7 +184,7 @@ class TestRelayModuleSceneControlResponse(unittest.TestCase):
 
 
 class TestRelayChannelConfirmableSingleChannelControlResponse(unittest.TestCase):
-    """RelayChannel (relay_confirmable.py) opcode 0x0032.
+    """RelayChannel (confirmable/relay.py) opcode 0x0032.
     payload[0]=channel, payload[2]=brightness. Min 3 bytes.
     """
 
@@ -229,7 +229,7 @@ class TestRelayChannelConfirmableSingleChannelControlResponse(unittest.TestCase)
 
 
 class TestRelayChannelConfirmableReadStatusOfChannelsResponse(unittest.TestCase):
-    """RelayChannel (relay_confirmable.py) opcode 0x0034.
+    """RelayChannel (confirmable/relay.py) opcode 0x0034.
     Guard: len(payload) > channel_number.
     Speed at payload[channel_number] directly.
     """

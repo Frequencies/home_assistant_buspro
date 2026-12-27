@@ -13,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).parents[2]))
 
 from pybuspro.core.telegram import Telegram  # noqa: E402
 from pybuspro.devices.dimmer import DimmerDiagnostics  # noqa: E402
-from pybuspro.devices import dimmer_settings as dimmer_settings_module  # noqa: E402
-from pybuspro.devices.dimmer_settings import (  # noqa: E402
+from pybuspro.devices.dimmer import settings as dimmer_settings_module  # noqa: E402
+from pybuspro.devices.dimmer import (  # noqa: E402
     CURVES,
     DimmerSettings,
     dimming_curve_field,

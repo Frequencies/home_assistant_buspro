@@ -127,7 +127,7 @@ def _panel_settings_for_call(module, call):
 
 async def _panel_target_call(module, call, operation):
     from homeassistant.exceptions import HomeAssistantError
-    from .pybuspro.devices.panel_settings import FIRST_ACTION, SECOND_ACTION
+    from .pybuspro.devices.panel import FIRST_ACTION, SECOND_ACTION
 
     settings = _panel_settings_for_call(module, call)
     action = SECOND_ACTION if call.data["action"] == "second" else FIRST_ACTION

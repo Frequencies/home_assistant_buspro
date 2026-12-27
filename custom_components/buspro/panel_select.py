@@ -12,8 +12,8 @@ from .const import DATA_BUSPRO_CONFIG
 from .dimmer import dimmer_settings_definitions
 from .helpers.entity import parse_device_address
 from .panel import panel_settings_definitions
-from .pybuspro.devices.dimmer_settings import CURVES, dimming_curve_field
-from .pybuspro.devices.panel_settings import (
+from .pybuspro.devices.dimmer import CURVES, dimming_curve_field
+from .pybuspro.devices.panel import (
     BUTTON_MODES,
     COLORS,
     MAX_MODE_BUTTONS,

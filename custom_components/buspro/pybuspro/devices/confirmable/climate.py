@@ -35,8 +35,8 @@ Configuration:
 
 import asyncio
 import struct
-from .confirmable import ConfirmableDevice
-from .control import (
+from .base import ConfirmableDevice
+from ..control import (
     _ReadFloorHeatingStatus,
     _ControlFloorHeatingStatus,
     _ReadFloorHeatingModuleStatus,
@@ -46,8 +46,8 @@ from .control import (
     _ReadPanelAC,
     _ControlPanelAC,
 )
-from .device import Device, startup_read_delay
-from ..helpers.enums import (
+from ..device import Device, startup_read_delay
+from ...helpers.enums import (
     OperateCode,
     SuccessOrFailure,
     TemperatureType,

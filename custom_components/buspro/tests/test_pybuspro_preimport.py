@@ -22,8 +22,8 @@ class PyBusproPreimportTest(unittest.TestCase):
             missing = [m for m in (
                 base + ".buspro",
                 base + ".devices",
-                base + ".devices.panel_settings",
-                base + ".devices.sensor_settings",
+                base + ".devices.panel.settings",
+                base + ".devices.sensor.settings",
                 base + ".devices.climate",
             ) if m not in sys.modules]
             print(missing)
