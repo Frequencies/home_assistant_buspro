@@ -141,8 +141,15 @@ class DeviceRecordTest(unittest.TestCase):
 
 
 class RuntimeManagedDevicesTest(unittest.TestCase):
-    def _hass(self, entry_ids, yaml_devices):
-        entries = [SimpleNamespace(entry_id=i) for i in entry_ids]
+    def _hass(self, entry_ids, yaml_devices, disabled=(), ignored=()):
+        entries = [
+            SimpleNamespace(
+                entry_id=i,
+                disabled_by="user" if i in disabled else None,
+                source="ignore" if i in ignored else "user",
+            )
+            for i in entry_ids
+        ]
         return SimpleNamespace(
             data={DATA_BUSPRO_CONFIG: {"yaml_managed_devices": yaml_devices}},
             config_entries=SimpleNamespace(async_entries=lambda domain: entries),
@@ -157,6 +164,16 @@ class RuntimeManagedDevicesTest(unittest.TestCase):
             [d["address"] for d in runtime_managed_devices(hass, first)], ["1.50", "1.10"]
         )
         self.assertEqual(runtime_managed_devices(hass, second), [])
+
+    def test_disabled_and_ignored_entries_never_own_yaml_devices(self):
+        yaml_devices = [{"address": "1.10"}]
+        hass = self._hass(["old", "skip", "e2"], yaml_devices, disabled={"old"}, ignored={"skip"})
+        active = SimpleNamespace(entry_id="e2", options={})
+        self.assertEqual(
+            [d["address"] for d in runtime_managed_devices(hass, active)], ["1.10"]
+        )
+        disabled = SimpleNamespace(entry_id="old", options={})
+        self.assertEqual(runtime_managed_devices(hass, disabled), [])
 
     def test_hass_without_data_dict(self):
         entry = SimpleNamespace(entry_id="e1", options={"managed_devices": [{"address": "1"}]})

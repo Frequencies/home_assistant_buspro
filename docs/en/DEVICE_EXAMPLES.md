@@ -319,6 +319,41 @@ light:
         running_time: 0
 ```
 
+### Colour lights (RGB / RGBW)
+
+Group three (RGB) or four (RGBW) channels of a dimmer that drive one colour
+LED strip. The group becomes one `light` with a colour picker; its channels
+no longer have their own light.
+
+**UI:** on the channel step of the dimmer, fill in **Colour groups** with the
+channels in the order red, green, blue (and white). For an `HDL-MDLED0605.432`
+at `1.40` with an RGBW strip on channels 1-4:
+
+- Colour groups: `1, 2, 3, 4`
+
+**Result:**
+- `light.hdl_buspro_color_light_1_40_1_2_3_4` ("Kitchen RGBW", RGBW colour)
+- `light.hdl_buspro_dimmer_1_40_5` and `_6` (plain dimmer channels)
+
+Separate several groups with `;`, e.g. `1, 2, 3; 4, 5, 6` for two RGB strips.
+
+**Device-centric YAML:**
+
+```yaml
+buspro:
+  devices:
+    - address: "1.40"
+      name: "Kitchen"
+      model: "HDL-MDLED0605.432"
+      device_type: "dimmer"
+      color_groups:
+        - channels: [1, 2, 3, 4]   # red, green, blue, white
+          name: "Under cabinet"
+```
+
+An invalid group (wrong size, unknown or reused channel) is skipped with a
+warning in the log.
+
 ---
 
 <a id="cover-devices"></a>

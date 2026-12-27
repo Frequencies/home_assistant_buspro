@@ -24,6 +24,8 @@ CONF_CHANNEL_COUNT = "channel_count"
 CONF_CHANNELS = "channels"
 CONF_CHANNEL_NUMBER = "number"
 CONF_CHANNEL_ENABLED = "enabled"
+# Dimmer channels driven together as one RGB / RGBW light.
+CONF_COLOR_GROUPS = "color_groups"
 
 DEFAULT_MANUFACTURER = "HDL"
 DEFAULT_SENSOR_MODEL = "Buspro device"

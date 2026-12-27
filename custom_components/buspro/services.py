@@ -4,7 +4,7 @@ import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .const import DATA_BUSPRO_CONFIG, DOMAIN
 
 DEFAULT_SCENE_NAME = "BUSPRO SCENE"
 DEFAULT_SEND_MESSAGE_NAME = "BUSPRO MESSAGE"
@@ -21,15 +21,22 @@ SERVICE_BUSPRO_ATTR_PAYLOAD = "payload"
 SERVICE_BUSPRO_ATTR_SCENE_ADDRESS = "scene_address"
 SERVICE_BUSPRO_ATTR_SWITCH_NUMBER = "switch_number"
 SERVICE_BUSPRO_ATTR_STATUS = "status"
+SERVICE_BUSPRO_ATTR_GATEWAY = "gateway"
+YAML_GATEWAY = "yaml"
+
+# Optional on every service: which gateway sends the telegram.
+_GATEWAY = {vol.Optional(SERVICE_BUSPRO_ATTR_GATEWAY): cv.string}
 
 """{ "address": [1,74], "scene_address": [3,5] }"""
 SERVICE_BUSPRO_ACTIVATE_SCENE_SCHEMA = vol.Schema({
+    **_GATEWAY,
     vol.Required(SERVICE_BUSPRO_ATTR_ADDRESS): vol.Any([cv.positive_int]),
     vol.Required(SERVICE_BUSPRO_ATTR_SCENE_ADDRESS): vol.Any([cv.positive_int]),
 })
 
 """{ "address": [1,74], "operate_code": [4,12], "payload": [1,75,0,3] }"""
 SERVICE_BUSPRO_SEND_MESSAGE_SCHEMA = vol.Schema({
+    **_GATEWAY,
     vol.Required(SERVICE_BUSPRO_ATTR_ADDRESS): vol.Any([cv.positive_int]),
     vol.Required(SERVICE_BUSPRO_ATTR_OPERATE_CODE): vol.Any([cv.positive_int]),
     vol.Required(SERVICE_BUSPRO_ATTR_PAYLOAD): vol.Any([cv.positive_int]),
@@ -37,6 +44,7 @@ SERVICE_BUSPRO_SEND_MESSAGE_SCHEMA = vol.Schema({
 
 """{ "address": [1,100], "switch_number": 100, "status": 1 }"""
 SERVICE_BUSPRO_UNIVERSAL_SWITCH_SCHEMA = vol.Schema({
+    **_GATEWAY,
     vol.Required(SERVICE_BUSPRO_ATTR_ADDRESS): vol.Any([cv.positive_int]),
     vol.Required(SERVICE_BUSPRO_ATTR_SWITCH_NUMBER): vol.Any(cv.positive_int),
     vol.Required(SERVICE_BUSPRO_ATTR_STATUS): vol.Any(cv.positive_int),
@@ -48,6 +56,7 @@ _PANEL_ACTION = vol.In(["first", "second"])
 """{ "address": [2,103], "button": 1, "action": "second", "position": 1,
      "target_address": [2,5], "channel": 4, "level": 100 }"""
 SERVICE_BUSPRO_SET_PANEL_BUTTON_TARGET_SCHEMA = vol.Schema({
+    **_GATEWAY,
     vol.Required(SERVICE_BUSPRO_ATTR_ADDRESS): _PANEL_ADDRESS,
     vol.Required("button"): vol.All(cv.positive_int, vol.Range(min=1, max=8)),
     vol.Optional("action", default="first"): _PANEL_ACTION,
@@ -59,6 +68,7 @@ SERVICE_BUSPRO_SET_PANEL_BUTTON_TARGET_SCHEMA = vol.Schema({
 
 """{ "address": [2,103], "button": 1, "action": "first", "position": 2 }"""
 SERVICE_BUSPRO_CLEAR_PANEL_BUTTON_TARGET_SCHEMA = vol.Schema({
+    **_GATEWAY,
     vol.Required(SERVICE_BUSPRO_ATTR_ADDRESS): _PANEL_ADDRESS,
     vol.Required("button"): vol.All(cv.positive_int, vol.Range(min=1, max=8)),
     vol.Optional("action", default="first"): _PANEL_ACTION,
@@ -182,11 +192,71 @@ _SERVICES = (
 )
 
 
-def register_services(hass: HomeAssistant, module, force=False):
-    """Register the services so they act through ``module``.
+def _loaded_gateways(hass):
+    """(module, selectors) for every loaded gateway: entries first, then YAML."""
+    data = hass.data.get(DATA_BUSPRO_CONFIG, {})
+    gateways = []
+    for entry_id, module in data.get("entry_modules", {}).items():
+        selectors = {entry_id, module.gateway_host}
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is not None and entry.title:
+            selectors.add(entry.title)
+        gateways.append((module, selectors))
+    yaml_module = data.get("yaml_module")
+    if yaml_module is not None:
+        gateways.append((yaml_module, {YAML_GATEWAY, yaml_module.gateway_host}))
+    return gateways
 
-    With ``force`` existing registrations are replaced, re-binding the
-    services to ``module``; otherwise an existing registration is kept.
+
+def _service_error(message):
+    from homeassistant.exceptions import ServiceValidationError
+
+    return ServiceValidationError(message)
+
+
+def resolve_service_module(hass, call):
+    """Return the gateway a service call is meant for.
+
+    ``gateway`` may be a config entry ID, an entry title, a gateway host or
+    ``yaml``. Without it the call is accepted when exactly one gateway is
+    loaded; panel services also accept the only gateway that has the panel.
+    Nothing is sent for an unknown or ambiguous gateway.
+    """
+    gateways = _loaded_gateways(hass)
+    selector = call.data.get(SERVICE_BUSPRO_ATTR_GATEWAY)
+    if selector:
+        selector = str(selector).strip()
+        matches = [module for module, selectors in gateways if selector in selectors]
+        if len(matches) == 1:
+            return matches[0]
+        if not matches:
+            raise _service_error(f"Unknown Buspro gateway '{selector}'")
+        raise _service_error(
+            f"Buspro gateway '{selector}' is ambiguous; use the config entry ID"
+        )
+    if len(gateways) == 1:
+        return gateways[0][0]
+    if not gateways:
+        raise _service_error("No Buspro gateway is loaded")
+    if call.service in _PANEL_SERVICES:
+        address = tuple(call.data[SERVICE_BUSPRO_ATTR_ADDRESS])
+        owners = [
+            module for module, _selectors in gateways
+            if module.find_panel_settings(address) is not None
+        ]
+        if len(owners) == 1:
+            return owners[0]
+    raise _service_error(
+        "Several Buspro gateways are loaded; set 'gateway' to the config "
+        "entry ID, title or host of the target gateway"
+    )
+
+
+def register_services(hass: HomeAssistant, module=None, force=False):
+    """Register the services once; each call resolves its gateway.
+
+    Binding the handlers to one module sent every call through the gateway
+    set up last, whatever the user meant. ``module`` is kept for callers.
     """
     if force:
         unregister_services(hass)
@@ -195,9 +265,15 @@ def register_services(hass: HomeAssistant, module, force=False):
 
     for service, handler, schema in _SERVICES:
         async def _handle(call, _handler=handler):
-            await _handler(module, call)
+            await _handler(resolve_service_module(hass, call), call)
 
         hass.services.async_register(DOMAIN, service, _handle, schema=schema)
+
+
+_PANEL_SERVICES = (
+    SERVICE_BUSPRO_SET_PANEL_BUTTON_TARGET,
+    SERVICE_BUSPRO_CLEAR_PANEL_BUTTON_TARGET,
+)
 
 
 def unregister_services(hass: HomeAssistant):

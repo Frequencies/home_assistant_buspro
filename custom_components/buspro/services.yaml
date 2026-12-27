@@ -7,6 +7,14 @@ set_panel_button_target:
     depends on the button mode (Single 1, Combination 99, double click / long
     press modes 49 per action).
   fields:
+    gateway:
+      name: Gateway
+      description: >-
+        Config entry ID, entry title, gateway host, or `yaml`. Only needed
+        with more than one Buspro gateway; the call is rejected otherwise.
+      example: "Home"
+      selector:
+        text:
     address:
       name: Panel address
       description: Subnet and device of the panel.
@@ -74,6 +82,14 @@ clear_panel_button_target:
     move up so the list has no gap. Without a position all targets of the
     action are removed.
   fields:
+    gateway:
+      name: Gateway
+      description: >-
+        Config entry ID, entry title, gateway host, or `yaml`. Only needed
+        with more than one Buspro gateway; the call is rejected otherwise.
+      example: "Home"
+      selector:
+        text:
     address:
       name: Panel address
       description: Subnet and device of the panel.
@@ -111,6 +127,14 @@ activate_scene:
   name: Activate scene
   description: Run a scene stored in a Buspro module.
   fields:
+    gateway:
+      name: Gateway
+      description: >-
+        Config entry ID, entry title, gateway host, or `yaml`. Only needed
+        with more than one Buspro gateway; the call is rejected otherwise.
+      example: "Home"
+      selector:
+        text:
     address:
       name: Address
       description: Subnet and device of the module holding the scene.
@@ -130,6 +154,14 @@ set_universal_switch:
   name: Set universal switch
   description: Switch a universal switch of a Buspro module on or off.
   fields:
+    gateway:
+      name: Gateway
+      description: >-
+        Config entry ID, entry title, gateway host, or `yaml`. Only needed
+        with more than one Buspro gateway; the call is rejected otherwise.
+      example: "Home"
+      selector:
+        text:
     address:
       name: Address
       description: Subnet and device of the module.
@@ -163,6 +195,14 @@ send_message:
     integration knows. Only use a verified code and payload: a wrong one can
     change the configuration of a module.
   fields:
+    gateway:
+      name: Gateway
+      description: >-
+        Config entry ID, entry title, gateway host, or `yaml`. Only needed
+        with more than one Buspro gateway; the call is rejected otherwise.
+      example: "Home"
+      selector:
+        text:
     address:
       name: Address
       description: Subnet and device of the target module.

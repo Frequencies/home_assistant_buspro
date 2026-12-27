@@ -164,7 +164,11 @@
           "channel_motion": "Bewegung",
           "channel_dry_contact_1": "Trockenkontakt 1",
           "channel_dry_contact_2": "Trockenkontakt 2",
-          "channel_climate": "Klima"
+          "channel_climate": "Klima",
+          "color_groups": "Farbgruppen (RGB / RGBW)"
+        },
+        "data_description": {
+          "color_groups": "Optional. Kanäle, die einen farbigen LED-Streifen ansteuern, in der Reihenfolge Rot, Grün, Blau (und Weiß). Gruppen mit \";\" trennen, z. B. \"1, 2, 3; 4, 5, 6\". Ein gruppierter Kanal wird Teil des Farblichts statt eines eigenen Lichts."
         }
       },
       "edit_device": {
@@ -208,7 +212,8 @@
       "unsupported_model": "Dieses Modell wird für den gewählten Gerätetyp nicht unterstützt.",
       "invalid_channel_count": "Die Kanalanzahl überschreitet das Limit des Modells.",
       "name_required": "Geben Sie einen Gerätenamen ein.",
-      "unknown": "Ein unerwarteter Fehler ist aufgetreten."
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
+      "invalid_color_groups": "Jede Farbgruppe benötigt 3 (RGB) oder 4 (RGBW) vorhandene Kanäle, und ein Kanal kann nur in einer Gruppe sein."
     },
     "abort": {
       "not_loaded": "Scan nicht möglich: Die Buspro-Integration läuft nicht.",

@@ -164,7 +164,11 @@
           "channel_motion": "Motion",
           "channel_dry_contact_1": "Dry contact 1",
           "channel_dry_contact_2": "Dry contact 2",
-          "channel_climate": "Climate"
+          "channel_climate": "Climate",
+          "color_groups": "Colour groups (RGB / RGBW)"
+        },
+        "data_description": {
+          "color_groups": "Optional. Channels that drive one colour LED strip, in the order red, green, blue (and white). Separate groups with \";\", e.g. \"1, 2, 3; 4, 5, 6\". A grouped channel becomes part of the colour light instead of its own light."
         }
       },
       "edit_device": {
@@ -208,7 +212,8 @@
       "unsupported_model": "This model is not supported for the selected device type.",
       "invalid_channel_count": "The channel count exceeds the selected model's limit.",
       "name_required": "Enter a device name.",
-      "unknown": "An unexpected error occurred."
+      "unknown": "An unexpected error occurred.",
+      "invalid_color_groups": "Each colour group needs 3 (RGB) or 4 (RGBW) existing channels, and a channel can be in one group only."
     },
     "abort": {
       "not_loaded": "Cannot scan: the Buspro integration is not running.",

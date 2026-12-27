@@ -16,13 +16,20 @@ from ..const import (
     CONF_CHANNEL_ENABLED,
     CONF_CHANNEL_NUMBER,
     CONF_CHANNELS,
+    CONF_COLOR_GROUPS,
     CONF_DEVICE_TYPE,
     CONF_MODEL,
     CONF_OBJECT_ID,
     CONF_UNIQUE_ID,
+    DEVICE_TYPE_DIMMER,
     DOMAIN,
 )
-from ..managed.logic import build_channel_records
+from ..managed.logic import (
+    build_channel_records,
+    build_color_groups,
+    format_color_groups,
+    parse_color_groups,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -118,7 +125,7 @@ def device_record(device, device_catalog, logger=_LOGGER):
     for record in channels:
         if record[CONF_CHANNEL_NUMBER] in disabled:
             record[CONF_CHANNEL_ENABLED] = False
-    return {
+    record = {
         CONF_ADDRESS: address,
         CONF_NAME: name,
         CONF_MODEL: model,
@@ -126,6 +133,34 @@ def device_record(device, device_catalog, logger=_LOGGER):
         CONF_CHANNEL_COUNT: len(keys),
         CONF_CHANNELS: channels,
     }
+    groups = _color_groups(device, device_type, address, name, keys, label, logger)
+    if groups:
+        record[CONF_COLOR_GROUPS] = groups
+    return record
+
+
+def _color_groups(device, device_type, address, name, keys, label, logger):
+    """Colour group records of a YAML dimmer; invalid groups are skipped."""
+    yaml_groups = device.get(CONF_COLOR_GROUPS) or []
+    if not yaml_groups:
+        return []
+    if device_type != DEVICE_TYPE_DIMMER:
+        logger.warning("%s: color_groups need a dimmer; ignored", label)
+        return []
+    try:
+        channel_lists = parse_color_groups(
+            format_color_groups(yaml_groups), max(keys)
+        )
+    except (TypeError, ValueError) as err:
+        logger.warning("%s: invalid color_groups (%s); ignored", label, err)
+        return []
+    # YAML may name a group and pin its IDs; the rest uses the UI defaults.
+    existing = [
+        {k: v for k, v in group.items() if k in ("name", "object_id", "unique_id")}
+        | {"channels": [int(c) for c in group["channels"]]}
+        for group in yaml_groups
+    ]
+    return build_color_groups(DOMAIN, address, name, channel_lists, existing)
 
 
 def device_records(devices, device_catalog, logger=_LOGGER):

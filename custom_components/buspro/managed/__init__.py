@@ -13,6 +13,10 @@ from .devices import (
 )
 from .logic import (
     build_channel_records,
+    build_color_groups,
+    format_color_groups,
+    grouped_channels,
+    parse_color_groups,
     channels_for_device_type,
     fixed_channel_count,
     is_channel_configured,

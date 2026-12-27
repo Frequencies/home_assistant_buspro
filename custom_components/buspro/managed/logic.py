@@ -2,13 +2,107 @@
 
 
 def managed_unique_ids(devices):
-    """Return unique IDs owned by a collection of managed devices."""
+    """Return unique IDs owned by a collection of managed devices.
+
+    A channel inside a colour group has no light of its own, so its ID is not
+    owned; the group's light is.
+    """
+    owned = set()
+    for device in devices:
+        grouped = grouped_channels(device)
+        owned.update(
+            channel["unique_id"]
+            for channel in device.get("channels", ())
+            if channel.get("unique_id") and channel.get("number") not in grouped
+        )
+        owned.update(
+            group["unique_id"]
+            for group in device.get("color_groups", ())
+            if group.get("unique_id")
+        )
+    return owned
+
+
+# Colour groups: 3 channels are an RGB light, 4 an RGBW light.
+COLOR_GROUP_SIZES = (3, 4)
+
+
+def grouped_channels(device):
+    """Channel numbers that belong to a colour group of ``device``."""
     return {
-        channel["unique_id"]
-        for device in devices
-        for channel in device.get("channels", ())
-        if channel.get("unique_id")
+        int(channel)
+        for group in device.get("color_groups", ())
+        for channel in group.get("channels", ())
     }
+
+
+def parse_color_groups(text, channel_count):
+    """Parse "1,2,3; 4,5,6,7" into channel lists.
+
+    Groups are separated by ";" (or new lines), channels by "," or spaces, in
+    colour order: red, green, blue and, for RGBW, white. Raises ValueError for
+    a wrong size, an unknown channel or a channel used twice.
+    """
+    groups = []
+    used = set()
+    for part in str(text or "").replace("\n", ";").split(";"):
+        numbers = part.replace(",", " ").split()
+        if not numbers:
+            continue
+        try:
+            channels = [int(number) for number in numbers]
+        except ValueError as err:
+            raise ValueError(f"not a channel number in {part.strip()!r}") from err
+        if len(channels) not in COLOR_GROUP_SIZES:
+            raise ValueError(f"{part.strip()!r} needs 3 (RGB) or 4 (RGBW) channels")
+        for channel in channels:
+            if not 1 <= channel <= int(channel_count):
+                raise ValueError(f"channel {channel} does not exist")
+            if channel in used:
+                raise ValueError(f"channel {channel} is used twice")
+            used.add(channel)
+        groups.append(channels)
+    return groups
+
+
+def format_color_groups(groups):
+    """The text form of ``groups`` (the inverse of ``parse_color_groups``)."""
+    return "; ".join(
+        ", ".join(str(channel) for channel in group.get("channels", ()))
+        for group in groups
+    )
+
+
+def build_color_groups(domain, address, device_name, channel_lists, existing=None):
+    """Colour group records with stable identities.
+
+    A group keeps its name and IDs while it uses the same channels; the IDs
+    are derived from the channels so a YAML group matches the UI one.
+    """
+    existing = {
+        tuple(group["channels"]): group for group in existing or ()
+    }
+    address_part = address.replace(".", "_")
+    records = []
+    for index, channels in enumerate(channel_lists, start=1):
+        key = tuple(int(channel) for channel in channels)
+        current = existing.get(key, {})
+        channel_part = "_".join(str(channel) for channel in key)
+        mode = "RGBW" if len(key) == 4 else "RGB"
+        default_name = f"{device_name} {mode}"
+        if len(channel_lists) > 1:
+            default_name = f"{default_name} {index}"
+        records.append({
+            "channels": list(key),
+            "name": current.get("name") or default_name,
+            "object_id": current.get(
+                "object_id", f"hdl_buspro_color_light_{address_part}_{channel_part}"
+            ),
+            "unique_id": current.get(
+                "unique_id", f"{domain}-{address}-color-{channel_part}"
+            ),
+        })
+    return records
 
 
 def removed_managed_unique_ids(old_devices, new_devices):

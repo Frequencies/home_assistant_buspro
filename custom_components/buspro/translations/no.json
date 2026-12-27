@@ -164,7 +164,11 @@
           "channel_motion": "Bevegelse",
           "channel_dry_contact_1": "Tørrkontakt 1",
           "channel_dry_contact_2": "Tørrkontakt 2",
-          "channel_climate": "Klima"
+          "channel_climate": "Klima",
+          "color_groups": "Fargegrupper (RGB / RGBW)"
+        },
+        "data_description": {
+          "color_groups": "Valgfritt. Kanaler som styrer én farget LED-stripe, i rekkefølgen rød, grønn, blå (og hvit). Skill grupper med \";\", f.eks. \"1, 2, 3; 4, 5, 6\". En gruppert kanal blir en del av fargelyset i stedet for et eget lys."
         }
       },
       "edit_device": {
@@ -208,7 +212,8 @@
       "unsupported_model": "Denne modellen støttes ikke for valgt enhetstype.",
       "invalid_channel_count": "Antall kanaler overskrider modellens grense.",
       "name_required": "Skriv inn et enhetsnavn.",
-      "unknown": "Det oppstod en uventet feil."
+      "unknown": "Det oppstod en uventet feil.",
+      "invalid_color_groups": "Hver fargegruppe trenger 3 (RGB) eller 4 (RGBW) eksisterende kanaler, og en kanal kan bare være i én gruppe."
     },
     "abort": {
       "not_loaded": "Kan ikke skanne: Buspro-integrasjonen kjører ikke.",

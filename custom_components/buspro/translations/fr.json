@@ -164,7 +164,11 @@
           "channel_motion": "Mouvement",
           "channel_dry_contact_1": "Contact sec 1",
           "channel_dry_contact_2": "Contact sec 2",
-          "channel_climate": "Climatisation"
+          "channel_climate": "Climatisation",
+          "color_groups": "Groupes de couleur (RGB / RGBW)"
+        },
+        "data_description": {
+          "color_groups": "Facultatif. Canaux qui pilotent un ruban LED couleur, dans l'ordre rouge, vert, bleu (et blanc). Séparez les groupes par \";\", par ex. \"1, 2, 3; 4, 5, 6\". Un canal groupé fait partie de la lumière couleur au lieu d'être une lumière distincte."
         }
       },
       "edit_device": {
@@ -208,7 +212,8 @@
       "unsupported_model": "Ce modèle n’est pas pris en charge pour le type sélectionné.",
       "invalid_channel_count": "Le nombre de canaux dépasse la limite du modèle.",
       "name_required": "Saisissez un nom d’appareil.",
-      "unknown": "Une erreur inattendue s’est produite."
+      "unknown": "Une erreur inattendue s’est produite.",
+      "invalid_color_groups": "Chaque groupe de couleur nécessite 3 (RGB) ou 4 (RGBW) canaux existants, et un canal ne peut appartenir qu'à un seul groupe."
     },
     "abort": {
       "not_loaded": "Scan impossible : l'intégration Buspro n'est pas en cours d'exécution.",

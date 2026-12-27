@@ -57,9 +57,15 @@ def yaml_device_owner(hass):
     """Entry ID of the config entry that sets up device-centric YAML devices.
 
     YAML devices name no gateway, so they belong to the first HDL Buspro
-    config entry.
+    config entry that can be set up. A disabled or ignored entry never loads,
+    so choosing it would silently drop every YAML device.
     """
-    entries = hass.config_entries.async_entries(DOMAIN)
+    entries = [
+        entry
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if getattr(entry, "disabled_by", None) is None
+        and getattr(entry, "source", None) != "ignore"
+    ]
     return entries[0].entry_id if entries else None
 
 

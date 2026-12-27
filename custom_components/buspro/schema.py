@@ -16,6 +16,7 @@ from .const import (
     CONF_CHANNEL_ENABLED,
     CONF_CHANNEL_NUMBER,
     CONF_CHANNELS,
+    CONF_COLOR_GROUPS,
     CONF_DEVICE_TYPE,
     CONF_ENTITIES,
     CONF_MANUFACTURER,
@@ -75,10 +76,21 @@ CHANNEL_SCHEMA = vol.Schema({
     vol.Optional(CONF_UNIQUE_ID): cv.string,
 })
 
+# Dimmers only: channels (red, green, blue[, white]) driven as one light.
+COLOR_GROUP_SCHEMA = vol.Schema({
+    vol.Required(CONF_CHANNELS): vol.All(
+        cv.ensure_list, [cv.positive_int], vol.Length(min=3, max=4)
+    ),
+    vol.Optional(CONF_NAME): cv.string,
+    vol.Optional(CONF_OBJECT_ID): cv.string,
+    vol.Optional(CONF_UNIQUE_ID): cv.string,
+})
+
 MANAGED_YAML_DEVICE_SCHEMA = vol.Schema({
     vol.Required(CONF_ADDRESS): cv.string,
     vol.Required(CONF_NAME): cv.string,
     vol.Required(CONF_MODEL): cv.string,
     vol.Required(CONF_DEVICE_TYPE): cv.string,
     vol.Optional(CONF_CHANNELS): vol.All(cv.ensure_list, [CHANNEL_SCHEMA]),
+    vol.Optional(CONF_COLOR_GROUPS): vol.All(cv.ensure_list, [COLOR_GROUP_SCHEMA]),
 })

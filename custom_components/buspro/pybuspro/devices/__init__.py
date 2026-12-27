@@ -1,4 +1,5 @@
 from .climate import Climate, FloorHeating, ControlFloorHeatingStatus, ControlPanelAC
+from .color_light import ColorLight
 from .control import *
 from .device import Device
 from .dimmer import DimmerDiagnostics, DimmerSettings

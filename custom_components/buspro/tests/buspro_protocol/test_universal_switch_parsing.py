@@ -67,13 +67,8 @@ class TestUniversalSwitchControlResponse(unittest.TestCase):
         device._switch_status = 1
         device._telegram_received_cb(_telegram(OperateCode.UniversalSwitchControlResponse,
                                                [SWITCH_NUMBER, 0]))
-        # _switch_status is set to int 0 from the wire
         self.assertEqual(device._switch_status, 0)
-        # NOTE: is_on compares against SwitchStatusOnOff.OFF (Enum member).
-        # Regular Enum: 0 (int) != SwitchStatusOnOff.OFF → is_on returns True.
-        # This is a known quirk: the OFF check only works when the field holds
-        # the enum member itself, not an int 0 received from the wire.
-        # We document the raw _switch_status value as the authoritative check.
+        self.assertFalse(device.is_on)
 
     def test_non_matching_switch_ignored(self):
         device = _make_universal_switch()
@@ -95,9 +90,8 @@ class TestUniversalSwitchControlResponse(unittest.TestCase):
 
 class TestUniversalSwitchReadStatusResponse(unittest.TestCase):
     """Opcode 0xE019 — universal switch status read.
-    payload[0]=count (max switch index); payload[1]=status.
-    Guard: self._switch_number <= payload[0].
-    Status is always at payload[1] regardless of which switch was queried.
+    payload[0]=switch_number, payload[1]=status (same layout as 0xE01D).
+    Guard: payload[0] == self._switch_number.
     """
 
     def setUp(self):
@@ -107,48 +101,61 @@ class TestUniversalSwitchReadStatusResponse(unittest.TestCase):
     def tearDown(self):
         self._patcher.stop()
 
-    def test_switch_within_count_on(self):
-        device = _make_universal_switch(switch_number=3)
-        # payload[0]=4 (count >= switch_number=3) → accepted
-        device._telegram_received_cb(_telegram(OperateCode.ReadStatusOfUniversalSwitchResponse,
-                                               [4, 1]))
-        self.assertEqual(device._switch_status, 1)
-        self.assertTrue(device.is_on)
-
-    def test_switch_within_count_off(self):
-        device = _make_universal_switch(switch_number=2)
-        device._telegram_received_cb(_telegram(OperateCode.ReadStatusOfUniversalSwitchResponse,
-                                               [4, 0]))
-        # _switch_status set to int 0 from wire; see comment in ControlResponse tests
-        # about Enum comparison. Test raw field value instead of is_on.
-        self.assertEqual(device._switch_status, 0)
-
-    def test_switch_number_equals_count_accepted(self):
+    def test_own_switch_on(self):
         device = _make_universal_switch(switch_number=3)
         device._telegram_received_cb(_telegram(OperateCode.ReadStatusOfUniversalSwitchResponse,
                                                [3, 1]))
         self.assertEqual(device._switch_status, 1)
+        self.assertTrue(device.is_on)
+        device._call_device_updated.assert_called_once()
 
-    def test_switch_number_exceeds_count_ignored(self):
+    def test_own_switch_off(self):
+        device = _make_universal_switch(switch_number=2)
+        device._switch_status = 1
+        device._telegram_received_cb(_telegram(OperateCode.ReadStatusOfUniversalSwitchResponse,
+                                               [2, 0]))
+        self.assertEqual(device._switch_status, 0)
+        self.assertFalse(device.is_on)
+
+    def test_reply_for_higher_switch_ignored(self):
+        """A reply for switch 4 must not overwrite switches 1-3 (old "<=" bug)."""
+        device = _make_universal_switch(switch_number=1)
+        device._telegram_received_cb(_telegram(OperateCode.ReadStatusOfUniversalSwitchResponse,
+                                               [4, 1]))
+        device._call_device_updated.assert_not_called()
+        self.assertFalse(device.is_on)
+
+    def test_reply_for_lower_switch_ignored(self):
         device = _make_universal_switch(switch_number=5)
         device._telegram_received_cb(_telegram(OperateCode.ReadStatusOfUniversalSwitchResponse,
                                                [3, 1]))
         device._call_device_updated.assert_not_called()
 
-    def test_status_always_from_payload_1(self):
-        """Status is at payload[1] regardless of which switch_number this device tracks.
-        The polled response always carries the queried switch status at index 1.
-        """
-        device = _make_universal_switch(switch_number=1)
+    def test_short_payload_ignored(self):
+        device = _make_universal_switch(switch_number=3)
         device._telegram_received_cb(_telegram(OperateCode.ReadStatusOfUniversalSwitchResponse,
-                                               [4, 1]))
-        self.assertEqual(device._switch_status, 1)
+                                               [3]))
+        device._call_device_updated.assert_not_called()
 
-    def test_device_updated_called_when_in_range(self):
-        device = _make_universal_switch(switch_number=2)
-        device._telegram_received_cb(_telegram(OperateCode.ReadStatusOfUniversalSwitchResponse,
-                                               [5, 0]))
-        device._call_device_updated.assert_called_once()
+
+class TestUniversalSwitchSet(unittest.TestCase):
+    """set_on/set_off keep the raw status, so is_on follows them."""
+
+    def test_set_off_reports_off(self):
+        import asyncio
+
+        device = _make_universal_switch()
+        sent = []
+
+        async def _send(telegram):
+            sent.append(telegram)
+
+        device._buspro.network_interface.send_telegram = _send
+        asyncio.run(device.set_on())
+        self.assertTrue(device.is_on)
+        asyncio.run(device.set_off())
+        self.assertFalse(device.is_on)
+        self.assertEqual([t.payload for t in sent], [[SWITCH_NUMBER, 255], [SWITCH_NUMBER, 0]])
 
 
 if __name__ == "__main__":

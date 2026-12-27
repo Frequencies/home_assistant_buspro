@@ -11,6 +11,8 @@ from datetime import timedelta
 
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
+    ATTR_RGB_COLOR,
+    ATTR_RGBW_COLOR,
     ATTR_TRANSITION,
     ColorMode,
     LightEntity,
@@ -32,12 +34,15 @@ from .const import (
     CONF_OBJECT_ID,
     CONF_UNIQUE_ID,
     CONF_CHANNEL_NUMBER,
+    CONF_COLOR_GROUPS,
     DATA_BUSPRO_CONFIG,
+    DOMAIN,
     DEVICE_TYPE_DIMMER,
 )
 from .managed import (
     runtime_managed_devices,
     channels_for_device_type,
+    grouped_channels,
     managed_device_info,
 )
 from .yaml_compat.light import PLATFORM_SCHEMA, async_setup_platform  # noqa: F401
@@ -46,8 +51,8 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
-    """Set up UI-managed Buspro dimmer channels."""
-    from .pybuspro.devices import Light
+    """Set up UI-managed Buspro dimmer channels and colour groups."""
+    from .pybuspro.devices import ColorLight, Light
 
     module = hass.data[DATA_BUSPRO_CONFIG]["entry_modules"][config_entry.entry_id]
     entity_registry = er.async_get(hass)
@@ -55,9 +60,26 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     for device_config in runtime_managed_devices(hass, config_entry):
         address = tuple(int(part) for part in device_config["address"].split("."))
         info = managed_device_info(device_config)
+        grouped = grouped_channels(device_config)
+        for group in device_config.get(CONF_COLOR_GROUPS, ()):
+            entities.append(
+                BusproColorLight(
+                    hass,
+                    ColorLight(module.hdl, address, group["channels"], group["name"]),
+                    group["object_id"],
+                    group["unique_id"],
+                    device_info=info,
+                    module=module,
+                )
+            )
         for channel in channels_for_device_type(
             device_config, DEVICE_TYPE_DIMMER
         ):
+            if int(channel[CONF_CHANNEL_NUMBER]) in grouped:
+                # Driven by its colour group; drop a light left from before
+                # the channel joined the group.
+                _remove_light(entity_registry, channel[CONF_UNIQUE_ID])
+                continue
             channel_enabled, create = managed_channel_state(
                 entity_registry, "light", channel
             )
@@ -88,6 +110,12 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                 )
             )
     async_add_entities(entities)
+
+
+def _remove_light(entity_registry, unique_id):
+    entity_id = entity_registry.async_get_entity_id("light", DOMAIN, unique_id)
+    if entity_id is not None:
+        entity_registry.async_remove(entity_id)
 
 
 # noinspection PyAbstractClass
@@ -213,4 +241,117 @@ class BusproLight(BusproDeviceEntity, RestoreEntity, LightEntity):
     def _transition_seconds(self, kwargs):
         """Return a Buspro-compatible transition duration."""
         transition = kwargs.get(ATTR_TRANSITION, self._running_time)
+        return max(0, min(15359, int(round(float(transition)))))
+
+
+# noinspection PyAbstractClass
+class BusproColorLight(BusproDeviceEntity, RestoreEntity, LightEntity):
+    """RGB or RGBW light made of several channels of one dimmer module."""
+
+    def __init__(
+        self,
+        hass,
+        device,
+        object_id,
+        unique_id=None,
+        device_info=None,
+        module=None,
+    ):
+        from .pybuspro.devices.color_light import COLOR_MODE_RGBW
+
+        self._hass = hass
+        self._device = device
+        self._module = module
+        self._configured_unique_id = unique_id
+        self._attr_device_info = device_info or device_info_for_address(
+            hass, device.device_address
+        )
+        mode = ColorMode.RGBW if device.color_mode == COLOR_MODE_RGBW else ColorMode.RGB
+        self._attr_color_mode = mode
+        self._attr_supported_color_modes = {mode}
+        self._attr_supported_features = LightEntityFeature.TRANSITION
+        self._attr_extra_state_attributes = {"channels": list(device.channels)}
+        # Colour and brightness to use when turned on without them.
+        self._last_color = (255,) * len(device.channels)
+        self._last_brightness = 255
+        self._polling_interval = timedelta(minutes=60)
+        self.entity_id = generate_entity_id("light.{}", object_id, None, hass)
+
+    async def async_update(self, *args):
+        await self._device.read_status()
+
+    def _current(self):
+        from .pybuspro.devices.color_light import levels_to_color
+
+        color, brightness = levels_to_color(self._device.levels)
+        if color is not None:
+            self._last_color, self._last_brightness = color, brightness
+        return color, brightness
+
+    @property
+    def is_on(self):
+        return self._device.is_on
+
+    @property
+    def brightness(self):
+        _color, brightness = self._current()
+        return brightness if brightness else None
+
+    @property
+    def rgb_color(self):
+        if self._attr_color_mode != ColorMode.RGB:
+            return None
+        color, _brightness = self._current()
+        return color or self._last_color
+
+    @property
+    def rgbw_color(self):
+        if self._attr_color_mode != ColorMode.RGBW:
+            return None
+        color, _brightness = self._current()
+        return color or self._last_color
+
+    async def async_added_to_hass(self):
+        """Restore the last colour so turning on after a restart keeps it."""
+        await super().async_added_to_hass()
+        last_state = await self.async_get_last_state()
+        if last_state is None:
+            return
+        attribute = ATTR_RGBW_COLOR if self._attr_color_mode == ColorMode.RGBW else ATTR_RGB_COLOR
+        color = last_state.attributes.get(attribute)
+        if color and len(color) == len(self._last_color) and max(color) > 0:
+            self._last_color = tuple(int(component) for component in color)
+        brightness = last_state.attributes.get(ATTR_BRIGHTNESS)
+        if brightness:
+            self._last_brightness = int(brightness)
+
+    async def async_turn_on(self, **kwargs):
+        from .pybuspro.devices.color_light import color_to_levels
+
+        self._current()  # remember the colour shown now
+        color = kwargs.get(ATTR_RGBW_COLOR) or kwargs.get(ATTR_RGB_COLOR)
+        if color is not None and len(color) == len(self._last_color) and max(color) > 0:
+            self._last_color = tuple(int(component) for component in color)
+        if ATTR_BRIGHTNESS in kwargs:
+            brightness = int(kwargs[ATTR_BRIGHTNESS])
+            if brightness <= 0:
+                await self.async_turn_off(**kwargs)
+                return
+            self._last_brightness = brightness
+        levels = color_to_levels(self._last_color, self._last_brightness)
+        if not any(levels):
+            levels = color_to_levels((255,) * len(levels), self._last_brightness)
+        await self._async_send(
+            self._device.set_levels(levels, self._transition_seconds(kwargs))
+        )
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs):
+        self._current()
+        await self._async_send(self._device.set_off(self._transition_seconds(kwargs)))
+        self.async_write_ha_state()
+
+    @staticmethod
+    def _transition_seconds(kwargs):
+        transition = kwargs.get(ATTR_TRANSITION, 0)
         return max(0, min(15359, int(round(float(transition)))))

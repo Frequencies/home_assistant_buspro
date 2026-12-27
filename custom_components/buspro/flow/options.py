@@ -13,8 +13,10 @@ from ..const import (
     CONF_CLIENT_ADDRESS,
     CONF_CHANNEL_NUMBER,
     CONF_CHANNELS,
+    CONF_COLOR_GROUPS,
     CONF_DEVICE_TYPE,
     DATA_BUSPRO_CONFIG,
+    DEVICE_TYPE_DIMMER,
     DOMAIN,
     CONF_HOST,
     CONF_MANAGED_DEVICES,
@@ -27,6 +29,9 @@ from ..catalog import DEVICE_CATALOG
 from ..managed import (
     DEVICE_TYPE_LABELS,
     build_channels,
+    build_color_groups,
+    format_color_groups,
+    parse_color_groups,
     managed_devices,
     models_for_type,
     validate_physical_address,
@@ -328,6 +333,8 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
                     CONF_CHANNEL_COUNT: channel_count,
                     CONF_CHANNELS: draft.get(CONF_CHANNELS, []),
                 }
+                if draft.get(CONF_COLOR_GROUPS):
+                    self._device_draft[CONF_COLOR_GROUPS] = draft[CONF_COLOR_GROUPS]
                 return await self.async_step_device_channels()
 
         form_values = user_input or draft
@@ -399,7 +406,22 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
             channel[CONF_CHANNEL_NUMBER]: channel
             for channel in draft.get(CONF_CHANNELS, [])
         }
-        if user_input is not None:
+        # Plain dimmers can drive an RGB / RGBW strip from 3-4 channels.
+        colour_capable = (
+            draft[CONF_DEVICE_TYPE] == DEVICE_TYPE_DIMMER
+            and "capabilities" not in spec
+            and len(channel_keys) >= 3
+        )
+        errors = {}
+        color_groups = None
+        if user_input is not None and colour_capable:
+            try:
+                color_groups = parse_color_groups(
+                    user_input.get(CONF_COLOR_GROUPS, ""), len(channel_keys)
+                )
+            except ValueError:
+                errors[CONF_COLOR_GROUPS] = "invalid_color_groups"
+        if user_input is not None and not errors:
             names = {
                 key: user_input[f"channel_{key}"].strip() for key in channel_keys
             }
@@ -412,6 +434,16 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
                 existing,
                 spec.get("channel_types"),
             )
+            if color_groups:
+                draft[CONF_COLOR_GROUPS] = build_color_groups(
+                    DOMAIN,
+                    draft[CONF_ADDRESS],
+                    draft[CONF_NAME],
+                    color_groups,
+                    draft.get(CONF_COLOR_GROUPS),
+                )
+            else:
+                draft.pop(CONF_COLOR_GROUPS, None)
             devices = managed_devices(self._config_entry)
             if self._editing_address is None:
                 devices.append(draft)
@@ -426,6 +458,8 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
         for key in channel_keys:
             current = existing.get(key, {})
             default = current.get(CONF_NAME, "")
+            if user_input is not None:
+                default = user_input.get(f"channel_{key}", default)
             if not current and isinstance(key, str):
                 default = (
                     f"{draft[CONF_NAME]} "
@@ -434,10 +468,18 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
             schema[vol.Optional(f"channel_{key}", default=default)] = (
                 selector.TextSelector()
             )
+        if colour_capable:
+            current_groups = format_color_groups(draft.get(CONF_COLOR_GROUPS, ()))
+            if user_input is not None:
+                current_groups = user_input.get(CONF_COLOR_GROUPS, current_groups)
+            schema[
+                vol.Optional(CONF_COLOR_GROUPS, default=current_groups)
+            ] = selector.TextSelector()
         t = await flow_translations(self.hass, "selector")
         return self.async_show_form(
             step_id="device_channels",
             data_schema=vol.Schema(schema),
+            errors=errors,
             description_placeholders={
                 "device_name": draft[CONF_NAME],
                 "channel_hint": channel_type_hint(

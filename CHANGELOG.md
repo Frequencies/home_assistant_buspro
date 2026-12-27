@@ -5,6 +5,39 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Colour lights (RGB / RGBW).** Three or four channels of a dimmer can be
+  grouped into one light with a colour picker, in the options flow (**Colour
+  groups** on the channel step) or with `color_groups` in device-centric YAML.
+  Each colour is sent as a normal channel level and a channel that does not
+  answer is sent once more. Grouped channels no longer have their own light.
+  On an `SB-DN-DALI64` this covers fixtures with one DALI address per colour;
+  DALI-2 DT8 colour on a single address is not supported.
+- Services accept `gateway` (config entry ID, title, host or `yaml`).
+
+### Fixed
+
+- **Services go to the gateway you mean.** They were bound to the gateway set
+  up last, so with two gateways every call went through that one. A call that
+  could go to several gateways is now rejected and sends nothing.
+- **Telegrams from another gateway are ignored.** Every gateway listens on the
+  same UDP port, so a second gateway, a neighbouring HDL site or HDL software
+  on the LAN updated entities that shared a subnet/device number. Datagrams
+  are accepted only from the configured gateway's IP; a broadcast gateway
+  address keeps accepting every sender.
+- **A frame relayed by two IP devices is handled once.** With a wired and a
+  wireless gateway on one bus, a keypad press fired panel events twice.
+- **Replies are routed by sender only.** A module's reply to the panel, sensor
+  or logic module that commanded it was also delivered to that device, so its
+  own channel state showed the other module's level.
+- **Universal switch status.** A status reply for switch 5 overwrote switches
+  1-5, and the switch reported "on" after any reply or after `set_off`.
+- **YAML devices no longer attach to a disabled config entry.** Disabled and
+  ignored entries are skipped when choosing the gateway that sets them up.
+
 ## [3.11.0] - 2026-12-27
 
 ### Added

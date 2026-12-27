@@ -378,6 +378,24 @@ device returned the protocol sentinel rather than a usable value. Dimmers with
 settings in the model table expose them as number and select entities, read
 at startup and re-read after every confirmed write.
 
+### Colour lights (RGB / RGBW)
+
+Three or four channels of one dimmer that drive a colour LED strip can be
+grouped into a single `light` with an RGB or RGBW colour picker. Enter the
+channels in **Colour groups** on the channel step of the dimmer, in the order
+red, green, blue (and white), separating groups with `;`, for example
+`1, 2, 3; 4, 5, 6`. Grouped channels no longer have their own light. Each
+colour is sent as a normal channel level, so any dimmer works. See
+[DEVICE_EXAMPLES.md](docs/en/DEVICE_EXAMPLES.md#colour-lights-rgb--rgbw).
+
+**DALI:** on an `SB-DN-DALI64`, a fixture that uses one DALI address per
+colour (multi-channel DT6 drivers) is grouped the same way, with its DALI
+channels. Fixtures that take colour or colour temperature on a single address
+(DALI-2 DT8, e.g. behind an HDL-MDL64-BP.53) are not supported: the Buspro
+colour command is not publicly documented. If you have such a controller,
+open an **Unsupported device** issue with a `buspro.telegram` debug log of
+setting a few colours and colour temperatures from HDL software.
+
 ### Multisensors
 
 Multisensors with settings in the model table expose them as number and switch
@@ -392,6 +410,11 @@ query; in that case the firmware entity remains unavailable. Logic blocks are
 not writable because changing them can overwrite controller programming.
 
 ## Services
+
+With more than one Buspro gateway, add `gateway` to a service call: the
+config entry ID, its title, the gateway host, or `yaml`. A call that could
+go to several gateways is rejected and sends nothing. Panel services find the
+gateway of the panel by themselves when only one has it.
 
 - `buspro.activate_scene` — run a scene: `address` (`[subnet, device]`),
   `scene_address` (`[area, scene]`).

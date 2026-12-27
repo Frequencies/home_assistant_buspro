@@ -7,7 +7,11 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 
 from . import services
-from .helpers.network import local_ip_for_gateway
+from .helpers.network import (
+    broadcast_addresses_of,
+    gateway_source_ips,
+    local_ip_for_gateway,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -217,11 +221,39 @@ class BusproModule:
         """Return diagnostic capture instance."""
         return self._diagnostics
 
+    @property
+    def gateway_host(self):
+        """Host the gateway was configured with (a service `gateway` value)."""
+        return self._gateway_host
+
+    async def _gateway_source_ips(self):
+        """IPs this gateway's telegrams come from; None accepts every sender."""
+        broadcasts = set()
+        try:
+            from homeassistant.components import network
+
+            broadcasts = broadcast_addresses_of(
+                await network.async_get_adapters(self.hass)
+            )
+        except Exception:  # noqa: BLE001 - filtering is best effort
+            _LOGGER.debug("Could not read network adapters", exc_info=True)
+        allowed = await self.hass.async_add_executor_job(
+            gateway_source_ips, self._gateway_host, broadcasts
+        )
+        if allowed is None:
+            _LOGGER.debug(
+                "Gateway %s is a broadcast or unresolved address; "
+                "accepting telegrams from every sender",
+                self._gateway_host,
+            )
+        return allowed
+
     async def start(self):
         """Start Buspro object. Connect to tunneling device."""
         self.hdl.advertised_ip = await self.hass.async_add_executor_job(
             local_ip_for_gateway, self._gateway_host, self._gateway_port
         )
+        self.hdl.allowed_source_ips = await self._gateway_source_ips()
         await self.hdl.start(state_updater=False)
         self._stop_listener = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self.stop)
         self.connected = True

@@ -164,7 +164,11 @@
           "channel_motion": "Beweging",
           "channel_dry_contact_1": "Droog contact 1",
           "channel_dry_contact_2": "Droog contact 2",
-          "channel_climate": "Klimaat"
+          "channel_climate": "Klimaat",
+          "color_groups": "Kleurgroepen (RGB / RGBW)"
+        },
+        "data_description": {
+          "color_groups": "Optioneel. Kanalen die één gekleurde ledstrip aansturen, in de volgorde rood, groen, blauw (en wit). Scheid groepen met \";\", bijv. \"1, 2, 3; 4, 5, 6\". Een gegroepeerd kanaal wordt onderdeel van de kleurlamp in plaats van een eigen lamp."
         }
       },
       "edit_device": {
@@ -208,7 +212,8 @@
       "unsupported_model": "Dit model wordt niet ondersteund voor het geselecteerde type.",
       "invalid_channel_count": "Het aantal kanalen overschrijdt de limiet van het model.",
       "name_required": "Voer een apparaatnaam in.",
-      "unknown": "Er is een onverwachte fout opgetreden."
+      "unknown": "Er is een onverwachte fout opgetreden.",
+      "invalid_color_groups": "Elke kleurgroep heeft 3 (RGB) of 4 (RGBW) bestaande kanalen nodig, en een kanaal kan maar in één groep zitten."
     },
     "abort": {
       "not_loaded": "Kan niet scannen: de Buspro-integratie is niet actief.",
