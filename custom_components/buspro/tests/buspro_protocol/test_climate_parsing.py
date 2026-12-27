@@ -208,7 +208,7 @@ class TestFloorHeatingControlStatusResponse(unittest.TestCase):
 class TestFloorHeatingModuleStatusResponse(unittest.TestCase):
     """Opcode 0x1C5F — module floor heating.
     work byte at payload[1]: lower nibble = on/off, upper nibble = work_type.
-    valve at payload[9]; watering_time at payload[12]. Min 13 bytes.
+    current temperature at payload[9]; heating output at payload[10].
     """
     def setUp(self):
         self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
@@ -219,8 +219,8 @@ class TestFloorHeatingModuleStatusResponse(unittest.TestCase):
 
 
     def _payload(self, channel=0, work=0x01, temp_type=0, mode=1,
-                 normal=20, day=23, night=18, away=16, p8=0, valve=1, p10=0, p11=0, watering=5):
-        return [channel, work, temp_type, mode, normal, day, night, away, p8, valve, p10, p11, watering]
+                 normal=20, day=23, night=18, away=16, p8=0, current=21, valve=1, p11=5):
+        return [channel, work, temp_type, mode, normal, day, night, away, p8, current, valve, p11, 0, 0]
 
     def test_status_on_from_lower_nibble(self):
         device = _make_floor_heating()
@@ -250,17 +250,17 @@ class TestFloorHeatingModuleStatusResponse(unittest.TestCase):
                                                self._payload(work=0x01)))
         self.assertEqual(device._work_type, WorkType.Heating)
 
-    def test_valve_at_payload_9(self):
+    def test_current_temperature_at_payload_9(self):
+        device = _make_floor_heating()
+        device._telegram_received_cb(_telegram(OperateCode.ReadFloorHeatingModuleStatusResponse,
+                                               self._payload(current=23, p11=5)))
+        self.assertEqual(device.temperature, 23)
+
+    def test_heating_output_at_payload_10(self):
         device = _make_floor_heating()
         device._telegram_received_cb(_telegram(OperateCode.ReadFloorHeatingModuleStatusResponse,
                                                self._payload(valve=1)))
         self.assertEqual(device._valve, 1)
-
-    def test_watering_time_at_payload_12(self):
-        device = _make_floor_heating()
-        device._telegram_received_cb(_telegram(OperateCode.ReadFloorHeatingModuleStatusResponse,
-                                               self._payload(watering=7)))
-        self.assertEqual(device._watering_time, 7)
 
     def test_channel_filter_match(self):
         device = _make_floor_heating(channel_number=2)
@@ -291,9 +291,8 @@ class TestFloorHeatingModuleStatusResponse(unittest.TestCase):
 
 
 class TestFloorHeatingControlModuleStatusResponse(unittest.TestCase):
-    """Opcode 0x1C5D — control response for module floor heating.
-    valve at payload[8] and watering_time at payload[9] (different from ReadModule!).
-    """
+    """Opcode 0x1C5D — status broadcast after a write; same layout as 0x1C5F
+    (captured from HDL Setup Tool: [1,1,0,1,23,20,19,19,0,23,1,5,0,0])."""
     def setUp(self):
         self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
         self._patcher.start()
@@ -301,24 +300,15 @@ class TestFloorHeatingControlModuleStatusResponse(unittest.TestCase):
     def tearDown(self):
         self._patcher.stop()
 
-
-    def _payload(self, channel=0, work=0x01, temp_type=0, mode=1,
-                 normal=20, day=23, night=18, away=16, valve=1, watering=5):
-        return [channel, work, temp_type, mode, normal, day, night, away, valve, watering]
-
-    def test_valve_at_payload_8_not_9(self):
-        """ControlModule puts valve at [8]; ReadModule puts it at [9]."""
-        device = _make_floor_heating()
+    def test_captured_frame(self):
+        device = _make_floor_heating(channel_number=1)
         device._telegram_received_cb(_telegram(OperateCode.ControlFloorHeatingModuleStatusResponse,
-                                               self._payload(valve=1)))
-        self.assertEqual(device._valve, 1)
-
-    def test_watering_at_payload_9_not_12(self):
-        """ControlModule puts watering_time at [9]; ReadModule puts it at [12]."""
-        device = _make_floor_heating()
-        device._telegram_received_cb(_telegram(OperateCode.ControlFloorHeatingModuleStatusResponse,
-                                               self._payload(watering=3)))
-        self.assertEqual(device._watering_time, 3)
+                                               [1, 1, 0, 1, 23, 20, 19, 19, 0, 23, 1, 5, 0, 0]))
+        self.assertEqual(device.temperature, 23)
+        self.assertEqual(device.target_temperature, 23)
+        self.assertEqual(device._day_temperature, 20)
+        self.assertEqual(device._night_temperature, 19)
+        self.assertEqual(device._away_temperature, 19)
 
     def test_short_payload_ignored(self):
         device = _make_floor_heating()
@@ -329,7 +319,7 @@ class TestFloorHeatingControlModuleStatusResponse(unittest.TestCase):
     def test_status_parsed(self):
         device = _make_floor_heating()
         device._telegram_received_cb(_telegram(OperateCode.ControlFloorHeatingModuleStatusResponse,
-                                               self._payload(work=0x01)))
+                                               [0, 0x01, 0, 1, 20, 23, 18, 16, 0, 21]))
         self.assertEqual(device._status, 1)
 
 

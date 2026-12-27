@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.10.1] - 2026-12-27
+
+### Fixed
+
+- **Floor heating module channels showed a wrong current temperature.** The
+  current temperature of a module channel is byte 9 of the status reply
+  (`1C5F`) and of the status broadcast (`1C5D`); it was read from separate
+  temperature requests instead, and the status broadcast was parsed with the
+  wrong layout. Both now update the temperature, and the extra requests are
+  no longer sent.
+- **Writing a module channel's settings sent two extra bytes** that HDL Setup
+  Tool does not send (one of them was the current temperature). The write
+  now matches the Setup Tool frame.
+
 ## [3.10.0] - 2026-12-27
 
 ### Changed
