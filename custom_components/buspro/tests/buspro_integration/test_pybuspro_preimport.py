@@ -6,7 +6,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).parents[3]
+ROOT = Path(__file__).parents[4]
 
 
 class PyBusproPreimportTest(unittest.TestCase):
