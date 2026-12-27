@@ -104,7 +104,7 @@ class _Control:
             operate_code = OperateCode.ControlFloorHeatingModuleStatus
             payload = [control.channel_number, control.work, control.temperature_type, control.mode,
                        control.normal_temperature, control.day_temperature, control.night_temperature,
-                       control.away_temperature, control.valve, control.watering_time]
+                       control.away_temperature]
         elif type(control) == _ReadPanelAC:
             operate_code = OperateCode.ReadPanelAC
             payload = [control.command]

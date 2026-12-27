@@ -240,27 +240,15 @@ class FloorHeating(Device):
             if success_or_fail == SuccessOrFailure.Success.value[0]:
                 self._call_device_updated()
 
-        elif telegram.operate_code == OperateCode.ReadFloorHeatingModuleStatusResponse:
-            if len(telegram.payload) < 13:
-                return
-            if self._channel_number is not None and telegram.payload[0] != self._channel_number:
-                return
-
-            work = telegram.payload[1]
-            self._status = 1 if (work & 0x0F) else 0
-            work_raw = (work >> 4) & 0x0F
-            self._work_type = WorkType(work_raw) if work_raw in _WORK_TYPE_VALUES else WorkType.Heating
-            self._temperature_type = telegram.payload[2]
-            self._mode = telegram.payload[3]
-            self._normal_temperature = telegram.payload[4]
-            self._day_temperature = telegram.payload[5]
-            self._night_temperature = telegram.payload[6]
-            self._away_temperature = telegram.payload[7]
-            self._valve = telegram.payload[9]
-            self._watering_time = telegram.payload[12]
-            self._call_device_updated()
-
-        elif telegram.operate_code == OperateCode.ControlFloorHeatingModuleStatusResponse:
+        elif telegram.operate_code in (
+            OperateCode.ReadFloorHeatingModuleStatusResponse,
+            OperateCode.ControlFloorHeatingModuleStatusResponse,
+        ):
+            # Verified against HDL Setup Tool captures: the read response
+            # (0x1C5F) and the status broadcast after a write (0x1C5D) share
+            # one layout:
+            #   [channel, work, temp_type, mode, normal, day, night, away,
+            #    ?, current_temperature, heating_output, ...]
             if len(telegram.payload) < 10:
                 return
             if self._channel_number is not None and telegram.payload[0] != self._channel_number:
@@ -276,8 +264,9 @@ class FloorHeating(Device):
             self._day_temperature = telegram.payload[5]
             self._night_temperature = telegram.payload[6]
             self._away_temperature = telegram.payload[7]
-            self._valve = telegram.payload[8]
-            self._watering_time = telegram.payload[9]
+            self._current_temperature = telegram.payload[9]
+            if len(telegram.payload) > 10:
+                self._valve = telegram.payload[10]
             self._call_device_updated()
 
         elif telegram.operate_code == OperateCode.ReadFloorHeatingTemperatureNewResponse:
@@ -312,16 +301,6 @@ class FloorHeating(Device):
             req.subnet_id, req.device_id = self._device_address
             req.channel_number = self._channel_number
             await req.send()
-
-            req_new_temp = _ReadFloorHeatingTemperatureNew(self._buspro)
-            req_new_temp.subnet_id, req_new_temp.device_id = self._device_address
-            req_new_temp.channel_number = self._channel_number
-            await req_new_temp.send()
-
-            req_legacy_temp = _ReadFloorHeatingTemperatureLegacy(self._buspro)
-            req_legacy_temp.subnet_id, req_legacy_temp.device_id = self._device_address
-            req_legacy_temp.channel_number = self._channel_number
-            await req_legacy_temp.send()
         else:
             req = _ReadFloorHeatingStatus(self._buspro)
             req.subnet_id, req.device_id = self._device_address
@@ -431,7 +410,7 @@ class FloorHeating(Device):
     def _telegram_received_control_module_cb(self, telegram, floor_heating_status):
         if telegram.operate_code != OperateCode.ReadFloorHeatingModuleStatusResponse:
             return
-        if len(telegram.payload) < 13:
+        if len(telegram.payload) < 10:
             return
         if self._channel_number is not None and telegram.payload[0] != self._channel_number:
             return
@@ -445,8 +424,6 @@ class FloorHeating(Device):
         day_temperature = telegram.payload[5]
         night_temperature = telegram.payload[6]
         away_temperature = telegram.payload[7]
-        valve = telegram.payload[9]
-        watering_time = telegram.payload[12]
 
         status = 1 if (work & 0x0F) else 0
         work_raw = (work >> 4) & 0x0F
@@ -479,8 +456,6 @@ class FloorHeating(Device):
         ctrl.day_temperature = day_temperature
         ctrl.night_temperature = night_temperature
         ctrl.away_temperature = away_temperature
-        ctrl.valve = valve
-        ctrl.watering_time = watering_time
 
         async def send_control():
             await ctrl.send()
