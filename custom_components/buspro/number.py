@@ -14,18 +14,18 @@ from homeassistant.const import EntityCategory, PERCENTAGE, UnitOfTime
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DATA_BUSPRO_CONFIG
-from .helpers.dimmer import dimmer_settings_definitions
+from .dimmer import dimmer_settings_definitions
 from .helpers.entity import parse_device_address
-from .helpers.panel_settings import panel_settings_definitions
+from .panel import panel_settings_definitions
 from .helpers.sensor_settings import sensor_settings_definitions
-from .pybuspro.devices.dimmer_settings import (
+from .pybuspro.devices.dimmer import (
     fail_level_field,
     high_limit_field,
     low_limit_field,
     max_dimming_field,
     power_on_level_field,
 )
-from .pybuspro.devices.panel_settings import (
+from .pybuspro.devices.panel import (
     BACKLIGHT_BRIGHTNESS,
     BROADCAST_DEVICE,
     BROADCAST_COMPENSATION,
@@ -41,7 +41,7 @@ from .pybuspro.devices.panel_settings import (
     ON_BRIGHTNESS,
     PROXIMITY_SENSITIVITY,
 )
-from .pybuspro.devices.sensor_settings import (
+from .pybuspro.devices.sensor import (
     CONSTANT_LIGHTING_CYCLE,
     CONSTANT_LIGHTING_KI,
     CONSTANT_LIGHTING_KP,

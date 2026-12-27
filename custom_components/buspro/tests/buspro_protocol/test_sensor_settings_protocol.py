@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parents[2]))
 
 from pybuspro.core.telegram import Telegram  # noqa: E402
-from pybuspro.devices.sensor_settings import (  # noqa: E402
+from pybuspro.devices.sensor import (  # noqa: E402
     CONSTANT_LIGHTING,
     CONSTANT_LIGHTING_CYCLE,
     CONSTANT_LIGHTING_KI,

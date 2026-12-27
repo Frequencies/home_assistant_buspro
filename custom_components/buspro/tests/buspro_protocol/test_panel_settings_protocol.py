@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parents[2]))
 
 from pybuspro.core.telegram import Telegram  # noqa: E402
-from pybuspro.devices.panel_settings import (  # noqa: E402
+from pybuspro.devices.panel import (  # noqa: E402
     BACKLIGHT_BRIGHTNESS,
     BROADCAST_DEVICE,
     BROADCAST_SUBNET,
@@ -439,9 +439,9 @@ class PanelButtonInfoTest(unittest.IsolatedAsyncioTestCase):
 
         sent.send_telegram = answer
         with unittest.mock.patch(
-            "pybuspro.devices.panel_settings._READ_SPACING_SECONDS", 0
+            "pybuspro.devices.panel.settings._READ_SPACING_SECONDS", 0
         ), unittest.mock.patch(
-            "pybuspro.devices.panel_settings._TARGET_TIMEOUT_SECONDS", 0.05
+            "pybuspro.devices.panel.settings._TARGET_TIMEOUT_SECONDS", 0.05
         ):
             await self.settings.read_button_info()
 
@@ -492,9 +492,9 @@ class PanelButtonInfoTest(unittest.IsolatedAsyncioTestCase):
 
         self.bus.network_interface.send_telegram = answer
         with unittest.mock.patch(
-            "pybuspro.devices.panel_settings._READ_SPACING_SECONDS", 0
+            "pybuspro.devices.panel.settings._READ_SPACING_SECONDS", 0
         ), unittest.mock.patch(
-            "pybuspro.devices.panel_settings._TARGET_TIMEOUT_SECONDS", 0.01
+            "pybuspro.devices.panel.settings._TARGET_TIMEOUT_SECONDS", 0.01
         ):
             await self.settings.read_button_info()
         return requests
@@ -544,9 +544,9 @@ class PanelButtonInfoTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_unanswered_targets_are_not_stored(self):
         with unittest.mock.patch(
-            "pybuspro.devices.panel_settings._READ_SPACING_SECONDS", 0
+            "pybuspro.devices.panel.settings._READ_SPACING_SECONDS", 0
         ), unittest.mock.patch(
-            "pybuspro.devices.panel_settings._TARGET_TIMEOUT_SECONDS", 0.01
+            "pybuspro.devices.panel.settings._TARGET_TIMEOUT_SECONDS", 0.01
         ):
             await self.settings.read_button_info()
         self.assertIsNone(self.settings.button_targets(1))
@@ -631,9 +631,9 @@ class PanelTargetWriteTest(unittest.IsolatedAsyncioTestCase):
 
         self.bus.network_interface.send_telegram = panel
         for patch in (
-            unittest.mock.patch("pybuspro.devices.panel_settings._READ_SPACING_SECONDS", 0),
-            unittest.mock.patch("pybuspro.devices.panel_settings._TARGET_TIMEOUT_SECONDS", 0.01),
-            unittest.mock.patch("pybuspro.devices.panel_settings._WRITE_TIMEOUT_SECONDS", 0.05),
+            unittest.mock.patch("pybuspro.devices.panel.settings._READ_SPACING_SECONDS", 0),
+            unittest.mock.patch("pybuspro.devices.panel.settings._TARGET_TIMEOUT_SECONDS", 0.01),
+            unittest.mock.patch("pybuspro.devices.panel.settings._WRITE_TIMEOUT_SECONDS", 0.05),
         ):
             patch.start()
             self.addCleanup(patch.stop)

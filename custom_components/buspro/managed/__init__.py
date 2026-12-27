@@ -7,6 +7,8 @@ from .devices import (
     managed_device_info,
     managed_devices,
     models_for_type,
+    runtime_managed_devices,
+    yaml_device_owner,
     validate_physical_address,
 )
 from .logic import (

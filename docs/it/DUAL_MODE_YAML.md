@@ -4,34 +4,46 @@
 
 ---
 
-Il componente personalizzato buspro supporta due approcci di configurazione YAML complementari:
+La sezione `buspro:` di `configuration.yaml` elenca i dispositivi fisici sotto
+`devices:` in due formati:
 
-1. **Basato su entità** (Legacy) - Definizioni di entità individuali
-2. **Basato su dispositivo** (Modern) - Definizioni complete di dispositivo con tutti i canali
+1. **Basato sulle entità** - un dispositivo con un elenco di `entities` (valori
+   dei sensori, movimento, contatti puliti di un multisensore o di un pannello)
+2. **Basato sui dispositivi** - un dispositivo con un `device_type` e i suoi
+   `channels`, configurato esattamente come un dispositivo aggiunto tramite
+   interfaccia
 
-Puoi utilizzare **uno dei due approcci o entrambi simultaneamente** nella configurazione di Home Assistant.
+È possibile usare **uno dei due formati o entrambi** nello stesso elenco.
+Aggiungere prima il gateway nell'interfaccia (**Impostazioni > Dispositivi e
+servizi > Aggiungi integrazione > HDL Buspro**); i dispositivi vengono
+configurati tramite il gateway. Riavviare Home Assistant dopo aver modificato lo
+YAML.
 
-## Formato basato su entità (Legacy)
+Le voci di piattaforma come `light:` con `platform: buspro` sono un terzo
+formato, più vecchio; vedere il [README](../../README.md#platform-configuration).
 
-Definisci le entità singolarmente. Utile per organizzare le entità per dominio (luci, interruttori, sensori).
+## Formato basato sulle entità
+
+Definire le entità di un dispositivo sensore una per una. Sono supportati solo i
+valori dei sensori e dei sensori binari.
 
 ### Caratteristiche
-- Un'entità per voce YAML
-- Focus su tipi specifici di sensori o output
-- Raggruppamento automatico dei dispositivi per prefisso indirizzo
-- Adatto per l'organizzazione di entità individuali
+
+- Una voce per dispositivo, con l'elenco delle sue entità
+- Ogni entità richiede `type`, `name` e `object_id` (lo slug dell'ID entità)
+- Tipi di entità: `temperature`, `illuminance`, `humidity`, `motion`,
+  `dry_contact_1`, `dry_contact_2`
+- Se `profile` è omesso, viene ricavato dal modello
+- Le entità sono raggruppate sotto il dispositivo nel Registro dispositivi
 
 ### Esempio
+
 ```yaml
 buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 1.1
   devices:
     - address: "2.10"
       name: "Kitchen Sensor"
       model: "HDL-MSP02.4C"
-      profile: "12in1"
       entities:
         - type: temperature
           name: "Kitchen Temperature"
@@ -39,49 +51,52 @@ buspro:
         - type: illuminance
           name: "Kitchen Illuminance"
           object_id: "hdl_sensor_illuminance_kitchen_ceiling"
+        - type: motion
+          name: "Kitchen Motion"
+          object_id: "hdl_sensor_motion_kitchen_ceiling"
 ```
 
-### Organizzazione dei file
+Chiavi facoltative delle entità: `unique_id`, `device_class`,
+`unit_of_measurement`, `scan_interval` (secondi, `0` = nessuna interrogazione
+periodica) e `offset` (sommato alla temperatura).
 
-```
-entities/
-├── buspro_devices/
-│   └── kitchen/
-│       └── multisensor_2_10.yaml    # Configurazione entità basata su dispositivo
-```
+## Formato basato sui dispositivi
 
-## Formato basato su dispositivo (Modern)
-
-Definisci dispositivi completi con tutti i loro canali/entità. Utile per gestire tutti gli aspetti di un dispositivo in un unico posto.
+Definire un dispositivo completo con i suoi canali. Crea le stesse entità, con
+gli stessi ID entità e unique ID, che si ottengono aggiungendo il dispositivo da
+**Configura > Aggiungi dispositivo**.
 
 ### Caratteristiche
-- Un dispositivo = un file YAML
-- Tutti i canali definiti insieme
-- Raggruppamento e struttura chiara del dispositivo
-- Adatto per la gestione completa dei dispositivi
-- Mappa direttamente al registro dei dispositivi buspro
+
+- Una voce per modulo fisico, con tutti i canali insieme
+- Funziona per ogni tipo di dispositivo e modello del catalogo
+- I canali non elencati, o con `enabled: false`, vengono creati come entità
+  disabilitate
+- Se lo stesso indirizzo è aggiunto anche nell'interfaccia, viene usata la
+  definizione dell'interfaccia e viene registrato un avviso nel log
 
 ### Esempio
+
 ```yaml
 buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 1.1
   devices:
+    # Modulo relè con 8 canali
     - address: "2.4"
       name: "Bathroom Relay"
-      model: "HDL-MD0606.32"
+      model: "HDL-MR0810.432"
       device_type: "relay"
       channels:
         - number: 1
           name: "Main Light"
-          enabled: true
           object_id: "hdl_switch_light_bathroom_main"
         - number: 2
           name: "Exhaust Fan"
-          enabled: true
           object_id: "hdl_switch_fan_bathroom_exhaust"
+        - number: 3
+          name: "Spare"
+          enabled: false
 
+    # Modulo dimmer con 6 canali
     - address: "2.5"
       name: "Guestroom Dimmers"
       model: "HDL-MD0602.432"
@@ -89,93 +104,103 @@ buspro:
       channels:
         - number: 1
           name: "Bra Okno"
-          enabled: true
-          object_id: "hdl_switch_light_guestroom_bra_window"
+          object_id: "hdl_light_guestroom_bra_window"
         - number: 2
           name: "Bra Dver"
-          enabled: true
-          object_id: "hdl_switch_light_guestroom_bra_door"
+          object_id: "hdl_light_guestroom_bra_door"
 ```
 
-### Organizzazione dei file
+Questo crea `switch.hdl_switch_light_bathroom_main`,
+`switch.hdl_switch_fan_bathroom_exhaust`, `light.hdl_light_guestroom_bra_window`
+e `light.hdl_light_guestroom_bra_door`. Gli altri canali sono entità
+disabilitate denominate `switch.hdl_buspro_relay_2_4_3` … e
+`light.hdl_buspro_dimmer_2_5_3` ….
 
-```
-entities/
-├── switches/
-│   ├── light/
-│   │   ├── guestroom/
-│   │   │   ├── switch_light_guestroom_bra_window.yaml  # Basato su dispositivo
-│   │   │   └── switch_light_guestroom_bra_door.yaml
-│   │   └── bathroom/
-│   │       └── switch_light_bathroom_main.yaml
-```
-
-## Dettagli del formato canale basato su dispositivo
+## Dettagli del formato dei canali basato sui dispositivi
 
 ### Campi obbligatori
 
 ```yaml
-address: "2.5"                    # Indirizzo dispositivo (sottorete.dispositivo)
-name: "Device Name"               # Nome dispositivo leggibile
-model: "HDL-MD0606.32"           # Modello dispositivo dal catalogo
-device_type: "relay|dimmer|..."  # Tipo entità
-channels:                         # Elenco canali/entità
-  - number: 1                     # Numero canale (1-N) o nome capacità
-    name: "Channel Name"          # Nome visualizzazione canale
-    enabled: true                 # Creare entità (impostazione predefinita: true)
+address: "2.5"                    # Indirizzo del dispositivo (subnet.device)
+name: "Device Name"               # Nome leggibile del dispositivo
+model: "HDL-MD0602.432"           # Modello del catalogo (vedere il README)
+device_type: "dimmer"             # Deve corrispondere al tipo di dispositivo del modello
 ```
 
 ### Campi facoltativi
 
 ```yaml
-channels:
-  - number: 1
-    name: "Channel Name"
-    enabled: true
-    object_id: "hdl_switch_light_guestroom_bra_window"  # Suffisso ID entità
-    unique_id: "buspro-2.5-relay-1"                     # Identificatore univoco
+channels:                         # Senza channels: tutti i canali, con nome
+                                  # "<nome dispositivo> <canale>"
+  - number: 1                     # Numero del canale (1-N) o nome della capacità
+    name: "Channel Name"          # Nome dell'entità; obbligatorio per un canale elencato
+    enabled: true                 # false crea un'entità disabilitata
+    object_id: "hdl_light_guestroom_bra_window"   # Slug dell'ID entità
+    unique_id: "buspro-2.5-dimmer-1"              # Identità nel registro
 ```
 
-## Tipi di dispositivi supportati
+Senza `object_id` l'ID entità è
+`<domain>.hdl_buspro_<device_type>_<subnet>_<device>_<channel>`; senza
+`unique_id` l'unique ID è `buspro-<address>-<device_type>-<channel>`, come per
+un dispositivo aggiunto tramite interfaccia.
+
+Numeri dei canali:
+- Moduli con un numero fisso di canali (relè, dimmer, contatti puliti,
+  riscaldamento a pavimento, `HDL-MW02.431`): da `1` al numero di canali del
+  modello.
+- Modelli con un numero di uscite configurabile (`HDL-MWM45.431`, le uscite
+  ventilatore generiche, `HDL Buspro Universal Switch`): vengono creati solo i
+  numeri elencati (1-64).
+- I multisensori e i controllori condizionatore usano i nomi delle capacità:
+  `temperature`, `illuminance`, `humidity`, `motion`, `dry_contact_1`,
+  `dry_contact_2`, e `climate` per i controllori condizionatore.
+
+## Tipi di dispositivo supportati
 
 **Illuminazione:**
-- `relay` - Interruttori semplici on/off
-- `dimmer` - Luci dimmerabili (controllo luminosità 0-255)
+- `relay` - Uscite on/off (entità `switch`)
+- `dimmer` - Luci dimmerabili, 0-100 % (entità `light`)
+- `mixed_output` - Moduli con canali dimmer e relè, come `HDL-MHIOU.432`; ogni
+  canale ottiene la piattaforma del suo tipo
 
 **Sensori e ingressi:**
-- `dry_contact` - Sensori binari (contatti porta/finestra)
-- `multisensor` - Sensori ambientali composti
-- `universal_switch` - Ingressi interruttore universali con logica giorno/notte
+- `dry_contact` - Sensori binari (contatti di porte/finestre)
+- `multisensor` - Temperatura, illuminamento, umidità, movimento e contatti puliti
+- `universal_switch` - Stati degli interruttori universali come sensori binari
 
 **Clima e HVAC:**
-- `floor_heating` - Moduli di riscaldamento a pavimento/controllo temperatura
-- `ac` - Controllori di climatizzazione
+- `floor_heating` - Canali di riscaldamento a pavimento
+- `ac` - Controllori di aria condizionata
 
 **Motorizzati:**
-- `cover` - Motori persiane/tapparelle con controllo posizione
-- `fan` - Controllori velocità ventilatore
+- `cover` - Tende, veneziane e tapparelle (apertura, chiusura, arresto)
+- `fan` - Uscite ventilatore (velocità in percentuale, oppure on/off)
 
-## Mescolare entrambi gli approcci
+Il modello deve appartenere al tipo di dispositivo; la
+[tabella dei modelli nel README](../../README.md#supported-models) elenca i
+modelli.
 
-Puoi utilizzare entrambi i formati simultaneamente, purché non siano in conflitto:
+## Combinare entrambi gli approcci
+
+È possibile usare entrambi i formati nello stesso elenco, purché ogni indirizzo
+sia definito una sola volta:
 
 ```yaml
 buspro:
   devices:
-    # Basato su entità: multisensore
+    # Basato sulle entità: multisensore
     - address: "2.10"
       name: "Kitchen Sensor"
       model: "HDL-MSP02.4C"
-      profile: "12in1"
       entities:
         - type: temperature
           name: "Kitchen Temperature"
           object_id: "hdl_sensor_temp_air_kitchen_ceiling"
 
-    # Basato su dispositivo: relè con canali
+    # Basato sui dispositivi: relè con canali
     - address: "2.4"
       name: "Bathroom Relay"
-      model: "HDL-MD0606.32"
+      model: "HDL-MR0810.432"
       device_type: "relay"
       channels:
         - number: 1
@@ -183,44 +208,69 @@ buspro:
           object_id: "hdl_switch_light_bathroom_main"
 ```
 
-**Importante:** Ogni indirizzo può essere definito solo una volta. Non usare lo stesso indirizzo in entrambi i formati.
+**Importante:** definire ogni indirizzo una sola volta. Se compare più di una
+volta, viene registrato un avviso nel log: le voci basate sulle entità vengono
+configurate tutte, di quelle basate sui dispositivi solo l'ultima. Non definire
+lo stesso dispositivo fisico in entrambi i formati, in YAML e nell'interfaccia,
+oppure in YAML basato sui dispositivi e nelle voci di piattaforma, perché questo
+crea entità duplicate (solo un indirizzo aggiunto anche nell'interfaccia viene
+ignorato in YAML).
 
-## Raggruppamento registro dispositivi
+## Raggruppamento nel Registro dispositivi
 
-Entrambi i formati raggruppano automaticamente le entità nel loro dispositivo principale nel registro dispositivi di Home Assistant:
+Entrambi i formati raggruppano le entità sotto il loro dispositivo fisico nel
+Registro dispositivi di Home Assistant:
 
-- I dispositivi sono identificati dall'**indirizzo base** (ad esempio, `2.5`)
-- Tutte le entità con indirizzi `2.5.1`, `2.5.2`, ... vengono raggruppate sotto il dispositivo `2.5`
-- Le proprietà del dispositivo (nome, modello, produttore) si applicano a tutte le entità
+- I dispositivi sono identificati dal loro indirizzo (ad es. `2.5`), mostrato
+  come numero di serie
+- Tutti i canali e le entità di un indirizzo appartengono a quel dispositivo
+- Il nome e il modello del dispositivo provengono dalla voce YAML
 
-### Esempio di gerarchia registro dispositivi
+### Esempio di gerarchia del Registro dispositivi
 
 ```
-Dispositivo: Guestroom Relay (2.5)
-├── Entità: Bra Okno (2.5.1) [dimmer/switch]
-└── Entità: Bra Dver (2.5.2) [dimmer/switch]
+Device: Guestroom Dimmers (2.5)
+├── Entity: Bra Okno (channel 1) [light]
+└── Entity: Bra Dver (channel 2) [light]
 
-Dispositivo: Bathroom Relay (2.4)
-├── Entità: Main Light (2.4.1) [relay/switch]
-└── Entità: Exhaust Fan (2.4.2) [relay/switch]
+Device: Bathroom Relay (2.4)
+├── Entity: Main Light (channel 1) [switch]
+└── Entity: Exhaust Fan (channel 2) [switch]
 ```
 
-## Migliori pratiche
+## Suddividere la configurazione in file
 
-### Per basato su entità:
-- Organizza i file per dominio (`entities/sensors/`, `entities/lights/`)
-- Un'entità per file
-- Utilizza nomi di file descrittivi
-- Adatto per configurazioni incentrate su sensori
+Home Assistant può unire elenchi YAML da una cartella. Ogni file in
+`buspro_devices/` contiene un elenco di dispositivi in uno dei due formati:
 
-### Per basato su dispositivo:
-- Organizza i file per stanza o gruppo di dispositivi
-- Tutti i canali in un file
-- Usa denominazione coerente su tutti i canali
-- Adatto per la gestione organizzata dei dispositivi
+```yaml
+# configuration.yaml
+buspro:
+  devices: !include_dir_merge_list buspro_devices/
+```
+
+```
+buspro_devices/
+├── bathroom.yaml      # - address: "2.4" ... device_type: "relay"
+├── guestroom.yaml     # - address: "2.5" ... device_type: "dimmer"
+└── kitchen.yaml       # - address: "2.10" ... entities: ...
+```
+
+## Buone pratiche
+
+### Per il formato basato sulle entità:
+- Usarlo per i valori dei sensori quando si vogliono scegliere le singole entità
+  e impostarne `device_class`, unità o offset
+- Scegliere valori di `object_id` da mantenere nel tempo; diventano gli ID entità
+
+### Per il formato basato sui dispositivi:
+- Usarlo per i moduli di uscita (relè, dimmer, coperture, ventilatori,
+  climatizzazione) e per la configurazione sotto controllo di versione
+- Elencare solo i canali usati; gli altri vengono creati disabilitati
+- Tenere un file per stanza o gruppo di dispositivi
 
 ### Per entrambi:
-- Non duplicare indirizzi tra i formati
-- Usa il formato che si adatta al tuo flusso di lavoro
-- Considera le preferenze del tuo team
-- Documenta la tua scelta in CLAUDE.md o README
+- Non definire un indirizzo in entrambi i formati, oppure in YAML e
+  nell'interfaccia
+- I nuovi dispositivi si aggiungono più facilmente nell'interfaccia; usare lo
+  YAML quando si vuole la configurazione in file

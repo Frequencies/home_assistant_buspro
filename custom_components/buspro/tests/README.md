@@ -4,8 +4,12 @@ Buspro tests are colocated with the integration module for easier extraction/pub
 
 ## Layout
 
-- `buspro_protocol/` — protocol/library behavior (`pybuspro`), telegram parsing, transport assumptions.
-- `buspro_integration/` — Home Assistant integration behavior: catalog, managed-device logic, normalization, logging helpers.
+- `buspro_protocol/` — protocol/library behavior (`pybuspro`): device telegram
+  parsing (`test_*_parsing.py`), settings protocols, transport assumptions.
+- `buspro_integration/` — Home Assistant integration behavior: config flow,
+  setup, platforms and services, catalog, managed-device logic, normalization.
+- `bootstrap.py` — minimal Home Assistant stubs so tests run without
+  installing Home Assistant.
 
 ## Naming conventions
 
@@ -24,6 +28,9 @@ Path(__file__).parents[2]
 (Example: from `custom_components/buspro/tests/buspro_protocol/test_*.py`, `parents[2]` is `custom_components/buspro`.)
 
 ## Run examples
+
+CI runs every `test_*.py` as a script with
+`PYTHONPATH=<repo>:<repo>/custom_components/buspro`:
 
 ```bash
 python3 custom_components/buspro/tests/buspro_protocol/test_sensor_protocol.py

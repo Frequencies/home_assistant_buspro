@@ -30,7 +30,7 @@ PANEL_MODELS = {
         **_PANEL_TEMPERATURE_ONLY,
         "button_count": 2,
         # Configuration blocks decoded from HDL Buspro Setup Tool captures
-        # (see pybuspro/devices/panel_settings.py). Captured on MP2B and MP4B;
+        # (see pybuspro/devices/panel/). Captured on MP2B and MP4B;
         # the other TILE.48 panels (MP4S, MP4B-A) share the family and are
         # enabled without a capture of their own.
         "panel_settings": {"button_count": 2},

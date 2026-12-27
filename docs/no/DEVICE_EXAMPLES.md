@@ -1,87 +1,101 @@
-# HDL Buspro Enhetskonfigurasjonseksempler
+# Eksempler på enhetskonfigurasjon for HDL Buspro
 [🇧🇾 Беларуская](../be/DEVICE_EXAMPLES.md) | [🇩🇪 Deutsch](../de/DEVICE_EXAMPLES.md) | [🇬🇧 English](../en/DEVICE_EXAMPLES.md) | [🇪🇸 Español](../es/DEVICE_EXAMPLES.md) | [🇫🇷 Français](../fr/DEVICE_EXAMPLES.md) | [🇮🇹 Italiano](../it/DEVICE_EXAMPLES.md) | [🇳🇱 Nederlands](../nl/DEVICE_EXAMPLES.md) | 🇳🇴 Norsk | [🇷🇺 Русский](../ru/DEVICE_EXAMPLES.md) | [🇺🇦 Українська](../uk/DEVICE_EXAMPLES.md)
 
 ---
 
-Denne veiledningen gir praktiske UI- og YAML-konfigurasjonseksempler for alle støttede enhetstyper i HDL Buspro-integrasjonen.
+Denne veiledningen gir eksempler for grensesnittet og YAML for hver enhetstype
+i HDL Buspro-integrasjonen.
 
 **Innholdsfortegnelse:**
-- [Kommandobekreftelse (NYT!)](#kommandobekreftelse-nyt)
-- [Relèenheter](#relèenheter)
-- [Dimmereneheter](#dimmereneheter)
-- [Dekkingsenheter (persienner/lameller)](#dekkingsenheter)
-- [Ventilatorenheter](#ventilatorenheter)
-- [Klimaenheter](#klimaenheter)
-- [Sensorenheter](#sensorenheter)
-- [Binære sensorenheter](#binære-sensorenheter)
+- [Konfigurasjonsformater](#configuration-formats)
+- [Kommandobekreftelse](#command-confirmation)
+- [Reléenheter](#relay-devices)
+- [Dimmerenheter](#dimmer-devices)
+- [Gardinenheter](#cover-devices)
+- [Vifteenheter](#fan-devices)
+- [Klimaenheter](#climate-devices)
+- [Sensorenheter](#sensor-devices)
+- [Binære sensorenheter](#binary-sensor-devices)
+- [Komplekst eksempel med flere enheter](#complex-multi-device-example)
+- [Tips og beste praksis](#tips--best-practices)
 
 ---
 
-## Kommandobekreftelse (NYT!)
+<a id="configuration-formats"></a>
 
-### Hva er Kommandobekreftelse?
+## Konfigurasjonsformater
 
-Kommandobekreftelse sikrer at tilstandsendringer for enheter bare reflekteres i Home Assistant etter at den fysiske enheten bekrefter mottaket og gjennomføringen av kommandoen. Dette forhindrer desynchronisering av brukergrensesnittet når kommandoer går tapt på grunn av nettverksstøy.
+Legg først til gatewayen i grensesnittet (**Innstillinger > Enheter og tjenester > Legg til
+integrasjon > HDL Buspro**). Deretter kan enheter legges til på tre måter:
 
-**Uten Bekreftelse:**
-- Bruker klikker "Slå på"
-- Brukergrensesnittet oppdateres umiddelbart (~5ms)
-- Enheten mottar kommandoen etter ~100ms
-- Hvis enheten ikke mottar → Brukergrensesnittet viser feil tilstand
+- **Grensesnittet** — **Konfigurer > Legg til enhet**. Anbefalt for nye enheter.
+- **Enhetssentrert YAML** — en `buspro: devices:`-oppføring med `device_type` og
+  `channels`. Den settes opp akkurat som en enhet lagt til i grensesnittet, med
+  de samme entitets-ID-ene. Se [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md).
+- **Plattform-YAML** (eldre) — `light:`-, `switch:`-, `sensor:`-oppføringer … med
+  `platform: buspro`, én entitet per oppføring. Trengs for alternativene for
+  [kommandobekreftelse](#command-confirmation).
 
-**Med Bekreftelse:**
-- Bruker klikker "Slå på"
-- Systemet venter på enhetbekreftelse (~100-500ms)
-- Enheten bekrefter mottaket og gjennomføringen
-- Brukergrensesnittet oppdateres bare etter bekreftelse
-- Hvis enheten ikke svarer → Eksplisitt timeout-feil
+En kanal med tomt navn (grensesnittet), eller som mangler eller har
+`enabled: false` (enhetssentrert YAML), opprettes som en deaktivert entitet.
 
-### Hvorfor trenger du det
+Entitets-ID-er for enheter fra grensesnittet og enhetssentrert YAML er
+`<domain>.hdl_buspro_<device_type>_<subnet>_<device>_<channel>`, for eksempel
+`switch.hdl_buspro_relay_1_10_1`. Du kan gi dem nye navn i Home Assistant, eller
+angi `object_id` per kanal i YAML.
 
-Aktiver bekreftelse for:
-- **Kritiske enheter** - Nødstopp-relé, hovedbrytere
-- **Upålitelige nettverk** - Høy interferens, mange kollisjoner
-- **Automatiseringsavhengigheter** - Automatiseringer som krever garantert tilstand
-- **Sikkerkritiske enheter** - HVAC-systemer, gulvvarme
+---
 
-### Konfigurasjonseksempler
+<a id="command-confirmation"></a>
 
-#### For et Kritisk Relé
+## Kommandobekreftelse
+
+Med bekreftelse slått på venter en handling til enheten svarer på kommandoen.
+Kommer det ikke noe svar innen `confirmation_timeout`, sendes kommandoen på
+nytt, opptil `confirmation_retries` ganger til. Deretter mislykkes handlingen
+med en feil, og entiteten går tilbake til den siste tilstanden enheten
+rapporterte. Uten bekreftelse (standard) sendes en kommando én gang, og Home
+Assistant viser den nye tilstanden med en gang. Se [README](../../README.md#command-confirmation)
+for hva som regnes som et svar.
+
+Alternativene er tilgjengelige for plattform-YAML-enhetene `light`, `switch`,
+`cover`, `fan` og `climate`.
+
+### For et kritisk relé
 
 ```yaml
 # configuration.yaml
-light:
+switch:
   - platform: buspro
     devices:
       "1.10.1":
-        name: "Nødstopp-relé"
+        name: "Emergency Stop Relay"
         enable_confirmation: true
         confirmation_timeout: 5.0
         confirmation_retries: 3
 ```
 
-#### For Flere Kritiske Enheter
+### For flere kritiske enheter
 
 ```yaml
 # configuration.yaml
 light:
   - platform: buspro
     devices:
-      # Kritisk - bekreft mottak
-      "1.10.1":
-        name: "Hovedtakslys"
+      # Kritisk - vent til dimmeren bekrefter
+      "1.5.1":
+        name: "Main Ceiling Light"
         enable_confirmation: true
-      
-      # Ikke-kritisk - holdt raskt (standard)
-      "1.10.2":
-        name: "Omgivelseslys"
-        # enable_confirmation er false som standard
+
+      # Ikke kritisk - standard, ingen bekreftelse
+      "1.5.2":
+        name: "Ambient Light"
 
 cover:
   - platform: buspro
     devices:
       "2.10.1":
-        name: "Soveromsgardiner"
+        name: "Bedroom Curtains"
         enable_confirmation: true
         confirmation_timeout: 10.0  # Lengre for mekaniske enheter
         confirmation_retries: 2
@@ -90,7 +104,8 @@ climate:
   - platform: buspro
     devices:
       - address: "3.1"
-        name: "Stueromsklimaanlegg"
+        name: "Living Room AC"
+        type: ac
         enable_confirmation: true
         confirmation_timeout: 5.0
         confirmation_retries: 3
@@ -99,75 +114,87 @@ climate:
 ### Konfigurasjonsparametere
 
 | Parameter | Type | Standard | Område | Formål |
-|-----------|------|---------|-------|---------| 
-| `enable_confirmation` | boolean | `false` | `true`/`false` | Aktiver/deaktiver bekreftelse |
-| `confirmation_timeout` | float | `5.0` | 0.1-60 sekunder | Maks ventetid for enhetrespons |
-| `confirmation_retries` | integer | `3` | 0-10 | Forsøk på nytt ved timeout |
+|-----------|------|---------|-------|---------|
+| `enable_confirmation` | boolsk | `false` | `true`/`false` | Slå bekreftelse på/av |
+| `confirmation_timeout` | flyttall | `5.0` | 0.1-60 sekunder | Ventetid for hvert svar |
+| `confirmation_retries` | heltall | `3` | 0-10 | Ekstra forsøk etter det første |
 
-### Anbefalinger per Enhettype
+### Anbefalinger per enhetstype
 
-| Enhettype | Timeout | Forsøk | Merknadinger |
+| Enhetstype | Tidsavbrudd | Forsøk | Merknader |
 |------------|---------|---------|-------|
-| Relé/Bryter | 5.0s | 3 | Rask elektronisk enhet |
-| Lys/Dimmer | 5.0s | 3 | Rask elektronisk enhet |
+| Relé/bryter | 5.0s | 3 | Rask elektronisk enhet |
+| Lys/dimmer | 5.0s | 3 | Rask elektronisk enhet |
 | Vifte | 5.0s | 3 | Rask elektronisk enhet |
-| Persienne/Gardin | 10.0s | 2 | Mekanisk enhet, saktere |
+| Gardin/persienne | 10.0s | 2 | Mekanisk enhet, tregere |
 | Klima AC | 5.0s | 3 | Elektronisk enhet |
-| Gulvvarme | 5.0s | 3 | Elektronisk enhet |
-
-### Brukergrensesnitteffekt
-
-Når bekreftelse er aktivert:
-- **Latens:** Forsinkelse på 100-500ms (vs. 5-10ms uten)
-- **Tilbakemelding:** Klar indikasjon på suksess/feil
-- **Pålitelighet:** Garantert tilstandssynkronisering
-
-Når bekreftelse er deaktivert (standard):
-- **Latens:** ~5-10ms (uendret)
-- **Oppførsel:** Fire-and-forget (nåværende oppførsel)
-- **Risiko:** Stille kommandofeil mulig
+| Gulvvarme | 5.0s | 3 | Leser statusen før hver endring |
 
 ---
 
-## Relèenheter
+<a id="relay-devices"></a>
 
-Relèenheter er enkle på/av-brytere som brukes til belysning, ventilatorer og andre binære belastninger.
+## Reléenheter
+
+Relékanaler er på/av-utganger for belysning, vifter og andre laster. Hver
+kanal blir en `switch`-entitet.
 
 **Støttede modeller:**
-- `HDL-MR0410.431` - 4 relèkanaler
-- `HDL-MR0810.432` - 8 relèkanaler
-- `HDL-MR1210.433` - 12 relèkanaler
-- `HDL-MR1610.433` - 16 relèkanaler
-- HDL høyeffekt relèvarianter (MR0416, MR0816, MR1216, MR1616, MR0420C, etc.)
+- `HDL-MR0410.431` - 4 relékanaler
+- `HDL-MR0810.432` - 8 relékanaler
+- `HDL-MR1210.433` - 12 relékanaler
+- `HDL-MR1610.433` - 16 relékanaler
+- HDL-reléer for høy effekt og høy strøm (MR0416, MR0816, MR1216, MR1616, MR0420C osv.)
 
-### Eksempel på UI-konfigurasjon
+### Eksempel på konfigurasjon i grensesnittet
 
 **Trinn:**
 1. Gå til **Innstillinger > Enheter og tjenester > HDL Buspro > Konfigurer**
-2. Klikk **Legg til enhet**
-3. Velg enhettype: **Relè**
-4. Velg eksakt modell: **HDL-MR0410.431** (4 kanaler)
-5. Skriv inn Buspro-adresse: `1.10`
-6. Skriv inn enhetsnavn: "Stuebelysning"
-7. Gi navn til kanalene:
-   - Kanal 1: "Taklampe"
-   - Kanal 2: "Bordlampe"
-   - Kanal 3: "Vegglampe"
-   - Kanal 4: "" (la være tom for å deaktivere)
-8. Klikk **Lagre**
+2. Velg **Legg til enhet**
+3. Enhetstype: **Rele**
+4. Enhetsnavn: "Living Room Lights", Buspro-adresse: `1.10`,
+   modell: **HDL-MR0410.431**
+5. Gi kanalene navn:
+   - Kanal 1: "Ceiling Light"
+   - Kanal 2: "Table Lamp"
+   - Kanal 3: "Wall Sconce"
+   - Kanal 4: la stå tom (deaktivert)
+6. Velg **Send inn**
 
 **Resultat:**
-- `light.stuebelysning_taklampe`
-- `light.stuebelysning_bordlampe`
-- `light.stuebelysning_vegglampe`
+- `switch.hdl_buspro_relay_1_10_1` ("Ceiling Light")
+- `switch.hdl_buspro_relay_1_10_2` ("Table Lamp")
+- `switch.hdl_buspro_relay_1_10_3` ("Wall Sconce")
+- `switch.hdl_buspro_relay_1_10_4` (deaktivert)
 
 ### Eksempel på YAML-konfigurasjon
 
-**Entity-sentrert (individuelle filer):**
+**Enhetssentrert:**
 
 ```yaml
 # configuration.yaml
-light:
+buspro:
+  devices:
+    - address: "1.10"
+      name: "Living Room Lights"
+      model: "HDL-MR0410.431"
+      device_type: "relay"
+      channels:
+        - number: 1
+          name: "Ceiling Light"
+        - number: 2
+          name: "Table Lamp"
+        - number: 3
+          name: "Wall Sconce"
+          object_id: "wall_sconce"   # switch.wall_sconce
+      # kanal 4 er ikke oppført, så den er deaktivert
+```
+
+**Plattform-YAML:**
+
+```yaml
+# configuration.yaml
+switch:
   - platform: buspro
     devices:
       "1.10.1":
@@ -181,91 +208,76 @@ light:
         object_id: "wall_sconce"
 ```
 
-**Enhet-sentrert (komplett enhetsdefinisjon):**
+**Plattform-YAML med bekreftelse:**
 
 ```yaml
 # configuration.yaml
-buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 200.200
-  devices:
-    - address: "1.10"
-      name: "Living Room Relays"
-      model: "HDL-MR0410.431"
-      device_type: "relay"
-      channels:
-        - number: 1
-          name: "Ceiling Light"
-          enabled: true
-          object_id: "hdl_light_ceiling"
-        - number: 2
-          name: "Table Lamp"
-          enabled: true
-          object_id: "hdl_light_table"
-        - number: 3
-          name: "Wall Sconce"
-          enabled: true
-          object_id: "hdl_light_sconce"
-        - number: 4
-          enabled: false
+switch:
+  - platform: buspro
+    devices:
+      # Kritisk enhet - slå på bekreftelse
+      "1.10.1":
+        name: "Living Room Ceiling Light"
+        object_id: "ceiling_light"
+        enable_confirmation: true
+
+      # Ikke kritisk - standard, ingen bekreftelse
+      "1.10.2":
+        name: "Living Room Table Lamp"
+        object_id: "table_lamp"
+
+      # Lengre tidsavbrudd for en upålitelig buss
+      "1.10.3":
+        name: "Living Room Wall Sconce"
+        object_id: "wall_sconce"
+        enable_confirmation: true
+        confirmation_timeout: 10.0
+        confirmation_retries: 5
 ```
 
 ---
 
-## Dimmereneheter
+<a id="dimmer-devices"></a>
 
-Dimmereneheter kontrollerer lysstyrke (0-255) for dimmbare lys.
+## Dimmerenheter
+
+Dimmerkanaler stiller inn en lysstyrke på 0-100 %. Hver kanal blir en
+`light`-entitet.
 
 **Støttede modeller:**
 - `HDL-MD0206.432` - 2 dimmerkanaler
 - `HDL-MD0403.432` - 4 dimmerkanaler
 - `HDL-MD0602.432` - 6 dimmerkanaler
-- HDL trailing-edge dimmere (MDT0203, MDT04015, MDT06015, etc.)
-- `HDL-MDLED0605.432` - 6 dimmerkanaler med diagnostikk
+- HDL-dimmere med bakkantstyring (MDT0203, MDT04015, MDT06015 osv.)
+- `HDL-MDLED0605.432` - 6 dimmerkanaler med diagnostikk og kanalinnstillinger
+- `HDL-MHIOU.432`, `HDL-MHIOU-II.432` - blandede moduler: kanal 1-2 er dimmere
+  (`light`), kanal 3-12 er releer (`switch`); enhetstype
+  **Blandet dimmer-/relémodul**
 
-### Eksempel på UI-konfigurasjon
+### Eksempel på konfigurasjon i grensesnittet
 
 **Trinn:**
 1. Gå til **Innstillinger > Enheter og tjenester > HDL Buspro > Konfigurer**
-2. Klikk **Legg til enhet**
-3. Velg enhettype: **Dimmer**
-4. Velg eksakt modell: **HDL-MD0602.432** (6 kanaler)
-5. Skriv inn Buspro-adresse: `1.5`
-6. Skriv inn enhetsnavn: "Soveromsdimmere"
-7. Gi navn til kanalene:
-   - Kanal 1: "Hovedlys"
-   - Kanal 2: "Sengelampe venstre"
-   - Kanal 3: "Sengelampe høyre"
-   - Kanaler 4-6: la være tomme
-8. Klikk **Lagre**
+2. Velg **Legg til enhet**
+3. Enhetstype: **Dimmer**
+4. Enhetsnavn: "Bedroom Dimmers", Buspro-adresse: `1.5`,
+   modell: **HDL-MD0602.432**
+5. Gi kanalene navn:
+   - Kanal 1: "Main Light"
+   - Kanal 2: "Bedside Left"
+   - Kanal 3: "Bedside Right"
+   - Kanal 4-6: la stå tomme (deaktivert)
+6. Velg **Send inn**
 
 **Resultat:**
-- `light.soveromsdimmere_hovedlys` (dimmbar 0-255)
-- `light.soveromsdimmere_sengelampe_venstre` (dimmbar 0-255)
-- `light.soveromsdimmere_sengelampe_høyre` (dimmbar 0-255)
+- `light.hdl_buspro_dimmer_1_5_1` ("Main Light")
+- `light.hdl_buspro_dimmer_1_5_2` ("Bedside Left")
+- `light.hdl_buspro_dimmer_1_5_3` ("Bedside Right")
+- `light.hdl_buspro_dimmer_1_5_4` til `_6` (deaktivert)
 
 ### Eksempel på YAML-konfigurasjon
 
-**Entity-sentrert:**
-
-```yaml
-# configuration.yaml
-light:
-  - platform: buspro
-    devices:
-      "1.5.1":
-        name: "Bedroom Main Light"
-        dimmable: true
-      "1.5.2":
-        name: "Bedroom Bedside Left"
-        dimmable: true
-      "1.5.3":
-        name: "Bedroom Bedside Right"
-        dimmable: true
-```
-
-**Enhet-sentrert:**
+**Enhetssentrert:**
 
 ```yaml
 # configuration.yaml
@@ -278,55 +290,68 @@ buspro:
       channels:
         - number: 1
           name: "Main Light"
-          enabled: true
           object_id: "hdl_dimmer_main"
         - number: 2
           name: "Bedside Left"
-          enabled: true
           object_id: "hdl_dimmer_left"
         - number: 3
           name: "Bedside Right"
-          enabled: true
           object_id: "hdl_dimmer_right"
         - number: 4
-          enabled: false
-        - number: 5
-          enabled: false
-        - number: 6
-          enabled: false
+          name: "Spare"
+          enabled: false        # deaktivert selv om den har et navn
+```
+
+**Plattform-YAML:**
+
+```yaml
+# configuration.yaml
+light:
+  - platform: buspro
+    running_time: 1           # standard overgang, sekunder
+    devices:
+      "1.5.1":
+        name: "Bedroom Main Light"
+      "1.5.2":
+        name: "Bedroom Bedside Left"
+      "1.5.3":
+        name: "Bedroom Bedside Right"
+        running_time: 0
 ```
 
 ---
 
-## Dekkingsenheter
+<a id="cover-devices"></a>
 
-Dekkingsenheter kontrollerer motoriserte persienner, lameller og gardiner.
+## Gardinenheter
+
+Gardinkanaler styrer motoriserte gardiner, persienner og rullesjalusier (åpne,
+lukke, stoppe; ingen posisjon).
 
 **Støttede modeller:**
-- `HDL-MW02.431` - 2 gardin-/dekkingskanaler
-- `HDL-MWM45.431` - Gardin-/dekkingsentiteter (konfigurerbare kanaler)
+- `HDL-MW02.431` - 2 gardinkanaler
+- `HDL-MWM45.431` - Gardinutganger (skriv inn antall kanaler)
 
-### Eksempel på UI-konfigurasjon
+### Eksempel på konfigurasjon i grensesnittet
 
 **Trinn:**
 1. Gå til **Innstillinger > Enheter og tjenester > HDL Buspro > Konfigurer**
-2. Klikk **Legg til enhet**
-3. Velg enhettype: **Dekning**
-4. Velg eksakt modell: **HDL-MW02.431** (2 kanaler)
-5. Skriv inn Buspro-adresse: `2.10`
-6. Skriv inn enhetsnavn: "Stuelameller"
-7. Gi navn til kanalene:
-   - Kanal 1: "Vinduer"
-   - Kanal 2: "Terassedør"
-8. Klikk **Lagre**
+2. Velg **Legg til enhet**
+3. Enhetstype: **Gardin-/rulleskoddstyring**
+4. Enhetsnavn: "Living Room Blinds", Buspro-adresse: `2.10`,
+   modell: **HDL-MW02.431**
+5. Gi kanalene navn:
+   - Kanal 1: "Windows"
+   - Kanal 2: "Patio Door"
+6. Velg **Send inn**
 
 **Resultat:**
-- `cover.stuelameller_vinduer`
-- `cover.stuelameller_terassedør`
+- `cover.hdl_buspro_cover_2_10_1` ("Windows")
+- `cover.hdl_buspro_cover_2_10_2` ("Patio Door")
 
 ### Eksempel på YAML-konfigurasjon
 
-**Enhet-sentrert:**
+**Enhetssentrert:**
 
 ```yaml
 # configuration.yaml
@@ -339,41 +364,57 @@ buspro:
       channels:
         - number: 1
           name: "Windows"
-          enabled: true
           object_id: "hdl_cover_windows"
         - number: 2
           name: "Patio Door"
-          enabled: true
           object_id: "hdl_cover_patio"
+```
+
+**Plattform-YAML:**
+
+```yaml
+# configuration.yaml
+cover:
+  - platform: buspro
+    devices:
+      "2.10.1":
+        name: "Living Room Windows"
+      "2.10.2":
+        name: "Patio Door"
+        invert: true            # bytt om åpne og lukke
 ```
 
 ---
 
-## Ventilatorenheter
+<a id="fan-devices"></a>
 
-Ventilatorenheter kontrollerer ventilatorer med variabel hastighet.
+## Vifteenheter
+
+Vifteutganger er dimmer- eller relékanaler som driver en vifte. En utgang med
+variabel hastighet stiller inn hastigheten i prosent; en på/av-utgang bare slår
+av og på.
 
 **Støttede modeller:**
-- Generisk ventilatorprofil (ventilatorer med variabel hastighet)
+- `HDL Buspro Variable-speed Fan Output` - generisk utgang med variabel hastighet
+- `HDL Buspro On/Off Fan Output` - generisk på/av-utgang
 
-### Eksempel på UI-konfigurasjon
+### Eksempel på konfigurasjon i grensesnittet
 
 **Trinn:**
 1. Gå til **Innstillinger > Enheter og tjenester > HDL Buspro > Konfigurer**
-2. Klikk **Legg til enhet**
-3. Velg enhettype: **Ventilator**
-4. Velg eksakt modell: **Generisk** (spesifiser antall kanaler)
-5. Skriv inn Buspro-adresse: `3.5`
-6. Skriv inn enhetsnavn: "Badevannstrekksventilator"
-7. Gi navn til kanalen: "Hovedventilator"
-8. Klikk **Lagre**
+2. Velg **Legg til enhet**
+3. Enhetstype: **Vifteutgang**
+4. Enhetsnavn: "Bathroom Exhaust Fan", Buspro-adresse: `3.5`,
+   modell: **HDL Buspro Variable-speed Fan Output**, antall kanaler: `1`
+5. Gi kanal 1 navnet "Main Fan"
+6. Velg **Send inn**
 
 **Resultat:**
-- `fan.badevannstrekksventilator_hovedventilator` (hastighetscontrol 0-255)
+- `fan.hdl_buspro_fan_3_5_1` ("Main Fan", hastighet i prosent)
 
 ### Eksempel på YAML-konfigurasjon
 
-**Enhet-sentrert:**
+**Enhetssentrert:**
 
 ```yaml
 # configuration.yaml
@@ -381,45 +422,74 @@ buspro:
   devices:
     - address: "3.5"
       name: "Bathroom Exhaust Fan"
+      model: "HDL Buspro Variable-speed Fan Output"
       device_type: "fan"
       channels:
         - number: 1
           name: "Main Fan"
-          enabled: true
           object_id: "hdl_fan_exhaust"
+```
+
+**Plattform-YAML:**
+
+```yaml
+# configuration.yaml
+fan:
+  - platform: buspro
+    devices:
+      "3.5.1":
+        name: "Bathroom Exhaust Fan"
+      "3.5.2":
+        name: "Kitchen Hood"
+        dimmable: false         # bare på/av
 ```
 
 ---
 
+<a id="climate-devices"></a>
+
 ## Klimaenheter
 
-Klimaenheter kontrollerer temperatur og HVAC-systemer.
+Klimaenheter styrer AC-paneler og gulvvarme.
 
 **Støttede modeller:**
 - `HDL-MFH04.432` - 4 gulvvarmekanaler
 - `HDL-MFH06.432` - 6 gulvvarmekanaler
-- `HDL-M/HVAC8.1` - AC klimakontroll
-- `HDL-MPED4.431` - AC klimakontroll
-- Generisk AC-profil
-- Generisk gulvvarmeprofil
+- `HDL-M/HVAC8.1` - AC-klimastyring
+- `HDL-MPED4.431` - AC-klimastyring
+- `HDL Buspro AC Controller` - generisk AC-profil
 
-### Eksempel på UI-konfigurasjon - AC-enhet
+### Eksempel på konfigurasjon i grensesnittet - AC-enhet
 
 **Trinn:**
 1. Gå til **Innstillinger > Enheter og tjenester > HDL Buspro > Konfigurer**
-2. Klikk **Legg til enhet**
-3. Velg enhettype: **Klima**
-4. Velg eksakt modell: **HDL-M/HVAC8.1** (AC)
-5. Skriv inn Buspro-adresse: `3.1`
-6. Skriv inn enhetsnavn: "Stue AC"
-7. Klikk **Lagre**
+2. Velg **Legg til enhet**
+3. Enhetstype: **Klimaanleggstyring**
+4. Enhetsnavn: "Living Room AC", Buspro-adresse: `3.1`,
+   modell: **HDL-M/HVAC8.1**
+5. Behold det foreslåtte navnet for funksjonen **Klima**
+6. Velg **Send inn**
 
 **Resultat:**
-- `climate.stue_ac` (måltemperatur, modus, strømkontroll)
+- `climate.hdl_buspro_ac_3_1_climate` (måltemperatur, kjøling, på/av)
+
+### Eksempel på konfigurasjon i grensesnittet - gulvvarme
+
+**Trinn:**
+1. Enhetstype: **Gulvvarmemodul**
+2. Enhetsnavn: "Master Bedroom Floor Heating", Buspro-adresse: `4.2`,
+   modell: **HDL-MFH06.432**
+3. Gi kanal 1 navnet "Zone 1" og kanal 2 navnet "Zone 2"; la 3-6 stå tomme
+4. Velg **Send inn**
+
+**Resultat:**
+- `climate.hdl_buspro_floor_heating_4_2_1` ("Zone 1")
+- `climate.hdl_buspro_floor_heating_4_2_2` ("Zone 2")
+- `climate.hdl_buspro_floor_heating_4_2_3` til `_6` (deaktivert)
 
 ### Eksempel på YAML-konfigurasjon
 
-**Enhet-sentrert:**
+**Enhetssentrert:**
 
 ```yaml
 # configuration.yaml
@@ -429,7 +499,7 @@ buspro:
       name: "Living Room AC"
       model: "HDL-M/HVAC8.1"
       device_type: "ac"
-      object_id: "hdl_climate_ac"
+      # ingen kanaler: klimafunksjonen opprettes med et standardnavn
 
     - address: "4.2"
       name: "Master Bedroom Floor Heating"
@@ -438,92 +508,68 @@ buspro:
       channels:
         - number: 1
           name: "Zone 1"
-          enabled: true
         - number: 2
           name: "Zone 2"
-          enabled: true
-        - number: 3
-          enabled: false
+```
+
+**Plattform-YAML:**
+
+```yaml
+# configuration.yaml
+climate:
+  - platform: buspro
+    devices:
+      - address: "3.1"
+        name: "Living Room AC"
+        type: ac
+      - address: "4.3"
+        name: "Bathroom Floor"
+        type: floor_heating
+        preset_modes: [home, away, sleep]
+        relay_address: "1.6.4"    # varmerelé, viser oppvarming / inaktiv
+        min_temp: 15
+        max_temp: 30
 ```
 
 ---
 
+<a id="sensor-devices"></a>
+
 ## Sensorenheter
 
-Sensorenheter gir temperatur-, fuktighets-, belysnings- og bevegelsesdata.
+Multisensorer rapporterer temperatur, belysningsstyrke, luftfuktighet og
+bevegelse; noen har også to tørrkontakter.
 
 **Støttede modeller:**
 - `HDL-MSP02.4C` - Temperatur, belysningsstyrke, bevegelse
-- `HDL-MSP07M.4C` - Temperatur, belysningsstyrke, fuktighet, bevegelse, 2 kontakter
+- `HDL-MSP07M.4C` - Temperatur, belysningsstyrke, luftfuktighet, bevegelse, 2 kontakter
 - `HDL-MS08M.4C` - Temperatur, belysningsstyrke, bevegelse
-- `HDL-MS12M.4C` - Temperatur, belysningsstyrke, fuktighet, bevegelse, 2 kontakter
-- `HDL-MCLog.431` - Logikkstyrer (skrivebeskyttet)
-- Paneltemperatursensorer (MPTL, MP2B, MP4B, MPL8, etc.)
+- `HDL-MS12M.4C` - Temperatur, belysningsstyrke, luftfuktighet, bevegelse, 2 kontakter
+- `HDL-MCLog.431` - Logikkontroller (diagnostikk, kun lesing)
+- Temperatursensorer i paneler (MPTL, MP2B, MP4B, MPL8 osv.)
 
-### Eksempel på UI-konfigurasjon
+### Eksempel på konfigurasjon i grensesnittet
 
 **Trinn:**
 1. Gå til **Innstillinger > Enheter og tjenester > HDL Buspro > Konfigurer**
-2. Klikk **Legg til enhet**
-3. Velg enhettype: **Multisensor**
-4. Velg eksakt modell: **HDL-MSP07M.4C**
-5. Skriv inn Buspro-adresse: `2.5`
-6. Skriv inn enhetsnavn: "Stuesensor"
-7. Klikk **Lagre**
+2. Velg **Legg til enhet**
+3. Enhetstype: **Multisensor / panelsensor**
+4. Enhetsnavn: "Living Room Sensor", Buspro-adresse: `2.5`,
+   modell: **HDL-MSP07M.4C**
+5. Behold eller endre de foreslåtte navnene på funksjonene; tøm et navn for å
+   deaktivere funksjonen
+6. Velg **Send inn**
 
 **Resultat:**
-- `sensor.stuesensor_temperatur`
-- `sensor.stuesensor_belysningsstyrke`
-- `sensor.stuesensor_fuktighet`
-- `binary_sensor.stuesensor_bevegelse`
-- 2 tilleggstørre kontakter
+- `sensor.hdl_buspro_multisensor_2_5_temperature`
+- `sensor.hdl_buspro_multisensor_2_5_illuminance`
+- `sensor.hdl_buspro_multisensor_2_5_humidity`
+- `binary_sensor.hdl_buspro_multisensor_2_5_motion`
+- `binary_sensor.hdl_buspro_multisensor_2_5_dry_contact_1` og `_2`
 
 ### Eksempel på YAML-konfigurasjon
 
-**Entity-sentrert:**
-
-```yaml
-# configuration.yaml
-sensor:
-  - platform: buspro
-    devices:
-      "2.5":
-        name: "Living Room Sensor"
-        model: "HDL-MSP07M.4C"
-        profile: "12in1"
-        entities:
-          - type: temperature
-            name: "Temperature"
-            object_id: "hdl_temp_living_room"
-          - type: illuminance
-            name: "Light Level"
-            object_id: "hdl_lux_living_room"
-          - type: humidity
-            name: "Humidity"
-            object_id: "hdl_humidity_living_room"
-
-binary_sensor:
-  - platform: buspro
-    devices:
-      "2.5":
-        name: "Living Room Sensor"
-        model: "HDL-MSP07M.4C"
-        profile: "12in1"
-        entities:
-          - type: motion
-            name: "Motion"
-            object_id: "hdl_motion_living_room"
-          - type: dry_contact
-            number: 1
-            name: "Door Contact"
-            object_id: "hdl_door_living_room"
-          - type: dry_contact
-            number: 2
-            name: "Window Contact"
-            object_id: "hdl_window_living_room"
-```
-
-**Enhet-sentrert:**
+**Enhetssentrert:**
 
 ```yaml
 # configuration.yaml
@@ -532,7 +578,30 @@ buspro:
     - address: "2.5"
       name: "Living Room Sensor"
       model: "HDL-MSP07M.4C"
-      profile: "12in1"
+      device_type: "multisensor"
+      channels:
+        - number: temperature
+          name: "Temperature"
+        - number: illuminance
+          name: "Illuminance"
+        - number: humidity
+          name: "Humidity"
+        - number: motion
+          name: "Motion"
+        - number: dry_contact_1
+          name: "Door Contact"
+      # dry_contact_2 er ikke oppført, så den er deaktivert
+```
+
+**Entitetssentrert:**
+
+```yaml
+# configuration.yaml
+buspro:
+  devices:
+    - address: "2.5"
+      name: "Living Room Sensor"
+      model: "HDL-MSP07M.4C"
       entities:
         - type: temperature
           name: "Temperature"
@@ -546,51 +615,93 @@ buspro:
         - type: motion
           name: "Motion"
           object_id: "hdl_motion_living_room"
-        - type: dry_contact
-          number: 1
+        - type: dry_contact_1
           name: "Door Contact"
           object_id: "hdl_door_contact"
-        - type: dry_contact
-          number: 2
+        - type: dry_contact_2
           name: "Window Contact"
           object_id: "hdl_window_contact"
 ```
 
+**Plattform-YAML:**
+
+```yaml
+# configuration.yaml
+sensor:
+  - platform: buspro
+    devices:
+      - address: "2.5"
+        name: "Living Room Temperature"
+        type: temperature
+        device: sensors_in_one
+        object_id: "hdl_temp_living_room"
+      - address: "2.5"
+        name: "Living Room Light Level"
+        type: illuminance
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Living Room Humidity"
+        type: humidity
+        device: sensors_in_one
+
+binary_sensor:
+  - platform: buspro
+    devices:
+      - address: "2.5"
+        name: "Living Room Motion"
+        type: motion
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Door Contact"
+        type: dry_contact_1
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Window Contact"
+        type: dry_contact_2
+        device: sensors_in_one
+```
+
 ---
+
+<a id="binary-sensor-devices"></a>
 
 ## Binære sensorenheter
 
-Binære sensorenheter gir på/av-status fra tørrkontakter og dør-/vinduessensorer.
+Tørrkontaktmoduler rapporterer på/av-innganger, for eksempel dør- og
+vinduskontakter.
 
 **Støttede modeller:**
 - `HDL-MS04.432` - 4 tørrkontaktkanaler
 - `HDL-MS24.232` - 24 tørrkontaktkanaler
-- Multisensorer med integrerte kontakter (MSP07M, MS12M, etc.)
+- Multisensorer med innebygde kontakter (MSP07M, MS12M, se
+  [Sensorenheter](#sensor-devices))
+- `HDL Buspro Universal Switch` - universalbryterinnganger (enhetstype
+  **Universalbryterinngang**)
 
-### Eksempel på UI-konfigurasjon
+### Eksempel på konfigurasjon i grensesnittet
 
 **Trinn:**
 1. Gå til **Innstillinger > Enheter og tjenester > HDL Buspro > Konfigurer**
-2. Klikk **Legg til enhet**
-3. Velg enhettype: **Tørkontakt**
-4. Velg eksakt modell: **HDL-MS04.432** (4 kanaler)
-5. Skriv inn Buspro-adresse: `1.20`
-6. Skriv inn enhetsnavn: "Dør- og vinduessensorer"
-7. Gi navn til kanalene:
-   - Kanal 1: "Inndør"
-   - Kanal 2: "Garasjedør"
-   - Kanal 3: "Stuevindu"
-   - Kanal 4: la være tom
-8. Klikk **Lagre**
+2. Velg **Legg til enhet**
+3. Enhetstype: **Tørrkontaktmodul**
+4. Enhetsnavn: "Door & Window Sensors", Buspro-adresse: `1.20`,
+   modell: **HDL-MS04.432**
+5. Gi kanalene navn:
+   - Kanal 1: "Front Door"
+   - Kanal 2: "Garage Door"
+   - Kanal 3: "Living Room Window"
+   - Kanal 4: la stå tom (deaktivert)
+6. Velg **Send inn**
 
 **Resultat:**
-- `binary_sensor.dør_og_vinduessensorer_inndør`
-- `binary_sensor.dør_og_vinduessensorer_garasjedør`
-- `binary_sensor.dør_og_vinduessensorer_stuevindu`
+- `binary_sensor.hdl_buspro_dry_contact_1_20_1` ("Front Door")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_2` ("Garage Door")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_3` ("Living Room Window")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_4` (deaktivert)
 
 ### Eksempel på YAML-konfigurasjon
 
-**Enhet-sentrert:**
+**Enhetssentrert:**
 
 ```yaml
 # configuration.yaml
@@ -603,34 +714,53 @@ buspro:
       channels:
         - number: 1
           name: "Front Door"
-          enabled: true
           object_id: "hdl_door_front"
         - number: 2
           name: "Garage Door"
-          enabled: true
           object_id: "hdl_door_garage"
         - number: 3
           name: "Living Room Window"
-          enabled: true
           object_id: "hdl_window_living_room"
-        - number: 4
-          enabled: false
+
+    - address: "1.21"
+      name: "Scene Switches"
+      model: "HDL Buspro Universal Switch"
+      device_type: "universal_switch"
+      channels:
+        - number: 5            # universalbryternummer (1-64)
+          name: "Night Mode"
+```
+
+**Plattform-YAML:**
+
+```yaml
+# configuration.yaml
+binary_sensor:
+  - platform: buspro
+    devices:
+      - address: "1.20.1"       # subnet.device.kontakt
+        name: "Front Door"
+        type: dry_contact
+        device_class: door
+      - address: "1.21.5"       # subnet.device.bryternummer
+        name: "Night Mode"
+        type: universal_switch
 ```
 
 ---
 
-## Kompleks multi-enhet eksempel
+<a id="complex-multi-device-example"></a>
 
-Her er en fullstendig konfigurasjonsfil som viser flere enhetstyper som fungerer sammen:
+## Komplekst eksempel med flere enheter
+
+En fullstendig enhetssentrert konfigurasjon med flere enhetstyper. Gatewayen
+legges til i grensesnittet.
 
 ```yaml
 # configuration.yaml
 buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 200.200
   devices:
-    # Relay devices
+    # Relémodul
     - address: "1.10"
       name: "Living Room Lights"
       model: "HDL-MR0410.431"
@@ -638,17 +768,12 @@ buspro:
       channels:
         - number: 1
           name: "Ceiling Light"
-          enabled: true
         - number: 2
           name: "Table Lamp"
-          enabled: true
         - number: 3
           name: "Wall Sconce"
-          enabled: true
-        - number: 4
-          enabled: false
 
-    # Dimmer devices
+    # Dimmermodul
     - address: "1.5"
       name: "Bedroom Dimmers"
       model: "HDL-MD0602.432"
@@ -656,21 +781,12 @@ buspro:
       channels:
         - number: 1
           name: "Main Light"
-          enabled: true
         - number: 2
           name: "Bedside Left"
-          enabled: true
         - number: 3
           name: "Bedside Right"
-          enabled: true
-        - number: 4
-          enabled: false
-        - number: 5
-          enabled: false
-        - number: 6
-          enabled: false
 
-    # Cover devices (blinds)
+    # Gardiner
     - address: "2.10"
       name: "Blinds"
       model: "HDL-MW02.431"
@@ -678,39 +794,31 @@ buspro:
       channels:
         - number: 1
           name: "Living Room"
-          enabled: true
         - number: 2
           name: "Patio"
-          enabled: true
 
-    # Climate
+    # AC-panel
     - address: "3.1"
       name: "AC Unit"
       model: "HDL-M/HVAC8.1"
       device_type: "ac"
 
-    # Sensors
+    # Multisensor
     - address: "2.5"
       name: "Living Room Sensor"
       model: "HDL-MSP07M.4C"
-      profile: "12in1"
-      entities:
-        - type: temperature
+      device_type: "multisensor"
+      channels:
+        - number: temperature
           name: "Temperature"
-        - type: illuminance
+        - number: illuminance
           name: "Illuminance"
-        - type: humidity
+        - number: humidity
           name: "Humidity"
-        - type: motion
+        - number: motion
           name: "Motion"
-        - type: dry_contact
-          number: 1
-          name: "Door"
-        - type: dry_contact
-          number: 2
-          name: "Window"
 
-    # Dry contacts
+    # Tørrkontakter
     - address: "1.20"
       name: "Door Sensors"
       model: "HDL-MS04.432"
@@ -718,32 +826,85 @@ buspro:
       channels:
         - number: 1
           name: "Front Door"
-          enabled: true
         - number: 2
           name: "Garage Door"
-          enabled: true
-        - number: 3
-          enabled: false
-        - number: 4
-          enabled: false
 ```
 
 ---
 
+<a id="tips--best-practices"></a>
+
 ## Tips og beste praksis
 
-1. **Bruk UI for enkle oppsett** - Brukergrensesnittet gir en intuitiv måte å legge til og administrere enheter uten å måtte skrive YAML.
+### Generell konfigurasjon
 
-2. **Bruk YAML for komplekse eller programmatiske konfigurasjoner** - YAML er bedre for store installasjoner eller når du trenger versjonskontroll.
+1. **Bruk grensesnittet for nye enheter** - Det trenger ingen YAML, og du kan
+   senere gi kanaler nye navn, slå dem på eller av og endre modell.
 
-3. **Adressenavn** - Bruk alltid formatet `subnet.device` for adresser (f.eks. `1.5`, `2.10`). Verdiene `subnet` og `device` må være gyldige Buspro-adresser på nettverket ditt.
+2. **Bruk enhetssentrert YAML for konfigurasjon i versjonskontroll** - Den
+   oppretter de samme entitetene som grensesnittet. Start Home Assistant på nytt
+   etter endringer i YAML. Hvis en adresse også er lagt til i grensesnittet,
+   brukes definisjonen fra grensesnittet.
 
-4. **Kanalnummerering** - Kanaler er nummerert fra 1. La et kanals navn være tomt i brukergrensesnittet for å deaktivere det, noe som forhindrer enhetsskapelse for ubrukte kanaler.
+3. **Adresseformat** - Enhetsadresser er `subnet.device` (for eksempel
+   `1.5`, `2.10`); plattform-YAML for enkeltkanaler bruker
+   `subnet.device.channel`.
 
-5. **Enhetsnavn** - Bruk beskrivende, stedsbaserte navn (f.eks. "Stuebelysning" i stedet for "Relè"). Dette gjør automationer og scener lettere å forstå.
+4. **Kanalnummerering** - Kanalene nummereres fra 1. Et tomt navn
+   (grensesnittet), eller en kanal som mangler eller har `enabled: false`
+   (enhetssentrert YAML), oppretter en deaktivert entitet.
 
-6. **Object ID-er** - I YAML er `object_id` valgfritt men anbefalt. Det kontrollerer enhetens ID-slug. Hvis det utelates, genererer Home Assistant en fra kanalnavn.
+5. **Enhetsnavn** - Bruk beskrivende navn basert på plassering (for eksempel
+   "Living Room Lights" i stedet for "Relays"). Det gjør automatiseringer og
+   scener lettere å forstå.
 
-7. **Unike ID-er** - For avanserte tilfeller hvor du trenger å kontrollere enhetsposter manuelt, bruk `unique_id` i YAML-konfigurasjonen. Dette gjør det mulig for Home Assistant å spore enheten pålitelig selv om enhetsnavnet endres.
+6. **Objekt-ID-er** - I YAML er `object_id` valgfri. Den angir delen av
+   entitets-ID-en etter domenet; uten den lager integrasjonen en selv
+   (`hdl_buspro_<type>_<subnet>_<device>_<channel>`).
 
-For mer informasjon om YAML-konfigurasjonsformater, se [../en/DUAL_MODE_YAML.md](../en/DUAL_MODE_YAML.md).
+7. **Unike ID-er** - Angi `unique_id` bare hvis du må beholde registeridentiteten
+   til en eksisterende entitet, for eksempel når du flytter den fra en annen
+   konfigurasjon.
+
+### Beste praksis for kommandobekreftelse
+
+8. **Start forsiktig** - La bekreftelse være av (standard), og slå den bare på
+   der det trengs:
+   - Kritiske automatiseringsenheter (nødstopp, hovedstrøm)
+   - Enheter på en upålitelig buss
+   - Varme- og klimaenheter der tilstanden betyr noe
+
+9. **Overvåk bussen** - Hyppige bekreftelsesfeil tyder på problemer med bussen
+   eller gatewayen. Vurder å:
+   - Øke `confirmation_timeout` (standard 5.0 s)
+   - Øke `confirmation_retries` (standard 3)
+   - Undersøke forstyrrelser på bussen
+   - Kontrollere strømforsyning og kabling til enheten
+
+10. **Forsinkelse** - Med bekreftelse er handlingen ferdig først når enheten
+    svarer, vanligvis innen en brøkdel av et sekund. Automatiseringer som venter
+    på handlingen, venter like lenge.
+
+11. **Hensyn per enhetstype**:
+    - **Mekaniske enheter** (gardiner, persienner): bruk lengre tidsavbrudd
+      (10 s) og færre forsøk (2)
+    - **Elektroniske enheter** (releer, lys): standardverdiene fungerer godt
+      (5 s, 3 forsøk)
+    - **Gulvvarme**: hver endring leser først gjeldende status, så bruk
+      standardverdien 5 s eller mer
+
+12. **Teste bekreftelse**:
+    - Slå den først på for én enhet som ikke er kritisk
+    - Kontroller at handlingene lykkes
+    - Se etter "did not confirm"-feil i Home Assistant-loggen
+    - Slå den deretter på for flere enheter
+
+13. **Feilsøking**:
+    - **"did not confirm"-feil**: kontroller strømmen til enheten og bussen;
+      øk tidsavbruddet eller antall forsøk
+    - **Handlinger for trege**: slå av bekreftelse for enheter som ikke er
+      kritiske
+    - **Tapte kommandoer uten feil**: slå på bekreftelse for å få en feil
+      når en enhet ikke svarer
+
+Mer om YAML-formatene finner du i [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md).

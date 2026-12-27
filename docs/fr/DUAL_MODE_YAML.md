@@ -1,37 +1,50 @@
-# Configuration YAML Dual-Mode
+# Configuration YAML à deux formats
 
 [🇧🇾 Беларуская](../be/DUAL_MODE_YAML.md) | [🇩🇪 Deutsch](../de/DUAL_MODE_YAML.md) | [🇬🇧 English](../en/DUAL_MODE_YAML.md) | [🇪🇸 Español](../es/DUAL_MODE_YAML.md) | 🇫🇷 Français | [🇮🇹 Italiano](../it/DUAL_MODE_YAML.md) | [🇳🇱 Nederlands](../nl/DUAL_MODE_YAML.md) | [🇳🇴 Norsk](../no/DUAL_MODE_YAML.md) | [🇷🇺 Русский](../ru/DUAL_MODE_YAML.md) | [🇺🇦 Українська](../uk/DUAL_MODE_YAML.md)
 
 ---
 
-Le composant personnalisé buspro prend en charge deux approches de configuration YAML complémentaires :
+La section `buspro:` de `configuration.yaml` liste les appareils physiques sous
+`devices:` dans deux formats :
 
-1. **Centré sur l'entité** (Legacy) - Définitions d'entités individuelles
-2. **Centré sur l'appareil** (Modern) - Définitions complètes d'appareil avec tous les canaux
+1. **Centré sur les entités** - un appareil avec une liste d'`entities` (valeurs
+   de capteur, mouvement, contacts secs d'un multicapteur ou d'un panneau)
+2. **Centré sur les appareils** - un appareil avec un `device_type` et ses
+   `channels`, configuré exactement comme un appareil ajouté dans l'interface
 
-Vous pouvez utiliser **l'une ou l'autre approche ou les deux simultanément** dans votre configuration Home Assistant.
+Vous pouvez utiliser **l'un des formats ou les deux** dans la même liste.
+Ajoutez d'abord la passerelle dans l'interface (**Paramètres > Appareils et
+services > Ajouter une intégration > HDL Buspro**) ; les appareils sont
+configurés à travers elle. Redémarrez Home Assistant après avoir modifié le
+YAML.
 
-## Format centré sur l'entité (Legacy)
+Les entrées de plateforme comme `light:` avec `platform: buspro` sont un
+troisième format, plus ancien ; consultez le
+[README](../../README.md#platform-configuration).
 
-Définissez les entités individuellement. Utile pour organiser les entités par domaine (lumières, interrupteurs, capteurs).
+## Format centré sur les entités
+
+Définissez une par une les entités d'un appareil capteur. Seules les valeurs de
+capteur et de capteur binaire sont prises en charge.
 
 ### Caractéristiques
-- Une entité par entrée YAML
-- Focus sur les types de capteurs ou sorties spécifiques
-- Groupement automatique des appareils par préfixe d'adresse
-- Adapté à l'organisation des entités individuelles
+
+- Une entrée par appareil, avec la liste de ses entités
+- Chaque entité nécessite `type`, `name` et `object_id` (la partie variable de
+  l'ID d'entité)
+- Types d'entité : `temperature`, `illuminance`, `humidity`, `motion`,
+  `dry_contact_1`, `dry_contact_2`
+- `profile` est déduit du modèle s'il est omis
+- Les entités sont regroupées sous l'appareil dans le registre des appareils
 
 ### Exemple
+
 ```yaml
 buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 1.1
   devices:
     - address: "2.10"
       name: "Kitchen Sensor"
       model: "HDL-MSP02.4C"
-      profile: "12in1"
       entities:
         - type: temperature
           name: "Kitchen Temperature"
@@ -39,49 +52,52 @@ buspro:
         - type: illuminance
           name: "Kitchen Illuminance"
           object_id: "hdl_sensor_illuminance_kitchen_ceiling"
+        - type: motion
+          name: "Kitchen Motion"
+          object_id: "hdl_sensor_motion_kitchen_ceiling"
 ```
 
-### Organisation des fichiers
+Clés d'entité facultatives : `unique_id`, `device_class`,
+`unit_of_measurement`, `scan_interval` (secondes, `0` = pas d'interrogation) et
+`offset` (ajouté à la température).
 
-```
-entities/
-├── buspro_devices/
-│   └── kitchen/
-│       └── multisensor_2_10.yaml    # Configuration d'entité centrée sur l'appareil
-```
+## Format centré sur les appareils
 
-## Format centré sur l'appareil (Modern)
-
-Définissez les appareils complets avec tous leurs canaux/entités. Utile pour gérer tous les aspects d'un appareil au même endroit.
+Définissez un appareil complet avec ses canaux. Il crée les mêmes entités, avec
+les mêmes ID d'entité et ID uniques, que l'ajout de l'appareil via
+**Configurer > Ajouter un appareil**.
 
 ### Caractéristiques
-- Un appareil = un fichier YAML
-- Tous les canaux définis ensemble
-- Groupement et structure clairs des appareils
-- Adapté à la gestion complète des appareils
-- Correspond directement au registre des appareils buspro
+
+- Une entrée par module physique, avec tous ses canaux
+- Fonctionne pour chaque type d'appareil et chaque modèle du catalogue
+- Les canaux non listés, ou avec `enabled: false`, sont créés comme entités
+  désactivées
+- Si la même adresse est aussi ajoutée dans l'interface, c'est la définition de
+  l'interface qui est utilisée et un avertissement est journalisé
 
 ### Exemple
+
 ```yaml
 buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 1.1
   devices:
+    # Module relais à 8 canaux
     - address: "2.4"
       name: "Bathroom Relay"
-      model: "HDL-MD0606.32"
+      model: "HDL-MR0810.432"
       device_type: "relay"
       channels:
         - number: 1
           name: "Main Light"
-          enabled: true
           object_id: "hdl_switch_light_bathroom_main"
         - number: 2
           name: "Exhaust Fan"
-          enabled: true
           object_id: "hdl_switch_fan_bathroom_exhaust"
+        - number: 3
+          name: "Spare"
+          enabled: false
 
+    # Module variateur à 6 canaux
     - address: "2.5"
       name: "Guestroom Dimmers"
       model: "HDL-MD0602.432"
@@ -89,93 +105,103 @@ buspro:
       channels:
         - number: 1
           name: "Bra Okno"
-          enabled: true
-          object_id: "hdl_switch_light_guestroom_bra_window"
+          object_id: "hdl_light_guestroom_bra_window"
         - number: 2
           name: "Bra Dver"
-          enabled: true
-          object_id: "hdl_switch_light_guestroom_bra_door"
+          object_id: "hdl_light_guestroom_bra_door"
 ```
 
-### Organisation des fichiers
+Cela crée `switch.hdl_switch_light_bathroom_main`,
+`switch.hdl_switch_fan_bathroom_exhaust`, `light.hdl_light_guestroom_bra_window`
+et `light.hdl_light_guestroom_bra_door`. Les autres canaux sont des entités
+désactivées nommées `switch.hdl_buspro_relay_2_4_3` … et
+`light.hdl_buspro_dimmer_2_5_3` ….
 
-```
-entities/
-├── switches/
-│   ├── light/
-│   │   ├── guestroom/
-│   │   │   ├── switch_light_guestroom_bra_window.yaml  # Centré sur l'appareil
-│   │   │   └── switch_light_guestroom_bra_door.yaml
-│   │   └── bathroom/
-│   │       └── switch_light_bathroom_main.yaml
-```
-
-## Détails du format de canal centré sur l'appareil
+## Détails du format des canaux centré sur les appareils
 
 ### Champs obligatoires
 
 ```yaml
-address: "2.5"                    # Adresse du dispositif (sous-réseau.appareil)
-name: "Device Name"               # Nom de l'appareil lisible
-model: "HDL-MD0606.32"           # Modèle d'appareil du catalogue
-device_type: "relay|dimmer|..."  # Type d'entité
-channels:                         # Liste des canaux/entités
-  - number: 1                     # Numéro de canal (1-N) ou nom de capacité
-    name: "Channel Name"          # Nom d'affichage du canal
-    enabled: true                 # Créer une entité (par défaut : true)
+address: "2.5"                    # Adresse de l'appareil (subnet.device)
+name: "Device Name"               # Nom lisible de l'appareil
+model: "HDL-MD0602.432"           # Modèle du catalogue (voir le README)
+device_type: "dimmer"             # Doit correspondre au type d'appareil du modèle
 ```
 
-### Champs optionnels
+### Champs facultatifs
 
 ```yaml
-channels:
-  - number: 1
-    name: "Channel Name"
-    enabled: true
-    object_id: "hdl_switch_light_guestroom_bra_window"  # Suffixe de l'ID d'entité
-    unique_id: "buspro-2.5-relay-1"                     # Identifiant unique
+channels:                         # Sans channels : tous les canaux, nommés
+                                  # "<nom de l'appareil> <canal>"
+  - number: 1                     # Numéro de canal (1-N) ou nom de capacité
+    name: "Channel Name"          # Nom de l'entité ; requis pour un canal listé
+    enabled: true                 # false crée une entité désactivée
+    object_id: "hdl_light_guestroom_bra_window"   # Partie variable de l'ID d'entité
+    unique_id: "buspro-2.5-dimmer-1"              # Identité dans le registre
 ```
+
+Sans `object_id`, l'ID d'entité est
+`<domain>.hdl_buspro_<device_type>_<subnet>_<device>_<channel>` ; sans
+`unique_id`, il vaut `buspro-<address>-<device_type>-<channel>`, comme pour un
+appareil ajouté dans l'interface.
+
+Numéros de canal :
+- Modules avec un nombre de canaux fixe (relais, variateurs, contacts secs,
+  plancher chauffant, `HDL-MW02.431`) : de `1` au nombre de canaux du modèle.
+- Modèles avec un nombre de sorties configurable (`HDL-MWM45.431`, les sorties
+  ventilateur génériques, `HDL Buspro Universal Switch`) : seuls les numéros
+  listés (1-64) sont créés.
+- Les multicapteurs et les contrôleurs de climatisation utilisent des noms de
+  capacité : `temperature`, `illuminance`, `humidity`, `motion`,
+  `dry_contact_1`, `dry_contact_2`, et `climate` pour les contrôleurs de
+  climatisation.
 
 ## Types d'appareils pris en charge
 
-**Éclairage:**
-- `relay` - Interrupteurs simples on/off
-- `dimmer` - Lumières dimmables (contrôle de luminosité 0-255)
+**Éclairage :**
+- `relay` - Sorties marche/arrêt (entités `switch`)
+- `dimmer` - Lumières à variation, 0-100 % (entités `light`)
+- `mixed_output` - Modules avec des canaux de variateur et de relais, comme
+  `HDL-MHIOU.432` ; chaque canal reçoit la plateforme correspondant à son type
 
-**Capteurs et entrées:**
-- `dry_contact` - Capteurs binaires (contacts portes/fenêtres)
-- `multisensor` - Capteurs environnementaux composés
-- `universal_switch` - Entrées d'interrupteur universel avec logique jour/nuit
+**Capteurs et entrées :**
+- `dry_contact` - Capteurs binaires (contacts de porte/fenêtre)
+- `multisensor` - Température, éclairement, humidité, mouvement et contacts secs
+- `universal_switch` - États des commutateurs universels comme capteurs binaires
 
-**Climat et HVAC:**
-- `floor_heating` - Modules de chauffage par le sol/contrôle de température
+**Climatisation et CVC :**
+- `floor_heating` - Canaux de plancher chauffant
 - `ac` - Contrôleurs de climatisation
 
-**Motorisé:**
-- `cover` - Moteurs de stores/volets avec contrôle de position
-- `fan` - Régulateurs de vitesse de ventilateur
+**Motorisé :**
+- `cover` - Rideaux, stores et volets (ouverture, fermeture, arrêt)
+- `fan` - Sorties ventilateur (vitesse en pourcentage, ou marche/arrêt)
 
-## Mélanger les deux approches
+Le modèle doit appartenir au type d'appareil ; le
+[tableau des modèles du README](../../README.md#supported-models) liste les
+modèles.
 
-Vous pouvez utiliser les deux formats simultanément, tant qu'ils ne sont pas en conflit:
+## Combiner les deux approches
+
+Vous pouvez utiliser les deux formats dans la même liste, à condition que chaque
+adresse soit définie une seule fois :
 
 ```yaml
 buspro:
   devices:
-    # Centré sur l'entité: multi-capteur
+    # Centré sur les entités : multicapteur
     - address: "2.10"
       name: "Kitchen Sensor"
       model: "HDL-MSP02.4C"
-      profile: "12in1"
       entities:
         - type: temperature
           name: "Kitchen Temperature"
           object_id: "hdl_sensor_temp_air_kitchen_ceiling"
 
-    # Centré sur l'appareil: relais avec canaux
+    # Centré sur les appareils : relais avec canaux
     - address: "2.4"
       name: "Bathroom Relay"
-      model: "HDL-MD0606.32"
+      model: "HDL-MR0810.432"
       device_type: "relay"
       channels:
         - number: 1
@@ -183,44 +209,72 @@ buspro:
           object_id: "hdl_switch_light_bathroom_main"
 ```
 
-**Important:** Chaque adresse ne peut être définie qu'une seule fois. N'utilisez pas la même adresse dans les deux formats.
+**Important :** définissez chaque adresse une seule fois. Si elle apparaît
+plusieurs fois, un avertissement est journalisé : les entrées centrées sur les
+entités sont toutes configurées, mais parmi les entrées centrées sur les
+appareils, seule la dernière l'est. Ne définissez pas le même appareil physique
+dans les deux formats, en YAML et dans l'interface, ni en YAML centré sur les
+appareils et dans des entrées de plateforme, car cela crée des entités en double
+(seule une adresse également ajoutée dans l'interface est ignorée en YAML).
 
-## Groupement du registre des appareils
+## Regroupement dans le registre des appareils
 
-Les deux formats regroupent automatiquement les entités sous leur appareil parent dans le registre des appareils de Home Assistant:
+Les deux formats regroupent les entités sous leur appareil physique dans le
+registre des appareils de Home Assistant :
 
-- Les appareils sont identifiés par **adresse de base** (par exemple, `2.5`)
-- Toutes les entités avec les adresses `2.5.1`, `2.5.2`, ... sont regroupées sous l'appareil `2.5`
-- Les propriétés de l'appareil (nom, modèle, fabricant) s'appliquent à toutes les entités
+- Les appareils sont identifiés par leur adresse (p. ex. `2.5`), affichée comme
+  numéro de série
+- Tous les canaux et entités d'une adresse appartiennent à cet appareil
+- Le nom et le modèle de l'appareil proviennent de l'entrée YAML
 
 ### Exemple de hiérarchie du registre des appareils
 
 ```
-Appareil: Guestroom Relay (2.5)
-├── Entité: Bra Okno (2.5.1) [dimmer/switch]
-└── Entité: Bra Dver (2.5.2) [dimmer/switch]
+Device: Guestroom Dimmers (2.5)
+├── Entity: Bra Okno (channel 1) [light]
+└── Entity: Bra Dver (channel 2) [light]
 
-Appareil: Bathroom Relay (2.4)
-├── Entité: Main Light (2.4.1) [relay/switch]
-└── Entité: Exhaust Fan (2.4.2) [relay/switch]
+Device: Bathroom Relay (2.4)
+├── Entity: Main Light (channel 1) [switch]
+└── Entity: Exhaust Fan (channel 2) [switch]
+```
+
+## Répartir la configuration en plusieurs fichiers
+
+Home Assistant peut fusionner des listes YAML depuis un dossier. Chaque fichier
+de `buspro_devices/` contient une liste d'appareils dans l'un ou l'autre
+format :
+
+```yaml
+# configuration.yaml
+buspro:
+  devices: !include_dir_merge_list buspro_devices/
+```
+
+```
+buspro_devices/
+├── bathroom.yaml      # - address: "2.4" ... device_type: "relay"
+├── guestroom.yaml     # - address: "2.5" ... device_type: "dimmer"
+└── kitchen.yaml       # - address: "2.10" ... entities: ...
 ```
 
 ## Bonnes pratiques
 
-### Pour centré sur l'entité:
-- Organisez les fichiers par domaine (`entities/sensors/`, `entities/lights/`)
-- Une entité par fichier
-- Utilisez des noms de fichiers descriptifs
-- Adapté aux configurations centrées sur les capteurs
+### Pour le format centré sur les entités :
+- Utilisez-le pour les valeurs de capteur quand vous voulez choisir des entités
+  individuelles et définir leur `device_class`, leur unité ou leur décalage
+- Choisissez des valeurs `object_id` que vous voulez garder ; elles deviennent
+  les ID d'entité
 
-### Pour centré sur l'appareil:
-- Organisez les fichiers par pièce ou groupe d'appareils
-- Tous les canaux dans un fichier
-- Utilisez une dénomination cohérente pour tous les canaux
-- Adapté à la gestion organisée des appareils
+### Pour le format centré sur les appareils :
+- Utilisez-le pour les modules de sortie (relais, variateurs, volets,
+  ventilateurs, climatisation) et pour une configuration sous gestion de
+  versions
+- Ne listez que les canaux que vous utilisez ; les autres sont créés désactivés
+- Gardez un fichier par pièce ou par groupe d'appareils
 
-### Pour les deux:
-- Ne dupliquez pas les adresses entre les formats
-- Utilisez le format qui correspond à votre flux de travail
-- Considérez les préférences de votre équipe
-- Documentez votre choix dans CLAUDE.md ou README
+### Pour les deux :
+- Ne définissez pas une adresse dans les deux formats, ni en YAML et dans
+  l'interface
+- Les nouveaux appareils sont plus faciles à ajouter dans l'interface ; utilisez
+  YAML quand vous voulez la configuration dans des fichiers

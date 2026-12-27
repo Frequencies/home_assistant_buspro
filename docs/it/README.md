@@ -4,15 +4,13 @@
 
 ---
 
-L'integrazione gestisce il gateway e i dispositivi fisici HDL Buspro tramite
-l'interfaccia di Home Assistant. L'elenco completo di modelli, entità e servizi
-è nella [documentazione inglese](../README.md).
-
-> **Nota importante**: Per la configurazione dettagliata dei dispositivi, esempi YAML, servizi disponibili e guida allo sviluppo, consultare la [documentazione in inglese](../README.md). Questa pagina fornisce informazioni di installazione e configurazione iniziale.
+# L'integrazione HDL Buspro consente di controllare il sistema HDL Buspro da Home Assistant.
 
 ## Installazione
 
 ### HACS (consigliato)
+
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Frequencies&repository=home_assistant_buspro&category=integration)
 
 1. Aprire **HACS > Integrazioni**.
 2. Aprire il menu con i tre punti e selezionare **Repository personalizzati**.
@@ -36,413 +34,508 @@ Riavviare Home Assistant dopo ogni aggiornamento dell'integrazione.
 ### Configurazione del gateway
 1. Aprire **Impostazioni > Dispositivi e servizi > Aggiungi integrazione** e
    selezionare **HDL Buspro**.
-2. Inserire l'host del gateway e le porte UDP. La porta normale è `6000`.
+2. Inserire l'host del gateway e le porte UDP. La porta predefinita normale è `6000`.
 3. Inserire un indirizzo Buspro libero per Home Assistant nel formato
-   `sottorete.dispositivo`. L'impostazione predefinita è `200.200`; non deve
+   `subnet.device`. L'impostazione predefinita è `200.200`; non deve
    appartenere a nessun altro dispositivo Buspro.
 
 ### Aggiungere dispositivi
 Dopo aver completato la configurazione del gateway:
 
 1. Aprire **Impostazioni > Dispositivi e servizi > HDL Buspro > Configura**.
-2. Selezionare **Aggiungi dispositivo** e scegliere il tipo (Relè, Dimmer, Ventilatore, Tenda, ecc.).
-3. Selezionare il modello (o **Generico** per modelli sconosciuti con numero di canali).
-4. Inserire l'indirizzo Buspro, il nome del dispositivo e i nomi dei canali (nomi vuoti disabilitano i canali).
-5. Selezionare **Salva**.
+2. Scegliere **Aggiungi dispositivo** per aggiungere un modulo fisico Buspro.
+3. **Selezionare il tipo di dispositivo** (Relè, Dimmer, Controllore tende / copertura,
+   Modulo riscaldamento a pavimento, Multisensore / sensore di pannello, ecc.).
+4. **Inserire il nome del dispositivo** (ad es. "Luci del soggiorno"), l'**indirizzo
+   Buspro** nel formato `subnet.device` (ad es. `1.5`) e il **modello esatto**
+   corrispondente al proprio hardware.
+5. **Assegnare un nome a ogni canale**: lasciare vuoto per disabilitare un canale.
+6. Selezionare **Invia**.
 
-Home Assistant raggruppa automaticamente tutte le entità sotto una singola voce del Registro.
+Home Assistant raggruppa automaticamente le entità per modulo fisico nel Registro dispositivi.
 
-**Per esempi dettagliati di configurazione UI e YAML per tutti i tipi di dispositivi, consultare [../en/DEVICE_EXAMPLES.md](../en/DEVICE_EXAMPLES.md).**
+**Per esempi di configurazione UI e YAML di tutti i tipi di dispositivi, consultare [DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md).**
 
 ### Modificare dispositivi
 
-Per modificare un dispositivo esistente, aprire **Configura > Modifica dispositivo**.
-È possibile:
+Per modificare un dispositivo esistente, aprire **Configura > Modifica dispositivo**. È possibile:
 - Rinominare il dispositivo
 - Rinominare, abilitare o disabilitare i singoli canali
-- Modificare il modello (può modificare il numero di canali)
-- Rimuovere il dispositivo completamente
+- Cambiare il modello (questo può cambiare il numero di canali)
+- Rimuovere completamente il dispositivo
 
-I dispositivi gestiti dall'interfaccia supportano la modifica completa. I
-dispositivi YAML legacy possono esporre i controlli di denominazione del
-registro, ma la loro configurazione protocollo deve comunque essere modificata
-in YAML. Riavviare Home Assistant dopo le modifiche YAML.
+I dispositivi gestiti dall'interfaccia supportano la modifica completa. I dispositivi YAML legacy possono esporre i controlli di denominazione del registro, ma la loro configurazione del protocollo deve comunque essere modificata in YAML. Riavviare Home Assistant dopo aver modificato il file YAML.
 
-### Esempio: Aggiungere un modulo relè a 4 canali
+### Esempio rapido: aggiungere un modulo relè a 4 canali
 
 1. Modello: `HDL-MR0410.431` (4 canali relè)
 2. Indirizzo Buspro: `1.10`
-3. Nome del dispositivo: "Relè del salotto"
-4. Nomi dei canali:
-   - Canale 1: "Luce del soffitto"
-   - Canale 2: "Lampada da parete"
-   - Canale 3: "" (disabilitato)
-   - Canale 4: "Ventilatore"
-
-Dopo il salvataggio, Home Assistant crea:
-- `light.room_relays_ceiling_light`
-- `light.room_relays_wall_lamp`
-- `switch.room_relays_fan`
-
-Per esempi completi di interfaccia utente e YAML per tutti i tipi di dispositivi, consulta **[../en/DEVICE_EXAMPLES.md](../en/DEVICE_EXAMPLES.md)**.
-
-## Modifiche incompatibili nella versione 2.2.0
-
-- Indirizzi, nomi, quantità dei dispositivi e assegnazioni dei canali non sono
-  più incorporati nel componente. Sono memorizzati nelle opzioni della voce di
-  configurazione.
-- Il modello esatto determina il numero fisico di canali e le entità create.
-- Un canale senza nome è disabilitato e non viene creato.
-- L'indirizzo Buspro di Home Assistant viene migrato a `200.200` per
-  impostazione predefinita. Deve essere libero nella rete.
-- Gli eventi dei pannelli ora sono decodificati come `channel_on`,
-  `channel_off`, `channel_level`, `scene` ed eventi dell'interruttore universale.
-- Il costruttore `Buspro` incorporato ora richiede `client_address`.
-
-## Aggiornamento
-
-1. Riavviare Home Assistant dopo aver sostituito il componente.
-2. Aprire **Impostazioni > Dispositivi e servizi > HDL Buspro > Configura**.
-3. Controllare il gateway, le porte UDP e un indirizzo Buspro libero per Home
-   Assistant.
-4. Selezionare il modello esatto di ogni dispositivo e verificare i nomi dei
-   canali.
-5. Controllare le automazioni che usano gli eventi dei pannelli.
-6. Rimuovere o commentare le vecchie entità YAML solo dopo aver verificato le
-   sostituzioni gestite dall'interfaccia.
-
-Non configurare lo stesso canale fisico contemporaneamente in YAML e tramite
-l'interfaccia: si creano entità e sottoscrizioni al protocollo duplicate.
-
-## Configurazione YAML (legacy)
-
-La configurazione dei dispositivi YAML è completamente supportata insieme alla
-gestione del gateway tramite voce di configurazione. È possibile definire luci,
-tende, interruttori, ventilatori, climatizzazione, sensori e sensori binari
-tramite YAML mentre il gateway viene gestito dall'interfaccia dell'integrazione.
-
-**Nota**: I nuovi dispositivi dovrebbero utilizzare l'interfaccia
-**Configura > Aggiungi dispositivo** invece di YAML, poiché fornisce
-raggruppamento dei dispositivi, capacità controllate dal modello e gestione
-dello stato dei canali. YAML è consigliato per:
-- Dispositivi con profili non standard o legacy
-- Migrazione da integrazioni Buspro più vecchie
-- Automazioni complesse o modelli di sensori
-
-### Esempio di sintassi YAML
-
-Aggiungere al vostro `configuration.yaml`:
-
-```yaml
-light:
-  - platform: buspro
-    devices:
-      "1.5.1":
-        name: "Luce del soffitto"
-        dimmable: true
-      "1.5.2":
-        name: "Lampada da parete"
-        dimmable: false
-
-cover:
-  - platform: buspro
-    devices:
-      "2.10.1":
-        name: "Tenda del salotto"
-        running_time: 45
-
-climate:
-  - platform: buspro
-    devices:
-      "3.1":
-        name: "Climatizzazione della camera"
-        profile: "ac"
-```
-
-### Configurazione della piattaforma
-
-Ogni piattaforma (`light`, `cover`, `fan`, `climate`, `sensor`, `binary_sensor`,
-`switch`) accetta:
-
-| Chiave | Tipo | Descrizione |
-| --- | --- | --- |
-| `devices` | dict | Obbligatorio. Mappatura degli indirizzi Buspro alle configurazioni dei dispositivi. |
-| `running_time` | int | Tempo di transizione predefinito in secondi (0 = nessuna transizione). Sovrascrivibile per dispositivo. |
-| `ack_retry_enabled` | bool | Ritenta gli invii senza ACK (predefinito della piattaforma; sovrascrivibile per dispositivo). |
-
-Ogni chiave dispositivo è l'**indirizzo Buspro** nel formato:
-- **Luce, tenda, ventilatore, interruttore**: `sottorete.dispositivo.canale` (ad es., `1.5.2`)
-- **Climatizzazione, sensore, sensore binario**: `sottorete.dispositivo` (ad es., `3.1`)
-
-Ogni configurazione dispositivo supporta:
-- `name` (obbligatorio): Nome da visualizzare
-- `running_time`, `dimmable`, `ack_retry_enabled` (specifico della piattaforma, opzionale)
-- `profile` (opzionale, per sensori climatici — ad es., `"ac"`, `"floor_heating"`)
-- `object_id` (opzionale): Slug ID entità
-- `unique_id` (opzionale): Per controllo manuale del registro entità
-
-## Configurazione del gateway
-
-Aggiungi **HDL Buspro** da **Impostazioni > Dispositivi e servizi** e configura:
-
-- **Host**: nome host o indirizzo IPv4 del gateway HDL.
-- **Porta**: porta UDP primaria, normalmente `6000`.
-- **Porte invio/ricezione UDP**: cambia solo per un gateway non standard.
-- **Indirizzo Buspro di Home Assistant**: un'identità `subnet.device` inutilizzata, come la migrazione predefinita `200.200`.
-
-UDP non ha alcun handshake di connessione. La configurazione convalida la risoluzione degli indirizzi, il routing e la creazione del socket di ricezione locale senza assumere l'esistenza di un dispositivo a un indirizzo Buspro hardcoded.
-
-## Gestione dei dispositivi
-
-Apri **Configura** nell'integrazione e scegli:
-
-- **Impostazioni gateway** per aggiornare le impostazioni di rete e l'identità del client.
-- **Aggiungi dispositivo** per selezionare un tipo di dispositivo, modello, indirizzo Buspro e nomi di canali o capacità.
-- **Modifica dispositivo** per rinominare i canali, abilitare o disabilitare i canali, rimuovere un dispositivo gestito dall'interfaccia utente o correggere il modello di una voce del registro esistente.
-
-Gli indirizzi fisici vengono visualizzati in Home Assistant come numero di serie del dispositivo. Le entità appartenenti a un modulo fisico sono allegate a una singola voce del Registro dispositivi.
-
-## Modelli supportati
-
-| Modello | Supporto Home Assistant |
-| --- | --- |
-| `HDL-MBUS01IP.431` | Metadati del dispositivo gateway |
-| `HDL-MCLog.431` | Connettività, query firmware, ultimo accesso, eventi logica |
-| `HDL-MR0410.431` | 4 canali relè |
-| `HDL-MR0810.432` | 8 canali relè |
-| `HDL-MR1210.433` | 12 canali relè |
-| `HDL-MR1610.433` | 16 canali relè |
-| `HDL-MR0416.431` | 4 canali relè alta potenza |
-| `HDL-MR0416C.431` | 4 canali relè alta potenza |
-| `HDL-MR0416D.431` | 4 canali relè alta potenza |
-| `HDL-MR0816.432` | 8 canali relè alta potenza |
-| `HDL-MR0816C.232` | 8 canali relè alta potenza |
-| `HDL-MR0816D.432` | 8 canali relè alta potenza |
-| `HDL-MR1216.433` | 12 canali relè alta potenza |
-| `HDL-MR1616.434` | 16 canali relè alta potenza |
-| `HDL-MR1216D.433` | 12 canali relè alta potenza |
-| `HDL-MR0420C.431`, `HDL-MR0820C.432`, `HDL-MR1220C.433` | 4/8/12 canali relè alta corrente |
-| `HDL-MD0206.432` | 2 canali dimmer |
-| `HDL-MD0403.432` | 4 canali dimmer |
-| `HDL-MD0602.432` | 6 canali dimmer |
-| `HDL-MDT0203.433` | 2 canali dimmer trailing-edge |
-| `HDL-MDT0203.532` | 2 canali dimmer trailing-edge |
-| `HDL-MDT04015.433` | 4 canali dimmer trailing-edge |
-| `HDL-MDT04015.532` | 4 canali dimmer trailing-edge |
-| `HDL-MDT06015.433` | 6 canali dimmer trailing-edge |
-| `HDL-MDT06015.533` | 6 canali dimmer trailing-edge |
-| `HDL-MDLED0605.432` | 6 canali dimmer e diagnostica |
-| `HDL-MRDA0610.432` | 6 canali dimmer controllo balasto |
-| `HDL-MRDA0610.433` | 6 canali dimmer controllo balasto |
-| `HDL-MHIOU.432`, `HDL-MHIOU-II.432` | 2 canali dimmer (1-2) e 10 canali relè (3-12) |
-| `SB-DN-DALI64` | Fino a 64 canali DALI |
-| `HDL-MS04.432` | 4 canali contatto secco |
-| `HDL-MS24.232` | 24 canali contatto secco |
-| `HDL-MSP02.4C` | Temperatura, illuminamento, movimento |
-| `HDL-MSP07M.4C` | Temperatura, illuminamento, umidità, movimento, due contatti |
-| `HDL-MS08M.4C` | Temperatura, illuminamento, movimento |
-| `HDL-MS12M.4C` | Temperatura, illuminamento, umidità, movimento, due contatti |
-| `HDL-MPTL3C.48`, `HDL-MPTL4C.48` | Temperatura e azioni pannello |
-| `HDL-MPTL4.460` | Temperatura e azioni pannello |
-| `HDL-MP4S/TILE.48` | Temperatura, quattro eventi pulsante, azioni pannello |
-| `HDL-MP2B/TILE.48` | Temperatura, due eventi pulsante, azioni pannello |
-| `HDL-MP4B-A/TILE.48` | Temperatura, quattro eventi pulsante, azioni pannello |
-| `HDL-MP4B/TILE.48` | Temperatura, quattro eventi pulsante, azioni pannello |
-| `HDL-MP2B.480` | Temperatura, due eventi pulsante, azioni pannello |
-| `HDL-MP4B.480` | Temperatura, quattro eventi pulsante, azioni pannello |
-| `HDL-MPL8.431` | Temperatura, otto eventi pulsante, azioni pannello |
-| `HDL-M/PT4.1` | Temperatura, quattro eventi pulsante, azioni pannello |
-| `HDL-MFH04.432` | 4 canali riscaldamento pavimento |
-| `HDL-MFH06.432` | 6 canali riscaldamento pavimento |
-| `HDL-M/HVAC8.1` | Entità clima AC |
-| `HDL-MPED4.431` | Entità clima AC |
-| `HDL-MW02.431` | 2 canali tenda / copertura |
-| `HDL-MWM45.431` | Entità tenda / copertura (canali configurabili) |
-
-Sono disponibili anche profili generici AC, tenda, ventilatore a velocità variabile, ventilatore on/off, interruttore universale e pannello. Il loro indirizzo fisico e il numero di uscite configurabili sono forniti dall'utente; non sono inventario di installazione.
-
-Alcuni modelli vengono aggiunti tramite mapping famiglia o compatibilità protocollo generica. Durante l'avvio dell'integrazione, Buspro registra note di supporto modello esplicite per questi modelli (ad esempio, comportamento convalidato da modello rispetto al comportamento mappato da famiglia) insieme agli indirizzi fisici rilevati.
-
-Per dispositivi YAML legacy, l'integrazione ora normalizza i profili mancanti utilizzando i metadati del catalogo modelli. I modelli sconosciuti e le stringhe di profilo non supportate vengono segnalati come avvisi di avvio, quindi tornano al comportamento generico `sensor_status` per mantenere la funzionalità della configurazione.
-
-## Assistente manutenzione catalogo
-
-Per confrontare il catalogo di integrazione con l'elenco di modelli HDL ufficiale mantenuto, esegui:
-
-```bash
-python3 custom_components/buspro/tools/check_catalog_models.py
-```
-
-L'assistente legge `custom_components/buspro/devices/official_models.json` e stampa:
-
-- modelli ufficiali mancanti in `DEVICE_CATALOG`
-- modelli catalogo non presenti nell'elenco ufficiale
-- modelli generici virtuali solo per integrazione
-
-Usa modalità rigorosa per verifiche in stile CI (uscita diversa da zero quando mancano modelli ufficiali nel catalogo):
-
-```bash
-python3 custom_components/buspro/tools/check_catalog_models.py --strict
-```
-
-## Comportamento entità
-
-### Relè
-
-Un coordinatore condiviso interroga lo stato del relè una volta per modulo fisico e distribuisce la risposta a tutte le entità canale abilitate. I canali disabilitati non si sottoscrivono o non interrogano il bus.
-
-### Pannelli
-
-I pannelli pulsanti noti creano un'entità `event` per pulsante fisico, un evento `Action` e un sensore `Last action`. Le entità degli eventi pulsante dell'interfaccia utente rappresentano i telegrammi dei pulsanti Buspro fisici ricevuti; non simulano una pressione hardware.
-
-### Dimmer
-
-I dimmer supportati possono esporre connettività, luminosità massima per canale, tipo di carico e luminosità minima segnalata dal protocollo. `Not reported` significa che il dispositivo ha restituito la sentinella del protocollo anziché un valore utilizzabile.
-
-### Controller logica
-
-`HDL-MCLog.431` espone connettività di sola lettura, versione firmware, ultimo accesso ed entità eventi logica. Alcuni firmware non rispondono alla query firmware standard; in questo caso l'entità firmware rimane non disponibile. I blocchi logica non sono scrivibili perché modificarli può sovrascrivere la programmazione del controller.
-
-## Servizi
-
-- `buspro.activate_scene`
-- `buspro.set_universal_switch`
-- `buspro.send_message`
-
-`buspro.send_message` invia un comando protocollo grezzo e deve essere utilizzato solo con un codice operazione HDL e un payload verificati.
-
-## Configurazione YAML (legacy)
-
-La configurazione del dispositivo YAML è completamente supportata insieme alla gestione del gateway di entry di configurazione. È possibile definire luci, coperture, interruttori, ventilatori, clima, sensori e sensori binari tramite YAML mentre il gateway viene gestito dall'interfaccia utente di integrazione.
-
-**Nota**: I nuovi dispositivi devono utilizzare l'interfaccia utente di integrazione **Configura > Aggiungi dispositivo** invece di YAML, in quanto fornisce raggruppamento dei dispositivi, capacità basate su modello e gestione dello stato del canale. YAML è consigliato per:
-- Dispositivi con profili non standard o legacy
-- Migrazione da integrazioni Buspro più vecchie
-- Automazione complessa o modelli di sensori
-
-### Esempio di sintassi YAML
-
-Aggiungi al tuo `configuration.yaml`:
-
-```yaml
-light:
-  - platform: buspro
-    devices:
-      "1.5.1":
-        name: "Ceiling light"
-        dimmable: true
-      "1.5.2":
-        name: "Wall lamp"
-        dimmable: false
-
-cover:
-  - platform: buspro
-    devices:
-      "2.10.1":
-        name: "Living room curtain"
-        running_time: 45
-
-climate:
-  - platform: buspro
-    devices:
-      "3.1":
-        name: "Bedroom climate"
-        profile: "ac"
-```
-
-### Configurazione della piattaforma
-
-Ogni piattaforma (`light`, `cover`, `fan`, `climate`, `sensor`, `binary_sensor`, `switch`) accetta:
-
-| Chiave | Tipo | Descrizione |
-| --- | --- | --- |
-| `devices` | dict | Obbligatorio. Mappatura degli indirizzi Buspro alle configurazioni del dispositivo. |
-| `running_time` | int | Tempo di transizione predefinito in secondi (0 = nessuna transizione). Sovrascritto per dispositivo. |
-| `ack_retry_enabled` | bool | Riprova gli invii senza ACK (valore predefinito della piattaforma; sovrascritture per dispositivo). |
-
-Ogni chiave del dispositivo è l'**indirizzo Buspro** nel formato:
-- **Luce, copertura, ventilatore, interruttore**: `subnet.device.channel` (ad es. `1.5.2`)
-- **Clima, sensore, sensore binario**: `subnet.device` (ad es. `3.1`)
-
-Ogni configurazione del dispositivo supporta:
-- `name` (obbligatorio): Nome visualizzato
-- `running_time`, `dimmable`, `ack_retry_enabled` (specifico della piattaforma, facoltativo)
-- `profile` (facoltativo, per sensori climatici — ad es. `"ac"`, `"floor_heating"`)
-- `object_id` (facoltativo): Slug dell'ID entità
-- `unique_id` (facoltativo): Per il controllo manuale del registro entità
-
-## Sviluppo
-
-### Eseguire le suite di test
-
-Dalla directory di configurazione di Home Assistant:
-
-```bash
-# Eseguire tutti i test di protocollo (19 test)
-python3 -m unittest discover -s custom_components/buspro/tests/buspro_protocol -v
-
-# Eseguire tutti i test di integrazione (18 test)
-python3 -m unittest discover -s custom_components/buspro/tests/buspro_integration -v
-
-# O eseguire file di test singoli
-python3 custom_components/buspro/tests/buspro_protocol/test_sensor_protocol.py
-python3 custom_components/buspro/tests/buspro_protocol/test_relay_coordinator.py
-python3 custom_components/buspro/tests/buspro_protocol/test_logic_controller_protocol.py
-python3 custom_components/buspro/tests/buspro_protocol/test_config_isolation.py
-python3 custom_components/buspro/tests/buspro_protocol/test_device_lifecycle.py
-python3 custom_components/buspro/tests/buspro_integration/test_device_catalog.py
-python3 custom_components/buspro/tests/buspro_integration/test_managed_device_logic.py
-python3 custom_components/buspro/tests/buspro_integration/test_model_notes_logging.py
-python3 custom_components/buspro/tests/buspro_integration/test_yaml_normalization.py
-```
-
-I test di protocollo coprono l'analisi dei telegrammi, il coordinamento dei
-dispositivi e la sicurezza di compiti/callback principali. I test di integrazione
-coprono il catalogo dei dispositivi, la logica dei dispositivi gestiti, la
-normalizzazione YAML e il tracciamento del supporto dei modelli.
-
-## Conferma del Comando (NUOVO!)
-
-L'integrazione ora supporta la **conferma facoltativa del comando** per garantire che i cambiamenti di stato del dispositivo siano riflessi in Home Assistant solo dopo che il dispositivo fisico confermi la ricezione e l'esecuzione.
-
-### Che cos'è?
-
-- **Senza conferma:** I comandi vengono inviati e l'interfaccia si aggiorna immediatamente (~5ms), ma se il dispositivo non riceve il comando a causa di interferenze di rete, lo stato dell'interfaccia sarà errato.
-- **Con conferma:** Il sistema attende la conferma del dispositivo (100-500ms), garantendo una sincronizzazione perfetta tra Home Assistant e il dispositivo fisico.
-
-### Quando usarlo?
-
-Abilita la conferma per:
-- **Dispositivi critici** — Relè di emergenza, interruttori principali
-- **Reti inaffidabili** — Interferenze elevate, perdita di pacchetti
-- **Dipendenze di automazione** — Quando le automazioni dipendono dallo stato esatto
-- **Sistemi critici per la sicurezza** — HVAC, riscaldamento a pavimento, carichi importanti
+3. Nome del dispositivo: "Relè della stanza"
+4. Nomi dei canali: "Luce del soffitto", "Lampada da parete", "", "Ventilatore"
+5. Selezionare **Invia**
+
+Home Assistant crea un interruttore per ogni canale con nome: `switch.hdl_buspro_relay_1_10_1`,
+`switch.hdl_buspro_relay_1_10_2` e `switch.hdl_buspro_relay_1_10_4`, con i nomi
+"Luce del soffitto", "Lampada da parete" e "Ventilatore". Il canale 3 non ha nome,
+quindi resta disabilitato. Gli ID entità possono essere rinominati in Home Assistant.
+
+Per esempi completi di UI e YAML per tutti i tipi di dispositivi, consultare **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)**.
+
+## Opzioni di configurazione
+
+L'integrazione buspro supporta sia la **configurazione tramite interfaccia** sia la **configurazione YAML**:
+
+### Configurazione tramite interfaccia
+Il modo più semplice per aggiungere dispositivi: consultare **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)** per esempi passo passo di tutti i tipi di dispositivi.
+
+### Configurazione YAML
+I dispositivi possono essere elencati anche sotto `buspro: devices:` in `configuration.yaml`,
+in due formati che si possono combinare:
+- **Basato sui dispositivi**: un dispositivo con il suo `device_type` e i suoi `channels`;
+  viene configurato esattamente come un dispositivo aggiunto tramite interfaccia, con gli
+  stessi ID entità
+- **Basato sulle entità**: un dispositivo sensore con un elenco di `entities`
+  (temperatura, illuminamento, umidità, movimento, contatti puliti)
+
+Le voci di piattaforma più vecchie (`light:` con `platform: buspro` …) sono descritte
+in [Configurazione YAML di piattaforma](#platform-yaml-configuration-legacy).
+
+**Per la documentazione YAML completa, esempi e buone pratiche, consultare [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md)** (disponibile anche in [Беларуская](../be/DUAL_MODE_YAML.md) | [Deutsch](../de/DUAL_MODE_YAML.md) | [Español](../es/DUAL_MODE_YAML.md) | [Français](../fr/DUAL_MODE_YAML.md) | [Italiano](DUAL_MODE_YAML.md) | [Nederlands](../nl/DUAL_MODE_YAML.md) | [Norsk](../no/DUAL_MODE_YAML.md) | [Русский](../ru/DUAL_MODE_YAML.md) | [Українська](../uk/DUAL_MODE_YAML.md))
+
+<a id="command-confirmation"></a>
+
+## Conferma dei comandi
+
+I dispositivi definiti come voci YAML di piattaforma possono attendere che il
+dispositivo confermi ogni comando.
+
+- **Senza conferma** (predefinito): un comando viene inviato una volta e Home
+  Assistant mostra subito il nuovo stato. Luci e ventilatori inviano di nuovo
+  un comando una volta se il dispositivo non ha risposto entro 0,8 s
+  (`ack_retry_enabled`).
+- **Con conferma:** l'azione attende la risposta del dispositivo. Un comando
+  è considerato confermato quando il dispositivo invia la relativa risposta:
+  la risposta del canale con esito positivo per luci, interruttori e
+  ventilatori, la risposta della tenda per il canale comandato per le
+  coperture, e la risposta di controllo per i pannelli AC e il riscaldamento
+  a pavimento. Se non arriva una risposta entro `confirmation_timeout`, il
+  comando viene inviato di nuovo, fino a `confirmation_retries` volte in più.
+  Se non è ancora confermato, l'azione fallisce con un errore in Home
+  Assistant e l'entità torna all'ultimo stato segnalato dal dispositivo.
+
+Usarla dove la perdita di un comando è importante: carichi importanti,
+riscaldamento o un bus con interferenze.
 
 ### Configurazione
 
-Aggiungi la conferma a qualsiasi dispositivo in YAML:
+Disponibile per le voci YAML di piattaforma `light`, `switch`, `cover`, `fan` e
+`climate` (i dispositivi aggiunti tramite interfaccia o come YAML basato sui
+dispositivi non hanno queste opzioni):
 
 ```yaml
 light:
   - platform: buspro
     devices:
       "1.10.1":
-        name: "Luce Critica"
+        name: "Critical Light"
         enable_confirmation: true
-        confirmation_timeout: 5.0        # secondi
-        confirmation_retries: 3          # tentativi di riprovazione
+        confirmation_timeout: 5.0        # seconds
+        confirmation_retries: 3          # extra attempts
 ```
 
 **Parametri:**
-- `enable_confirmation` (boolean, predefinito: `false`) — Abilitare/disabilitare conferma
-- `confirmation_timeout` (float, predefinito: `5.0`) — Timeout in secondi (0.1-60)
-- `confirmation_retries` (integer, predefinito: `3`) — Numero di tentativi (0-10)
+- `enable_confirmation` (boolean, predefinito: `false`) — Abilita/disabilita la conferma
+- `confirmation_timeout` (float, predefinito: `5.0`) — Secondi di attesa per ogni risposta (0.1-60)
+- `confirmation_retries` (integer, predefinito: `3`) — Tentativi aggiuntivi dopo il primo (0-10)
 
-**Impostazioni consigliate per tipo di dispositivo:**
-- Relè/Interruttore/Luce: `timeout: 5.0`, `retries: 3`
-- Tapparella/Tenda: `timeout: 10.0`, `retries: 2` (meccanico, più lento)
+**Impostazioni consigliate:**
+- Relè/Interruttore/Luce/Ventilatore: `timeout: 5.0`, `retries: 3`
+- Copertura/Tenda: `timeout: 10.0`, `retries: 2` (meccanica, più lenta)
 - Clima: `timeout: 5.0`, `retries: 3`
-- Ventilatore: `timeout: 5.0`, `retries: 3`
 
-Per esempi completi e migliori pratiche, consultare **[DEVICE_EXAMPLES.md](docs/it/DEVICE_EXAMPLES.md)**.
+Per esempi completi, consultare **[DEVICE_EXAMPLES.md](DEVICE_EXAMPLES.md)**.
 
+## Modifiche incompatibili nella versione 2.2.0
+
+Leggere questa sezione prima di aggiornare dalla versione 2.1.x.
+
+> [!WARNING]
+> Questa versione cambia la gestione dei dispositivi, la creazione dei canali,
+> la semantica degli eventi dei pannelli e il costruttore Python incorporato.
+> Completare la checklist di aggiornamento prima di rimuovere lo YAML legacy.
+
+1. **I dispositivi specifici dell'installazione non sono più incorporati nell'integrazione.**
+   Indirizzi, nomi, assegnazioni dei canali e numero dei dispositivi ora
+   appartengono alle opzioni della voce di configurazione o al Registro
+   dispositivi di Home Assistant. Il catalogo dei dispositivi contiene solo le
+   capacità hardware.
+
+2. **I moduli relè gestiti dall'interfaccia usano il loro numero fisico di canali.**
+   `HDL-MR1210.433` espone sempre 12 posizioni di canale e
+   `HDL-MR1610.433` ne espone sempre 16. Un dispositivo esistente non può
+   essere ridotto al di sotto del numero fisico di canali del suo modello.
+
+3. **Un nome di canale vuoto disabilita il canale.**
+   I canali disabilitati non vengono istanziati, non creano oggetti di
+   protocollo e vengono contrassegnati come disabilitati dall'integrazione nel
+   Registro entità. Inserendo un nome il canale viene di nuovo abilitato.
+
+4. **Il modello esatto determina le entità generate.**
+   Un `HDL panel` generico non ha un numero di pulsanti noto. Selezionare il
+   modello fisico per creare gli eventi dei pulsanti. Cambiare il modello
+   ricarica la voce di configurazione.
+
+5. **Home Assistant ha un proprio indirizzo Buspro.**
+   Le voci di configurazione esistenti vengono migrate a `200.200`. Questo
+   indirizzo deve essere libero nella rete Buspro e può essere cambiato in
+   **Configura > Impostazioni gateway**.
+
+6. **L'IP di origine dei pacchetti non è più fisso nel codice.**
+   L'integrazione lo ricava dal percorso verso il gateway configurato. Un host
+   Home Assistant con più interfacce deve instradare il gateway attraverso
+   l'interfaccia LAN prevista.
+
+7. **Le azioni dei pannelli ora vengono decodificate.**
+   Controllare le automazioni che usano i vecchi valori grezzi delle azioni.
+   Gli eventi usano `channel_on`, `channel_off`, `channel_level`, `scene`,
+   `universal_switch_on` o `universal_switch_off`, con attributi di
+   destinazione e di riepilogo quando possono essere risolti.
+
+8. **L'API Python incorporata è cambiata.**
+   Chi usa direttamente `pybuspro.Buspro` deve fornire `client_address`; vedere
+   [pybuspro/README.md](../../custom_components/buspro/pybuspro/README.md).
+
+L'integrazione legge ancora le entità YAML legacy durante la migrazione. Non
+mantenere lo stesso canale fisico sia in YAML sia nella configurazione gestita
+dall'interfaccia, perché si possono creare entità duplicate e sottoscrizioni al
+protocollo duplicate.
+
+## Checklist di aggiornamento
+
+1. Riavviare Home Assistant dopo aver sostituito il componente personalizzato.
+2. Aprire **Impostazioni > Dispositivi e servizi > HDL Buspro > Configura**.
+3. Controllare l'host del gateway, le porte e l'indirizzo Buspro libero di Home Assistant.
+4. Aprire ogni dispositivo fisico e selezionare il suo modello esatto.
+5. Controllare il nome di ogni canale relè. I canali vuoti restano disabilitati di proposito.
+6. Verificare le automazioni che usano gli eventi delle azioni dei pannelli.
+7. Rimuovere o commentare le entità YAML migrate solo dopo che le sostituzioni
+   gestite dall'interfaccia hanno mantenuto gli ID entità previsti.
+
+## Configurazione del gateway
+
+Aggiungere **HDL Buspro** da **Impostazioni > Dispositivi e servizi** e configurare:
+
+- **Indirizzo IP host**: nome host o indirizzo IPv4 del gateway IP HDL.
+- **Numero di porta**: porta UDP principale, normalmente `6000`.
+- **Porta UDP di invio/ricezione**: modificarle solo per un gateway non standard.
+- **Indirizzo Buspro di Home Assistant**: un'identità `subnet.device` libera,
+  come il valore predefinito di migrazione `200.200`.
+
+UDP non prevede un handshake di connessione. La configurazione verifica la
+risoluzione dell'indirizzo, l'instradamento e la creazione del socket di
+ricezione locale, senza presumere che esista un dispositivo a un indirizzo
+Buspro fisso nel codice.
+
+## Gestione dei dispositivi
+
+Aprire **Configura** sull'integrazione e scegliere:
+
+- **Impostazioni gateway** per aggiornare le impostazioni di rete e l'identità del client.
+- **Aggiungi dispositivo** per selezionare tipo di dispositivo, modello, indirizzo Buspro e
+  nomi dei canali o delle capacità.
+- **Modifica dispositivo** per rinominare i canali, abilitare o disabilitare i canali, rimuovere un
+  dispositivo gestito dall'interfaccia o correggere il modello di un dispositivo esistente nel registro.
+
+Gli indirizzi fisici vengono mostrati in Home Assistant come numero di serie del
+dispositivo. Le entità che appartengono a un modulo fisico sono collegate alla
+stessa voce del Registro dispositivi.
+
+## Modelli supportati
+
+| Modello | Supporto in Home Assistant |
+| --- | --- |
+| `HDL-MBUS01IP.431` | Metadati del dispositivo gateway |
+| `HDL-MCLog.431` | Connettività, interrogazione firmware, ultimo contatto, eventi logici |
+| `HDL-MR0410.431` | 4 canali relè |
+| `HDL-MR0810.432` | 8 canali relè |
+| `HDL-MR1210.433` | 12 canali relè |
+| `HDL-MR1610.433` | 16 canali relè |
+| `HDL-MR0416.431` | 4 canali relè ad alta potenza |
+| `HDL-MR0416C.431` | 4 canali relè ad alta potenza |
+| `HDL-MR0416D.431` | 4 canali relè ad alta potenza |
+| `HDL-MR0816.432` | 8 canali relè ad alta potenza |
+| `HDL-MR0816C.232` | 8 canali relè ad alta potenza |
+| `HDL-MR0816D.432` | 8 canali relè ad alta potenza |
+| `HDL-MR1216.433` | 12 canali relè ad alta potenza |
+| `HDL-MR1616.434` | 16 canali relè ad alta potenza |
+| `HDL-MR1216D.433` | 12 canali relè ad alta potenza |
+| `HDL-MR0420C.431`, `HDL-MR0820C.432`, `HDL-MR1220C.433` | 4/8/12 canali relè ad alta corrente |
+| `HDL-MD0206.432` | 2 canali dimmer |
+| `HDL-MD0403.432` | 4 canali dimmer |
+| `HDL-MD0602.432` | 6 canali dimmer |
+| `HDL-MDT0203.433` | 2 canali dimmer a taglio di fase discendente (trailing edge) |
+| `HDL-MDT0203.532` | 2 canali dimmer a taglio di fase discendente (trailing edge) |
+| `HDL-MDT04015.433` | 4 canali dimmer a taglio di fase discendente (trailing edge) |
+| `HDL-MDT04015.532` | 4 canali dimmer a taglio di fase discendente (trailing edge) |
+| `HDL-MDT06015.433` | 6 canali dimmer a taglio di fase discendente (trailing edge) |
+| `HDL-MDT06015.533` | 6 canali dimmer a taglio di fase discendente (trailing edge) |
+| `HDL-MDLED0605.432` | 6 canali dimmer e diagnostica; impostazioni per canale: limite inferiore, limite superiore, regolazione massima, curva di regolazione |
+| `HDL-MRDA0610.432` | 6 canali dimmer con controllo dei reattori (ballast) |
+| `HDL-MRDA0610.433` | 6 canali dimmer con controllo dei reattori (ballast) |
+| `HDL-MHIOU.432`, `HDL-MHIOU-II.432` | 2 canali dimmer (1-2) e 10 canali relè (3-12) |
+| `SB-DN-DALI64` | Fino a 64 canali DALI; impostazioni per canale (disabilitate per impostazione predefinita, abilitare quelle in uso): limite inferiore, limite superiore, livello in caso di guasto, livello all'accensione |
+| `HDL-MS04.432` | 4 canali contatto pulito |
+| `HDL-MS24.232` | 24 canali contatto pulito |
+| `HDL-MSP02.4C` | Temperatura, illuminamento, movimento; impostazioni: sensibilità PIR, compensazione di temperatura e illuminamento, abilitazione sensori, LED PIR, illuminazione costante |
+| `HDL-MSP07M.4C` | Temperatura, illuminamento, umidità, movimento, due contatti; impostazioni: sensibilità PIR, compensazione della temperatura, abilitazione sensori e contatti puliti, LED, illuminazione costante |
+| `HDL-MS08M.4C` | Temperatura, illuminamento, movimento |
+| `HDL-MS12M.4C` | Temperatura, illuminamento, umidità, movimento, due contatti |
+| `HDL-MPTL3C.48`, `HDL-MPTL4C.48` | Temperatura e azioni del pannello |
+| `HDL-MPTL4.460` | Temperatura e azioni del pannello |
+| `HDL-MP4S/TILE.48` | Temperatura, eventi di quattro pulsanti, azioni del pannello; impostazioni: come `HDL-MP2B/TILE.48` |
+| `HDL-MP2B/TILE.48` | Temperatura, eventi di due pulsanti, azioni del pannello; impostazioni: luminosità / colori / modalità RGB degli indicatori, retroilluminazione, modalità eco, tempi di pressione, regolazione minima, blocco, risveglio, prossimità, invio / compensazione della temperatura |
+| `HDL-MP4B-A/TILE.48` | Temperatura, eventi di quattro pulsanti, azioni del pannello; impostazioni: come `HDL-MP2B/TILE.48` |
+| `HDL-MP4B/TILE.48` | Temperatura, eventi di quattro pulsanti, azioni del pannello; impostazioni: come `HDL-MP2B/TILE.48` |
+| `HDL-MP2B.480` | Temperatura, eventi di due pulsanti, azioni del pannello |
+| `HDL-MP4B.480` | Temperatura, eventi di quattro pulsanti, azioni del pannello |
+| `HDL-MPL8.431` | Temperatura, eventi di otto pulsanti, azioni del pannello |
+| `HDL-M/PT4.1` | Temperatura, eventi di quattro pulsanti, azioni del pannello |
+| `HDL-MFH04.432` | 4 canali di riscaldamento a pavimento |
+| `HDL-MFH06.432` | 6 canali di riscaldamento a pavimento |
+| `HDL-M/HVAC8.1` | Entità clima per condizionatori (AC) |
+| `HDL-MPED4.431` | Entità clima per condizionatori (AC) |
+| `HDL-MW02.431` | 2 canali tenda / copertura |
+| `HDL-MWM45.431` | Entità tenda / copertura (canali configurabili) |
+
+Sono disponibili anche profili generici per AC, tende, ventilatori a velocità
+variabile, ventilatori on/off, interruttori universali e pannelli. Il loro
+indirizzo fisico e l'eventuale numero di uscite configurabile sono forniti
+dall'utente; non fanno parte dell'inventario dell'installazione.
+
+Alcuni modelli vengono aggiunti tramite mappatura di famiglia o compatibilità
+generica del protocollo. All'avvio dell'integrazione, Buspro registra nel log
+note esplicite sul supporto di questi modelli (ad esempio, comportamento
+validato per il modello oppure mappato per famiglia) insieme agli indirizzi
+fisici rilevati.
+
+Per i dispositivi YAML legacy, l'integrazione ora completa i profili mancanti
+usando i metadati dei modelli del catalogo. I modelli sconosciuti e le stringhe
+di profilo non supportate vengono segnalati come avvisi all'avvio; si passa
+poi al comportamento generico `sensor_status`, così la configurazione resta
+funzionante.
+
+## Strumento di manutenzione del catalogo
+
+Per confrontare il catalogo dell'integrazione con l'elenco ufficiale aggiornato
+dei modelli HDL, eseguire:
+
+```bash
+python3 custom_components/buspro/tools/check_catalog_models.py
+```
+
+Lo strumento legge `custom_components/buspro/catalog/official_models.json` e
+stampa:
+
+- i modelli ufficiali mancanti in `DEVICE_CATALOG`
+- i modelli del catalogo non presenti nell'elenco ufficiale
+- i modelli generici virtuali, presenti solo nell'integrazione
+
+Usare la modalità rigorosa per controlli in stile CI (codice di uscita diverso
+da zero quando nel catalogo mancano modelli ufficiali):
+
+```bash
+python3 custom_components/buspro/tools/check_catalog_models.py --strict
+```
+
+## Comportamento delle entità
+
+### Relè
+
+Un unico coordinatore condiviso interroga lo stato dei relè una volta per
+modulo fisico e distribuisce la risposta a tutte le entità dei canali
+abilitati. I canali disabilitati non si iscrivono al bus e non lo interrogano.
+
+### Pannelli
+
+I pannelli a pulsanti noti creano un'entità `event` per ogni pulsante fisico,
+un evento `Action` e un sensore `Last action`. Le entità evento dei pulsanti
+nell'interfaccia rappresentano i telegrammi Buspro ricevuti dai pulsanti
+fisici; non simulano una pressione hardware.
+
+I pannelli con impostazioni nella tabella dei modelli ricevono anche entità di
+configurazione (numeri, interruttori e selettori per luminosità, colori,
+modalità eco, tempi di pressione e così via), un sensore diagnostico per
+pulsante con il suo nome e le sue destinazioni, e un'entità di testo per ogni
+azione del pulsante con l'elenco delle sue destinazioni, ad esempio
+`2.5:4, 2.5:5=50` (`subnet.device:channel`, `=level` facoltativo). Modificando
+il testo si riscrivono le destinazioni del pannello, come nella scheda delle
+impostazioni dei pulsanti (Button setting) di HDL Buspro Setup Tool. Le azioni
+`buspro.set_panel_button_target` e `buspro.clear_panel_button_target`
+modificano singole destinazioni.
+
+### Dimmer
+
+I dimmer supportati possono esporre connettività, luminosità massima per
+canale, tipo di carico e luminosità minima segnalata dal protocollo.
+`Not reported` significa che il dispositivo ha restituito il valore sentinella
+del protocollo invece di un valore utilizzabile. I dimmer con impostazioni
+nella tabella dei modelli le espongono come entità numero e selettore, lette
+all'avvio e rilette dopo ogni scrittura confermata.
+
+### Multisensori
+
+I multisensori con impostazioni nella tabella dei modelli le espongono come
+entità numero e interruttore (sensibilità PIR, compensazione, abilitazione
+sensori, LED, illuminazione costante).
+
+### Controller logico
+
+`HDL-MCLog.431` espone in sola lettura le entità di connettività, versione del
+firmware, ultimo contatto ed eventi logici. Alcuni firmware non rispondono
+all'interrogazione standard del firmware; in questo caso l'entità del firmware
+resta non disponibile. I blocchi logici non sono scrivibili, perché modificarli
+può sovrascrivere la programmazione del controller.
+
+## Servizi
+
+- `buspro.activate_scene` — esegue uno scenario: `address` (`[subnet, device]`),
+  `scene_address` (`[area, scene]`).
+- `buspro.set_universal_switch` — imposta un interruttore universale: `address`,
+  `switch_number`, `status` (`1` acceso, `0` spento).
+- `buspro.send_message` — invia un telegramma grezzo: `address`, `operate_code`
+  (due byte), `payload` (elenco di byte).
+- `buspro.set_panel_button_target` — imposta una destinazione di un pulsante del pannello:
+  `address`, `button`, `action` (`first`/`second`), `position` (a partire da 1;
+  se omesso, la destinazione viene aggiunta in fondo), `target_address`, `channel`,
+  `level` (predefinito 100).
+- `buspro.clear_panel_button_target` — rimuove la destinazione in `position` (le
+  destinazioni successive salgono di una posizione) oppure, senza `position`,
+  tutte le destinazioni di quell'azione.
+
+`buspro.send_message` invia un comando di protocollo grezzo e deve essere usato
+solo con un codice operativo HDL e un payload verificati.
+
+<a id="platform-yaml-configuration-legacy"></a>
+
+## Configurazione YAML di piattaforma (legacy)
+
+Le voci di piattaforma definiscono singole entità sotto i domini di Home Assistant
+(`light`, `switch`, `cover`, `fan`, `climate`, `sensor`, `binary_sensor`), mentre
+il gateway è gestito nell'interfaccia.
+
+**Nota**: per i nuovi dispositivi usare **Configura > Aggiungi dispositivo** o lo
+[YAML basato sui dispositivi](DUAL_MODE_YAML.md), che raggruppano le entità
+sotto il loro dispositivo e usano le capacità del modello. Le voci di piattaforma
+sono utili per:
+- Dispositivi con profili non standard o legacy
+- Migrazione da integrazioni Buspro precedenti
+- Le opzioni di [conferma dei comandi](#command-confirmation), disponibili solo
+  per le voci di piattaforma
+
+### Esempio di sintassi YAML
+
+Aggiungere al proprio `configuration.yaml`:
+
+```yaml
+light:
+  - platform: buspro
+    running_time: 2              # default transition, seconds
+    devices:
+      "1.5.1":
+        name: "Ceiling light"
+      "1.5.2":
+        name: "Wall lamp"
+        dimmable: false
+        running_time: 0
+
+switch:
+  - platform: buspro
+    devices:
+      "1.6.3":
+        name: "Pump"
+
+cover:
+  - platform: buspro
+    devices:
+      "2.10.1":
+        name: "Living room curtain"
+        invert: false
+
+fan:
+  - platform: buspro
+    devices:
+      "1.7.1":
+        name: "Bathroom fan"
+        dimmable: false
+
+climate:
+  - platform: buspro
+    devices:
+      - address: "3.1"
+        name: "Bedroom AC"
+        type: ac
+      - address: "3.2"
+        name: "Bathroom floor"
+        type: floor_heating
+        preset_modes: [home, away, sleep]
+        relay_address: "1.6.4"
+
+sensor:
+  - platform: buspro
+    devices:
+      - address: "1.20"
+        name: "Hall temperature"
+        type: temperature
+
+binary_sensor:
+  - platform: buspro
+    devices:
+      - address: "1.20"
+        name: "Hall motion"
+        type: motion
+      - address: "1.21.5"
+        name: "Scene switch 5"
+        type: universal_switch
+```
+
+### Configurazione della piattaforma
+
+`light`, `switch`, `cover` e `fan` accettano una mappatura `devices` con chiavi
+nel formato `subnet.device.channel` (ad esempio `"1.5.2"`). `climate`, `sensor` e
+`binary_sensor` accettano un elenco `devices` i cui elementi hanno un `address`.
+
+| Piattaforma | Opzioni |
+| --- | --- |
+| `light`, `fan` | Piattaforma: `running_time` (transizione predefinita, secondi), `ack_retry_enabled` (predefinito `true`). Dispositivo: `name`, `running_time`, `dimmable` (predefinito `true`), `ack_retry_enabled`. |
+| `switch` | Dispositivo: `name`. |
+| `cover` | Dispositivo: `name`, `invert` (scambia apertura e chiusura). |
+| `climate` | `address` (`subnet.device`), `name`, `type` (`floor_heating` predefinito, oppure `ac`), `floor_heating_device_type` (`dlp` o `module`), `channel` (1-6, canale del modulo), `preset_modes` (`none`, `home`, `sleep`, `away`), `relay_address` (`subnet.device.channel` del relè di riscaldamento, per lo stato riscaldamento/inattivo), `min_temp`, `max_temp`, `precision` (`1`, `0.5` o `0.1`). |
+| `sensor` | `address`, `name`, `type` (`temperature`, `illuminance`, `humidity`), `device` (profilo del sensore, ad es. `12in1`, `sensors_in_one`, `dlp`), `offset`, `unit_of_measurement`, `device_class`, `scan_interval` (secondi, `0` = nessuna interrogazione periodica). |
+| `binary_sensor` | `address`, `name`, `type` (`motion`, `dry_contact_1`, `dry_contact_2`, oppure `universal_switch`, `single_channel`, `dry_contact` con `address` `subnet.device.number`), `device`, `device_class`, `scan_interval`. |
+
+Tutti i dispositivi accettano anche `object_id` (slug dell'ID entità) e `unique_id`;
+`light`, `switch`, `cover`, `fan` e `climate` accettano le opzioni di
+[conferma dei comandi](#command-confirmation).
+
+## Sviluppo
+
+### Eseguire le suite di test
+
+I test vengono eseguiti senza Home Assistant installato (usano stub leggeri).
+Ogni file viene eseguito come script a sé, come avviene nella CI; dalla
+directory principale del repository:
+
+```bash
+export PYTHONPATH="$PWD:$PWD/custom_components/buspro"
+for f in $(find custom_components/buspro/tests -name 'test_*.py' | sort); do
+  python3 "$f" || echo "FAIL: $f"
+done
+
+# Or a single file
+python3 custom_components/buspro/tests/buspro_protocol/test_command_confirmation.py
+```
+
+`tests/buspro_protocol/` copre la libreria `pybuspro`: analisi dei telegrammi,
+protocolli delle impostazioni, conferma dei comandi e trasporto. `tests/buspro_integration/`
+copre la parte Home Assistant: flusso di configurazione, setup, piattaforme,
+servizi, catalogo dei dispositivi e normalizzazione YAML.

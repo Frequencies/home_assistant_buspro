@@ -1,87 +1,104 @@
-# HDL Buspro Apparaatconfiguratie Voorbeelden
+# HDL Buspro-voorbeelden voor apparaatconfiguratie
 [🇧🇾 Беларуская](../be/DEVICE_EXAMPLES.md) | [🇩🇪 Deutsch](../de/DEVICE_EXAMPLES.md) | [🇬🇧 English](../en/DEVICE_EXAMPLES.md) | [🇪🇸 Español](../es/DEVICE_EXAMPLES.md) | [🇫🇷 Français](../fr/DEVICE_EXAMPLES.md) | [🇮🇹 Italiano](../it/DEVICE_EXAMPLES.md) | 🇳🇱 Nederlands | [🇳🇴 Norsk](../no/DEVICE_EXAMPLES.md) | [🇷🇺 Русский](../ru/DEVICE_EXAMPLES.md) | [🇺🇦 Українська](../uk/DEVICE_EXAMPLES.md)
 
 ---
 
-Deze handleiding biedt praktische UI- en YAML-configuratievoorbeelden voor alle ondersteunde apparaattypen in de HDL Buspro-integratie.
+Deze handleiding geeft UI- en YAML-voorbeelden voor elk apparaattype van de
+HDL Buspro-integratie.
 
 **Inhoudsopgave:**
-- [Opdrachtbevestiging (NIEUW!)](#opdrachtbevestiging-nieuw)
-- [Relaisapparaten](#relaisapparaten)
-- [Dimmer-apparaten](#dimmer-apparaten)
-- [Afdekking-apparaten (jaloezieën/luiken)](#afdekking-apparaten)
-- [Ventilatorapparaten](#ventilatorapparaten)
-- [Klimaatapparaten](#klimaatapparaten)
-- [Sensorapparaten](#sensorapparaten)
-- [Binaire sensorapparaten](#binaire-sensorapparaten)
+- [Configuratieformaten](#configuration-formats)
+- [Opdrachtbevestiging](#command-confirmation)
+- [Relaisapparaten](#relay-devices)
+- [Dimmerapparaten](#dimmer-devices)
+- [Gordijn- en rolluikapparaten](#cover-devices)
+- [Ventilatorapparaten](#fan-devices)
+- [Klimaatapparaten](#climate-devices)
+- [Sensorapparaten](#sensor-devices)
+- [Binaire sensorapparaten](#binary-sensor-devices)
+- [Complex voorbeeld met meerdere apparaten](#complex-multi-device-example)
+- [Tips en best practices](#tips--best-practices)
 
 ---
 
-## Opdrachtbevestiging (NIEUW!)
+<a id="configuration-formats"></a>
 
-### Wat is Opdrachtbevestiging?
+## Configuratieformaten
 
-Opdrachtbevestiging zorgt ervoor dat statuswijzigingen van apparaten in Home Assistant pas worden weergegeven nadat het fysieke apparaat de ontvangst en uitvoering van de opdracht heeft bevestigd. Dit voorkomt desynchronisatie van de gebruikersinterface wanneer opdrachten verloren gaan door netwerkstoring.
+Voeg eerst de gateway toe via de UI (**Instellingen > Apparaten & diensten >
+Integratie toevoegen > HDL Buspro**). Daarna kunt u apparaten op drie manieren
+toevoegen:
 
-**Zonder Bevestiging:**
-- Gebruiker klikt op "Aanzetten"
-- Interface wordt onmiddellijk bijgewerkt (~5ms)
-- Apparaat ontvangt opdracht na ~100ms
-- Als apparaat niet ontvangt → Interface toont verkeerde status
+- **UI** — **Configureren > Apparaat toevoegen**. Aanbevolen voor nieuwe apparaten.
+- **Apparaatgerichte YAML** — een item `buspro: devices:` met `device_type` en
+  `channels`. Het wordt precies zo ingesteld als een apparaat dat via de UI is
+  toegevoegd, met dezelfde entiteit-ID's. Zie [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md).
+- **Platform-YAML** (verouderd) — items `light:`, `switch:`, `sensor:` … met
+  `platform: buspro`, één entiteit per item. Nodig voor de opties voor
+  [opdrachtbevestiging](#command-confirmation).
 
-**Met Bevestiging:**
-- Gebruiker klikt op "Aanzetten"
-- Systeem wacht op apparaatbevestiging (~100-500ms)
-- Apparaat bevestigt ontvangst en uitvoering
-- Interface wordt alleen na bevestiging bijgewerkt
-- Als apparaat niet reageert → Expliciete time-outfout
+Een kanaal met een lege naam (UI), of een kanaal dat ontbreekt of
+`enabled: false` heeft (apparaatgerichte YAML), wordt als uitgeschakelde
+entiteit aangemaakt.
 
-### Waarom u dit nodig hebt
+Entiteit-ID's van UI-apparaten en apparaatgerichte apparaten hebben de vorm
+`<domain>.hdl_buspro_<device_type>_<subnet>_<device>_<channel>`, bijvoorbeeld
+`switch.hdl_buspro_relay_1_10_1`. U kunt ze in Home Assistant hernoemen, of in
+YAML per kanaal `object_id` instellen.
 
-Schakel bevestiging in voor:
-- **Kritieke apparaten** - Noodrelais, hoofdschakelaars
-- **Onbetrouwbare netwerken** - Hoge storing, veel botsingen
-- **Automatiseringsafhankelijkheden** - Automatiseringen die gegarandeerde status nodig hebben
-- **Veiligheidskritieke apparaten** - HVAC-systemen, vloerverwarming
+---
 
-### Configuratievoorbeelden
+<a id="command-confirmation"></a>
 
-#### Voor een Kritiek Relais
+## Opdrachtbevestiging
+
+Met bevestiging ingeschakeld wacht een actie tot het apparaat op de opdracht
+antwoordt. Komt er binnen `confirmation_timeout` geen antwoord, dan wordt de
+opdracht opnieuw verzonden, tot maximaal `confirmation_retries` extra keren;
+daarna mislukt de actie met een foutmelding en keert de entiteit terug naar de
+laatste status die het apparaat meldde. Zonder bevestiging (de standaard) wordt
+een opdracht één keer verzonden en toont Home Assistant direct de nieuwe
+status. Zie de [README](../../README.md#command-confirmation) voor wat als
+antwoord geldt.
+
+De opties zijn beschikbaar voor platform-YAML-apparaten van het type `light`,
+`switch`, `cover`, `fan` en `climate`.
+
+### Voor een kritiek relais
 
 ```yaml
 # configuration.yaml
-light:
+switch:
   - platform: buspro
     devices:
       "1.10.1":
-        name: "Noodstoprelais"
+        name: "Emergency Stop Relay"
         enable_confirmation: true
         confirmation_timeout: 5.0
         confirmation_retries: 3
 ```
 
-#### Voor Meerdere Kritieke Apparaten
+### Voor meerdere kritieke apparaten
 
 ```yaml
 # configuration.yaml
 light:
   - platform: buspro
     devices:
-      # Kritiek - ontvangst bevestigen
-      "1.10.1":
-        name: "Hoofdplafondlicht"
+      # Kritiek - wachten tot de dimmer bevestigt
+      "1.5.1":
+        name: "Main Ceiling Light"
         enable_confirmation: true
-      
-      # Niet-kritiek - snel houden (standaard)
-      "1.10.2":
-        name: "Omgevingslicht"
-        # enable_confirmation is standaard false
+
+      # Niet kritiek - standaard, geen bevestiging
+      "1.5.2":
+        name: "Ambient Light"
 
 cover:
   - platform: buspro
     devices:
       "2.10.1":
-        name: "Slaapkamergordijnen"
+        name: "Bedroom Curtains"
         enable_confirmation: true
         confirmation_timeout: 10.0  # Langer voor mechanische apparaten
         confirmation_retries: 2
@@ -90,7 +107,8 @@ climate:
   - platform: buspro
     devices:
       - address: "3.1"
-        name: "Woonkamer AC"
+        name: "Living Room AC"
+        type: ac
         enable_confirmation: true
         confirmation_timeout: 5.0
         confirmation_retries: 3
@@ -99,75 +117,87 @@ climate:
 ### Configuratieparameters
 
 | Parameter | Type | Standaard | Bereik | Doel |
-|-----------|------|---------|-------|---------| 
+|-----------|------|---------|-------|---------|
 | `enable_confirmation` | boolean | `false` | `true`/`false` | Bevestiging in-/uitschakelen |
-| `confirmation_timeout` | float | `5.0` | 0.1-60 seconden | Max. wachtijd voor apparaatrespons |
-| `confirmation_retries` | integer | `3` | 0-10 | Opnieuw proberen bij time-out |
+| `confirmation_timeout` | float | `5.0` | 0,1-60 seconden | Wachttijd voor elk antwoord |
+| `confirmation_retries` | integer | `3` | 0-10 | Extra pogingen na de eerste |
 
-### Aanbevelingen per Apparaattype
+### Aanbevelingen per apparaattype
 
-| Apparaattype | Time-out | Pogingen | Opmerkingen |
+| Apparaattype | Time-out | Herhalingen | Opmerkingen |
 |------------|---------|---------|-------|
-| Relais/Schakelaar | 5.0s | 3 | Snel elektronisch apparaat |
-| Licht/Dimmer | 5.0s | 3 | Snel elektronisch apparaat |
-| Ventilator | 5.0s | 3 | Snel elektronisch apparaat |
-| Jaloezie/Gordijn | 10.0s | 2 | Mechanisch apparaat, langzamer |
-| Klimaat AC | 5.0s | 3 | Elektronisch apparaat |
-| Vloerverwarming | 5.0s | 3 | Elektronisch apparaat |
-
-### Impact op Gebruikersinterface
-
-Wanneer bevestiging is ingeschakeld:
-- **Latentie:** Vertraging van 100-500ms (vs. 5-10ms zonder)
-- **Feedback:** Duidelijke succes-/foutaanduiding
-- **Betrouwbaarheid:** Gegarandeerde statussynchronisatie
-
-Wanneer bevestiging is uitgeschakeld (standaard):
-- **Latentie:** ~5-10ms (ongewijzigd)
-- **Gedrag:** Fire-and-forget (huidig gedrag)
-- **Risico:** Stille opdrachtfouten mogelijk
+| Relais/schakelaar | 5,0 s | 3 | Snel elektronisch apparaat |
+| Lamp/dimmer | 5,0 s | 3 | Snel elektronisch apparaat |
+| Ventilator | 5,0 s | 3 | Snel elektronisch apparaat |
+| Rolluik/gordijn | 10,0 s | 2 | Mechanisch apparaat, langzamer |
+| Klimaat-AC | 5,0 s | 3 | Elektronisch apparaat |
+| Vloerverwarming | 5,0 s | 3 | Leest de status vóór elke wijziging |
 
 ---
 
+<a id="relay-devices"></a>
+
 ## Relaisapparaten
 
-Relaisapparaten zijn eenvoudige aan/uit-schakelaars die worden gebruikt voor verlichting, ventilatoren en andere binaire belastingen.
+Relaiskanalen zijn aan/uit-uitgangen voor verlichting, ventilatoren en andere
+belastingen. Elk kanaal wordt een `switch`-entiteit.
 
 **Ondersteunde modellen:**
 - `HDL-MR0410.431` - 4 relaiskanalen
 - `HDL-MR0810.432` - 8 relaiskanalen
 - `HDL-MR1210.433` - 12 relaiskanalen
 - `HDL-MR1610.433` - 16 relaiskanalen
-- HDL hoogvermogen relaisvarianten (MR0416, MR0816, MR1216, MR1616, MR0420C, etc.)
+- HDL-relaisvarianten voor hoog vermogen en hoge stroom (MR0416, MR0816, MR1216, MR1616, MR0420C, enz.)
 
-### UI-configuratievoorbeeld
+### Voorbeeld van configuratie via de UI
 
 **Stappen:**
-1. Ga naar **Instellingen > Apparaten en services > HDL Buspro > Configureren**
-2. Klik op **Apparaat toevoegen**
-3. Selecteer apparaattype: **Relais**
-4. Selecteer exact model: **HDL-MR0410.431** (4 kanalen)
-5. Voer Buspro-adres in: `1.10`
-6. Voer apparaatnaam in: "Woonkamerverlichting"
-7. Noem de kanalen:
-   - Kanaal 1: "Plafondlamp"
-   - Kanaal 2: "Tafellamp"
-   - Kanaal 3: "Wandlamp"
-   - Kanaal 4: "" (leeg laten om uit te schakelen)
-8. Klik op **Opslaan**
+1. Ga naar **Instellingen > Apparaten & diensten > HDL Buspro > Configureren**
+2. Kies **Apparaat toevoegen**
+3. Apparaattype: **Relais**
+4. Apparaatnaam: "Living Room Lights", Buspro-adres: `1.10`,
+   model: **HDL-MR0410.431**
+5. Geef de kanalen een naam:
+   - Kanaal 1: "Ceiling Light"
+   - Kanaal 2: "Table Lamp"
+   - Kanaal 3: "Wall Sconce"
+   - Kanaal 4: leeg laten (uitgeschakeld)
+6. Selecteer **Verzenden**
 
 **Resultaat:**
-- `light.woonkamerverlichting_plafondlamp`
-- `light.woonkamerverlichting_tafellamp`
-- `light.woonkamerverlichting_wandlamp`
+- `switch.hdl_buspro_relay_1_10_1` ("Ceiling Light")
+- `switch.hdl_buspro_relay_1_10_2` ("Table Lamp")
+- `switch.hdl_buspro_relay_1_10_3` ("Wall Sconce")
+- `switch.hdl_buspro_relay_1_10_4` (uitgeschakeld)
 
-### YAML-configuratievoorbeeld
+### Voorbeeld van YAML-configuratie
 
-**Entity-gericht (afzonderlijke bestanden):**
+**Apparaatgericht:**
 
 ```yaml
 # configuration.yaml
-light:
+buspro:
+  devices:
+    - address: "1.10"
+      name: "Living Room Lights"
+      model: "HDL-MR0410.431"
+      device_type: "relay"
+      channels:
+        - number: 1
+          name: "Ceiling Light"
+        - number: 2
+          name: "Table Lamp"
+        - number: 3
+          name: "Wall Sconce"
+          object_id: "wall_sconce"   # switch.wall_sconce
+      # kanaal 4 staat niet in de lijst en is dus uitgeschakeld
+```
+
+**Platform-YAML:**
+
+```yaml
+# configuration.yaml
+switch:
   - platform: buspro
     devices:
       "1.10.1":
@@ -181,91 +211,76 @@ light:
         object_id: "wall_sconce"
 ```
 
-**Apparaat-gericht (volledige apparaatdefinitie):**
+**Platform-YAML met bevestiging:**
 
 ```yaml
 # configuration.yaml
-buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 200.200
-  devices:
-    - address: "1.10"
-      name: "Living Room Relays"
-      model: "HDL-MR0410.431"
-      device_type: "relay"
-      channels:
-        - number: 1
-          name: "Ceiling Light"
-          enabled: true
-          object_id: "hdl_light_ceiling"
-        - number: 2
-          name: "Table Lamp"
-          enabled: true
-          object_id: "hdl_light_table"
-        - number: 3
-          name: "Wall Sconce"
-          enabled: true
-          object_id: "hdl_light_sconce"
-        - number: 4
-          enabled: false
+switch:
+  - platform: buspro
+    devices:
+      # Kritiek apparaat - bevestiging inschakelen
+      "1.10.1":
+        name: "Living Room Ceiling Light"
+        object_id: "ceiling_light"
+        enable_confirmation: true
+
+      # Niet kritiek - standaard, geen bevestiging
+      "1.10.2":
+        name: "Living Room Table Lamp"
+        object_id: "table_lamp"
+
+      # Langere time-out voor een onbetrouwbare bus
+      "1.10.3":
+        name: "Living Room Wall Sconce"
+        object_id: "wall_sconce"
+        enable_confirmation: true
+        confirmation_timeout: 10.0
+        confirmation_retries: 5
 ```
 
 ---
 
-## Dimmer-apparaten
+<a id="dimmer-devices"></a>
 
-Dimmer-apparaten controleren de helderheid (0-255) voor dimmable verlichting.
+## Dimmerapparaten
+
+Dimmerkanalen stellen een helderheid van 0-100 % in. Elk kanaal wordt een
+`light`-entiteit.
 
 **Ondersteunde modellen:**
 - `HDL-MD0206.432` - 2 dimmerkanalen
 - `HDL-MD0403.432` - 4 dimmerkanalen
 - `HDL-MD0602.432` - 6 dimmerkanalen
-- HDL trailing-edge dimmers (MDT0203, MDT04015, MDT06015, etc.)
-- `HDL-MDLED0605.432` - 6 dimmerkanalen met diagnostiek
+- HDL-faseafsnijdimmers (MDT0203, MDT04015, MDT06015, enz.)
+- `HDL-MDLED0605.432` - 6 dimmerkanalen met diagnose en kanaalinstellingen
+- `HDL-MHIOU.432`, `HDL-MHIOU-II.432` - gemengde modules: kanalen 1-2 zijn dimmers
+  (`light`), kanalen 3-12 relais (`switch`); apparaattype
+  **Gemengde dimmer-/relaismodule**
 
-### UI-configuratievoorbeeld
+### Voorbeeld van configuratie via de UI
 
 **Stappen:**
-1. Ga naar **Instellingen > Apparaten en services > HDL Buspro > Configureren**
-2. Klik op **Apparaat toevoegen**
-3. Selecteer apparaattype: **Dimmer**
-4. Selecteer exact model: **HDL-MD0602.432** (6 kanalen)
-5. Voer Buspro-adres in: `1.5`
-6. Voer apparaatnaam in: "Slaapkamer dimmers"
-7. Noem de kanalen:
-   - Kanaal 1: "Hoofdverlichting"
-   - Kanaal 2: "Bedlampje links"
-   - Kanaal 3: "Bedlampje rechts"
-   - Kanalen 4-6: laat leeg
-8. Klik op **Opslaan**
+1. Ga naar **Instellingen > Apparaten & diensten > HDL Buspro > Configureren**
+2. Kies **Apparaat toevoegen**
+3. Apparaattype: **Dimmer**
+4. Apparaatnaam: "Bedroom Dimmers", Buspro-adres: `1.5`,
+   model: **HDL-MD0602.432**
+5. Geef de kanalen een naam:
+   - Kanaal 1: "Main Light"
+   - Kanaal 2: "Bedside Left"
+   - Kanaal 3: "Bedside Right"
+   - Kanalen 4-6: leeg laten (uitgeschakeld)
+6. Selecteer **Verzenden**
 
 **Resultaat:**
-- `light.slaapkamer_dimmers_hoofdverlichting` (dimmable 0-255)
-- `light.slaapkamer_dimmers_bedlampje_links` (dimmable 0-255)
-- `light.slaapkamer_dimmers_bedlampje_rechts` (dimmable 0-255)
+- `light.hdl_buspro_dimmer_1_5_1` ("Main Light")
+- `light.hdl_buspro_dimmer_1_5_2` ("Bedside Left")
+- `light.hdl_buspro_dimmer_1_5_3` ("Bedside Right")
+- `light.hdl_buspro_dimmer_1_5_4` tot en met `_6` (uitgeschakeld)
 
-### YAML-configuratievoorbeeld
+### Voorbeeld van YAML-configuratie
 
-**Entity-gericht:**
-
-```yaml
-# configuration.yaml
-light:
-  - platform: buspro
-    devices:
-      "1.5.1":
-        name: "Bedroom Main Light"
-        dimmable: true
-      "1.5.2":
-        name: "Bedroom Bedside Left"
-        dimmable: true
-      "1.5.3":
-        name: "Bedroom Bedside Right"
-        dimmable: true
-```
-
-**Apparaat-gericht:**
+**Apparaatgericht:**
 
 ```yaml
 # configuration.yaml
@@ -278,55 +293,68 @@ buspro:
       channels:
         - number: 1
           name: "Main Light"
-          enabled: true
           object_id: "hdl_dimmer_main"
         - number: 2
           name: "Bedside Left"
-          enabled: true
           object_id: "hdl_dimmer_left"
         - number: 3
           name: "Bedside Right"
-          enabled: true
           object_id: "hdl_dimmer_right"
         - number: 4
-          enabled: false
-        - number: 5
-          enabled: false
-        - number: 6
-          enabled: false
+          name: "Spare"
+          enabled: false        # uitgeschakeld, ook al heeft het een naam
+```
+
+**Platform-YAML:**
+
+```yaml
+# configuration.yaml
+light:
+  - platform: buspro
+    running_time: 1           # standaardovergang, seconden
+    devices:
+      "1.5.1":
+        name: "Bedroom Main Light"
+      "1.5.2":
+        name: "Bedroom Bedside Left"
+      "1.5.3":
+        name: "Bedroom Bedside Right"
+        running_time: 0
 ```
 
 ---
 
-## Afdekking-apparaten
+<a id="cover-devices"></a>
 
-Afdekking-apparaten controleren gemotoriseerde jaloezieën, luiken en gordijnen.
+## Gordijn- en rolluikapparaten
+
+Gordijn- en rolluikkanalen sturen gemotoriseerde gordijnen, jaloezieën en
+rolluiken aan (openen, sluiten, stoppen; geen positie).
 
 **Ondersteunde modellen:**
-- `HDL-MW02.431` - 2 gordijn-/afdekkingskanalen
-- `HDL-MWM45.431` - Gordijn-/afdekkingsentiteiten (configureerbare kanalen)
+- `HDL-MW02.431` - 2 gordijn-/rolluikkanalen
+- `HDL-MWM45.431` - Gordijn-/rolluikuitgangen (voer het aantal kanalen in)
 
-### UI-configuratievoorbeeld
+### Voorbeeld van configuratie via de UI
 
 **Stappen:**
-1. Ga naar **Instellingen > Apparaten en services > HDL Buspro > Configureren**
-2. Klik op **Apparaat toevoegen**
-3. Selecteer apparaattype: **Afdekking**
-4. Selecteer exact model: **HDL-MW02.431** (2 kanalen)
-5. Voer Buspro-adres in: `2.10`
-6. Voer apparaatnaam in: "Woonkamerjaloezieën"
-7. Noem de kanalen:
-   - Kanaal 1: "Ramen"
-   - Kanaal 2: "Patiodeur"
-8. Klik op **Opslaan**
+1. Ga naar **Instellingen > Apparaten & diensten > HDL Buspro > Configureren**
+2. Kies **Apparaat toevoegen**
+3. Apparaattype: **Gordijn-/rolluikregelaar**
+4. Apparaatnaam: "Living Room Blinds", Buspro-adres: `2.10`,
+   model: **HDL-MW02.431**
+5. Geef de kanalen een naam:
+   - Kanaal 1: "Windows"
+   - Kanaal 2: "Patio Door"
+6. Selecteer **Verzenden**
 
 **Resultaat:**
-- `cover.woonkamerjaloezieën_ramen`
-- `cover.woonkamerjaloezieën_patiodeur`
+- `cover.hdl_buspro_cover_2_10_1` ("Windows")
+- `cover.hdl_buspro_cover_2_10_2` ("Patio Door")
 
-### YAML-configuratievoorbeeld
+### Voorbeeld van YAML-configuratie
 
-**Apparaat-gericht:**
+**Apparaatgericht:**
 
 ```yaml
 # configuration.yaml
@@ -339,41 +367,57 @@ buspro:
       channels:
         - number: 1
           name: "Windows"
-          enabled: true
           object_id: "hdl_cover_windows"
         - number: 2
           name: "Patio Door"
-          enabled: true
           object_id: "hdl_cover_patio"
+```
+
+**Platform-YAML:**
+
+```yaml
+# configuration.yaml
+cover:
+  - platform: buspro
+    devices:
+      "2.10.1":
+        name: "Living Room Windows"
+      "2.10.2":
+        name: "Patio Door"
+        invert: true            # openen en sluiten omwisselen
 ```
 
 ---
 
+<a id="fan-devices"></a>
+
 ## Ventilatorapparaten
 
-Ventilatorapparaten controleren ventilatoren met variabele snelheid.
+Ventilatoruitgangen zijn dimmer- of relaiskanalen die een ventilator aansturen.
+Een uitgang met variabele snelheid stelt de snelheid in procenten in; een
+aan/uit-uitgang schakelt alleen.
 
 **Ondersteunde modellen:**
-- Generiek ventilatorconfiguratie (ventilatoren met variabele snelheid)
+- `HDL Buspro Variable-speed Fan Output` - generieke uitgang met variabele snelheid
+- `HDL Buspro On/Off Fan Output` - generieke aan/uit-uitgang
 
-### UI-configuratievoorbeeld
+### Voorbeeld van configuratie via de UI
 
 **Stappen:**
-1. Ga naar **Instellingen > Apparaten en services > HDL Buspro > Configureren**
-2. Klik op **Apparaat toevoegen**
-3. Selecteer apparaattype: **Ventilator**
-4. Selecteer exact model: **Generiek** (geef aantal kanalen op)
-5. Voer Buspro-adres in: `3.5`
-6. Voer apparaatnaam in: "Badkamerventilator"
-7. Noem het kanaal: "Hoofdventilator"
-8. Klik op **Opslaan**
+1. Ga naar **Instellingen > Apparaten & diensten > HDL Buspro > Configureren**
+2. Kies **Apparaat toevoegen**
+3. Apparaattype: **Ventilatoruitgang**
+4. Apparaatnaam: "Bathroom Exhaust Fan", Buspro-adres: `3.5`,
+   model: **HDL Buspro Variable-speed Fan Output**, aantal kanalen: `1`
+5. Geef kanaal 1 een naam: "Main Fan"
+6. Selecteer **Verzenden**
 
 **Resultaat:**
-- `fan.badkamerventilator_hoofdventilator` (snelheidscontrole 0-255)
+- `fan.hdl_buspro_fan_3_5_1` ("Main Fan", snelheid in procenten)
 
-### YAML-configuratievoorbeeld
+### Voorbeeld van YAML-configuratie
 
-**Apparaat-gericht:**
+**Apparaatgericht:**
 
 ```yaml
 # configuration.yaml
@@ -381,45 +425,74 @@ buspro:
   devices:
     - address: "3.5"
       name: "Bathroom Exhaust Fan"
+      model: "HDL Buspro Variable-speed Fan Output"
       device_type: "fan"
       channels:
         - number: 1
           name: "Main Fan"
-          enabled: true
           object_id: "hdl_fan_exhaust"
+```
+
+**Platform-YAML:**
+
+```yaml
+# configuration.yaml
+fan:
+  - platform: buspro
+    devices:
+      "3.5.1":
+        name: "Bathroom Exhaust Fan"
+      "3.5.2":
+        name: "Kitchen Hood"
+        dimmable: false         # alleen aan/uit
 ```
 
 ---
 
+<a id="climate-devices"></a>
+
 ## Klimaatapparaten
 
-Klimaatapparaten controleren temperatuur en HVAC-systemen.
+Klimaatapparaten bedienen AC-panelen en vloerverwarming.
 
 **Ondersteunde modellen:**
-- `HDL-MFH04.432` - 4 vloerverwarming kanalen
-- `HDL-MFH06.432` - 6 vloerverwarming kanalen
-- `HDL-M/HVAC8.1` - AC klimaatbeheer
-- `HDL-MPED4.431` - AC klimaatbeheer
-- Generiek AC profiel
-- Generiek vloerverwarmingsprofiel
+- `HDL-MFH04.432` - 4 vloerverwarmingskanalen
+- `HDL-MFH06.432` - 6 vloerverwarmingskanalen
+- `HDL-M/HVAC8.1` - AC-klimaatregeling
+- `HDL-MPED4.431` - AC-klimaatregeling
+- `HDL Buspro AC Controller` - generiek AC-profiel
 
-### UI-configuratievoorbeeld - AC-apparaat
+### Voorbeeld van configuratie via de UI - AC-unit
 
 **Stappen:**
-1. Ga naar **Instellingen > Apparaten en services > HDL Buspro > Configureren**
-2. Klik op **Apparaat toevoegen**
-3. Selecteer apparaattype: **Klimaat**
-4. Selecteer exact model: **HDL-M/HVAC8.1** (AC)
-5. Voer Buspro-adres in: `3.1`
-6. Voer apparaatnaam in: "Woonkamer AC"
-7. Klik op **Opslaan**
+1. Ga naar **Instellingen > Apparaten & diensten > HDL Buspro > Configureren**
+2. Kies **Apparaat toevoegen**
+3. Apparaattype: **Airconditioning-regelaar**
+4. Apparaatnaam: "Living Room AC", Buspro-adres: `3.1`,
+   model: **HDL-M/HVAC8.1**
+5. Behoud de voorgestelde naam van de mogelijkheid **Klimaat**
+6. Selecteer **Verzenden**
 
 **Resultaat:**
-- `climate.woonkamer_ac` (doeltemperatuur, modus, energiebeheer)
+- `climate.hdl_buspro_ac_3_1_climate` (doeltemperatuur, koelen, aan/uit)
 
-### YAML-configuratievoorbeeld
+### Voorbeeld van configuratie via de UI - vloerverwarming
 
-**Apparaat-gericht:**
+**Stappen:**
+1. Apparaattype: **Vloerverwarmingsmodule**
+2. Apparaatnaam: "Master Bedroom Floor Heating", Buspro-adres: `4.2`,
+   model: **HDL-MFH06.432**
+3. Geef kanaal 1 de naam "Zone 1" en kanaal 2 de naam "Zone 2"; laat 3-6 leeg
+4. Selecteer **Verzenden**
+
+**Resultaat:**
+- `climate.hdl_buspro_floor_heating_4_2_1` ("Zone 1")
+- `climate.hdl_buspro_floor_heating_4_2_2` ("Zone 2")
+- `climate.hdl_buspro_floor_heating_4_2_3` tot en met `_6` (uitgeschakeld)
+
+### Voorbeeld van YAML-configuratie
+
+**Apparaatgericht:**
 
 ```yaml
 # configuration.yaml
@@ -429,7 +502,7 @@ buspro:
       name: "Living Room AC"
       model: "HDL-M/HVAC8.1"
       device_type: "ac"
-      object_id: "hdl_climate_ac"
+      # geen channels: de klimaatmogelijkheid krijgt een standaardnaam
 
     - address: "4.2"
       name: "Master Bedroom Floor Heating"
@@ -438,92 +511,68 @@ buspro:
       channels:
         - number: 1
           name: "Zone 1"
-          enabled: true
         - number: 2
           name: "Zone 2"
-          enabled: true
-        - number: 3
-          enabled: false
+```
+
+**Platform-YAML:**
+
+```yaml
+# configuration.yaml
+climate:
+  - platform: buspro
+    devices:
+      - address: "3.1"
+        name: "Living Room AC"
+        type: ac
+      - address: "4.3"
+        name: "Bathroom Floor"
+        type: floor_heating
+        preset_modes: [home, away, sleep]
+        relay_address: "1.6.4"    # verwarmingsrelais, toont verwarmen / inactief
+        min_temp: 15
+        max_temp: 30
 ```
 
 ---
 
+<a id="sensor-devices"></a>
+
 ## Sensorapparaten
 
-Sensorapparaten leveren temperatuur-, vochtigheidgraden-, verlichtings- en bewegingsgegevens.
+Multisensoren melden temperatuur, verlichtingssterkte, luchtvochtigheid en
+beweging; sommige hebben ook twee droge contacten.
 
 **Ondersteunde modellen:**
 - `HDL-MSP02.4C` - Temperatuur, verlichtingssterkte, beweging
-- `HDL-MSP07M.4C` - Temperatuur, verlichtingssterkte, vochtigheid, beweging, 2 contacten
+- `HDL-MSP07M.4C` - Temperatuur, verlichtingssterkte, luchtvochtigheid, beweging, 2 contacten
 - `HDL-MS08M.4C` - Temperatuur, verlichtingssterkte, beweging
-- `HDL-MS12M.4C` - Temperatuur, verlichtingssterkte, vochtigheid, beweging, 2 contacten
-- `HDL-MCLog.431` - Logica controller (alleen-lezen)
-- Paneel temperatuursensoren (MPTL, MP2B, MP4B, MPL8, etc.)
+- `HDL-MS12M.4C` - Temperatuur, verlichtingssterkte, luchtvochtigheid, beweging, 2 contacten
+- `HDL-MCLog.431` - Logicacontroller (alleen-lezen diagnose)
+- Temperatuursensoren in panelen (MPTL, MP2B, MP4B, MPL8, enz.)
 
-### UI-configuratievoorbeeld
+### Voorbeeld van configuratie via de UI
 
 **Stappen:**
-1. Ga naar **Instellingen > Apparaten en services > HDL Buspro > Configureren**
-2. Klik op **Apparaat toevoegen**
-3. Selecteer apparaattype: **Multisensor**
-4. Selecteer exact model: **HDL-MSP07M.4C**
-5. Voer Buspro-adres in: `2.5`
-6. Voer apparaatnaam in: "Woonkamersensor"
-7. Klik op **Opslaan**
+1. Ga naar **Instellingen > Apparaten & diensten > HDL Buspro > Configureren**
+2. Kies **Apparaat toevoegen**
+3. Apparaattype: **Multisensor / paneelsensor**
+4. Apparaatnaam: "Living Room Sensor", Buspro-adres: `2.5`,
+   model: **HDL-MSP07M.4C**
+5. Behoud of wijzig de voorgestelde namen van de mogelijkheden; maak een naam
+   leeg om die mogelijkheid uit te schakelen
+6. Selecteer **Verzenden**
 
 **Resultaat:**
-- `sensor.woonkamersensor_temperatuur`
-- `sensor.woonkamersensor_verlichtingssterkte`
-- `sensor.woonkamersensor_vochtigheid`
-- `binary_sensor.woonkamersensor_beweging`
-- 2 aanvullende droge contacten
+- `sensor.hdl_buspro_multisensor_2_5_temperature`
+- `sensor.hdl_buspro_multisensor_2_5_illuminance`
+- `sensor.hdl_buspro_multisensor_2_5_humidity`
+- `binary_sensor.hdl_buspro_multisensor_2_5_motion`
+- `binary_sensor.hdl_buspro_multisensor_2_5_dry_contact_1` en `_2`
 
-### YAML-configuratievoorbeeld
+### Voorbeeld van YAML-configuratie
 
-**Entity-gericht:**
-
-```yaml
-# configuration.yaml
-sensor:
-  - platform: buspro
-    devices:
-      "2.5":
-        name: "Living Room Sensor"
-        model: "HDL-MSP07M.4C"
-        profile: "12in1"
-        entities:
-          - type: temperature
-            name: "Temperature"
-            object_id: "hdl_temp_living_room"
-          - type: illuminance
-            name: "Light Level"
-            object_id: "hdl_lux_living_room"
-          - type: humidity
-            name: "Humidity"
-            object_id: "hdl_humidity_living_room"
-
-binary_sensor:
-  - platform: buspro
-    devices:
-      "2.5":
-        name: "Living Room Sensor"
-        model: "HDL-MSP07M.4C"
-        profile: "12in1"
-        entities:
-          - type: motion
-            name: "Motion"
-            object_id: "hdl_motion_living_room"
-          - type: dry_contact
-            number: 1
-            name: "Door Contact"
-            object_id: "hdl_door_living_room"
-          - type: dry_contact
-            number: 2
-            name: "Window Contact"
-            object_id: "hdl_window_living_room"
-```
-
-**Apparaat-gericht:**
+**Apparaatgericht:**
 
 ```yaml
 # configuration.yaml
@@ -532,7 +581,30 @@ buspro:
     - address: "2.5"
       name: "Living Room Sensor"
       model: "HDL-MSP07M.4C"
-      profile: "12in1"
+      device_type: "multisensor"
+      channels:
+        - number: temperature
+          name: "Temperature"
+        - number: illuminance
+          name: "Illuminance"
+        - number: humidity
+          name: "Humidity"
+        - number: motion
+          name: "Motion"
+        - number: dry_contact_1
+          name: "Door Contact"
+      # dry_contact_2 staat niet in de lijst en is dus uitgeschakeld
+```
+
+**Entiteitgericht:**
+
+```yaml
+# configuration.yaml
+buspro:
+  devices:
+    - address: "2.5"
+      name: "Living Room Sensor"
+      model: "HDL-MSP07M.4C"
       entities:
         - type: temperature
           name: "Temperature"
@@ -546,51 +618,92 @@ buspro:
         - type: motion
           name: "Motion"
           object_id: "hdl_motion_living_room"
-        - type: dry_contact
-          number: 1
+        - type: dry_contact_1
           name: "Door Contact"
           object_id: "hdl_door_contact"
-        - type: dry_contact
-          number: 2
+        - type: dry_contact_2
           name: "Window Contact"
           object_id: "hdl_window_contact"
 ```
 
+**Platform-YAML:**
+
+```yaml
+# configuration.yaml
+sensor:
+  - platform: buspro
+    devices:
+      - address: "2.5"
+        name: "Living Room Temperature"
+        type: temperature
+        device: sensors_in_one
+        object_id: "hdl_temp_living_room"
+      - address: "2.5"
+        name: "Living Room Light Level"
+        type: illuminance
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Living Room Humidity"
+        type: humidity
+        device: sensors_in_one
+
+binary_sensor:
+  - platform: buspro
+    devices:
+      - address: "2.5"
+        name: "Living Room Motion"
+        type: motion
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Door Contact"
+        type: dry_contact_1
+        device: sensors_in_one
+      - address: "2.5"
+        name: "Window Contact"
+        type: dry_contact_2
+        device: sensors_in_one
+```
+
 ---
+
+<a id="binary-sensor-devices"></a>
 
 ## Binaire sensorapparaten
 
-Binaire sensorapparaten leveren aan/uit-status van droge contacten en deur-/raamsensoren.
+Droogcontactmodules melden aan/uit-ingangen, zoals deur- en raamcontacten.
 
 **Ondersteunde modellen:**
-- `HDL-MS04.432` - 4 droog contactkanalen
-- `HDL-MS24.232` - 24 droog contactkanalen
-- Multisensoren met geïntegreerde contacten (MSP07M, MS12M, etc.)
+- `HDL-MS04.432` - 4 droogcontactkanalen
+- `HDL-MS24.232` - 24 droogcontactkanalen
+- Multisensoren met ingebouwde contacten (MSP07M, MS12M, zie
+  [Sensorapparaten](#sensor-devices))
+- `HDL Buspro Universal Switch` - universele schakelaaringangen (apparaattype
+  **Universele schakelaaringangen**)
 
-### UI-configuratievoorbeeld
+### Voorbeeld van configuratie via de UI
 
 **Stappen:**
-1. Ga naar **Instellingen > Apparaten en services > HDL Buspro > Configureren**
-2. Klik op **Apparaat toevoegen**
-3. Selecteer apparaattype: **Droog contact**
-4. Selecteer exact model: **HDL-MS04.432** (4 kanalen)
-5. Voer Buspro-adres in: `1.20`
-6. Voer apparaatnaam in: "Deur- en raamsensoren"
-7. Noem de kanalen:
-   - Kanaal 1: "Voordeur"
-   - Kanaal 2: "Garagedeur"
-   - Kanaal 3: "Woonkamerraam"
-   - Kanaal 4: laat leeg
-8. Klik op **Opslaan**
+1. Ga naar **Instellingen > Apparaten & diensten > HDL Buspro > Configureren**
+2. Kies **Apparaat toevoegen**
+3. Apparaattype: **Droogcontactmodule**
+4. Apparaatnaam: "Door & Window Sensors", Buspro-adres: `1.20`,
+   model: **HDL-MS04.432**
+5. Geef de kanalen een naam:
+   - Kanaal 1: "Front Door"
+   - Kanaal 2: "Garage Door"
+   - Kanaal 3: "Living Room Window"
+   - Kanaal 4: leeg laten (uitgeschakeld)
+6. Selecteer **Verzenden**
 
 **Resultaat:**
-- `binary_sensor.deur_en_raamsensoren_voordeur`
-- `binary_sensor.deur_en_raamsensoren_garagedeur`
-- `binary_sensor.deur_en_raamsensoren_woonkamerraam`
+- `binary_sensor.hdl_buspro_dry_contact_1_20_1` ("Front Door")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_2` ("Garage Door")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_3` ("Living Room Window")
+- `binary_sensor.hdl_buspro_dry_contact_1_20_4` (uitgeschakeld)
 
-### YAML-configuratievoorbeeld
+### Voorbeeld van YAML-configuratie
 
-**Apparaat-gericht:**
+**Apparaatgericht:**
 
 ```yaml
 # configuration.yaml
@@ -603,34 +716,53 @@ buspro:
       channels:
         - number: 1
           name: "Front Door"
-          enabled: true
           object_id: "hdl_door_front"
         - number: 2
           name: "Garage Door"
-          enabled: true
           object_id: "hdl_door_garage"
         - number: 3
           name: "Living Room Window"
-          enabled: true
           object_id: "hdl_window_living_room"
-        - number: 4
-          enabled: false
+
+    - address: "1.21"
+      name: "Scene Switches"
+      model: "HDL Buspro Universal Switch"
+      device_type: "universal_switch"
+      channels:
+        - number: 5            # nummer van de universele schakelaar (1-64)
+          name: "Night Mode"
+```
+
+**Platform-YAML:**
+
+```yaml
+# configuration.yaml
+binary_sensor:
+  - platform: buspro
+    devices:
+      - address: "1.20.1"       # subnet.device.contact
+        name: "Front Door"
+        type: dry_contact
+        device_class: door
+      - address: "1.21.5"       # subnet.device.schakelaarnummer
+        name: "Night Mode"
+        type: universal_switch
 ```
 
 ---
 
-## Complex multi-apparaat voorbeeld
+<a id="complex-multi-device-example"></a>
 
-Hier is een compleet configuratiebestand dat meerdere apparaattypen toont die samenwerken:
+## Complex voorbeeld met meerdere apparaten
+
+Een volledige apparaatgerichte configuratie met verschillende apparaattypen. De
+gateway wordt via de UI toegevoegd.
 
 ```yaml
 # configuration.yaml
 buspro:
-  host: 192.168.1.100
-  port: 6000
-  client_address: 200.200
   devices:
-    # Relay devices
+    # Relaismodule
     - address: "1.10"
       name: "Living Room Lights"
       model: "HDL-MR0410.431"
@@ -638,17 +770,12 @@ buspro:
       channels:
         - number: 1
           name: "Ceiling Light"
-          enabled: true
         - number: 2
           name: "Table Lamp"
-          enabled: true
         - number: 3
           name: "Wall Sconce"
-          enabled: true
-        - number: 4
-          enabled: false
 
-    # Dimmer devices
+    # Dimmermodule
     - address: "1.5"
       name: "Bedroom Dimmers"
       model: "HDL-MD0602.432"
@@ -656,21 +783,12 @@ buspro:
       channels:
         - number: 1
           name: "Main Light"
-          enabled: true
         - number: 2
           name: "Bedside Left"
-          enabled: true
         - number: 3
           name: "Bedside Right"
-          enabled: true
-        - number: 4
-          enabled: false
-        - number: 5
-          enabled: false
-        - number: 6
-          enabled: false
 
-    # Cover devices (blinds)
+    # Gordijnen
     - address: "2.10"
       name: "Blinds"
       model: "HDL-MW02.431"
@@ -678,39 +796,31 @@ buspro:
       channels:
         - number: 1
           name: "Living Room"
-          enabled: true
         - number: 2
           name: "Patio"
-          enabled: true
 
-    # Climate
+    # AC-paneel
     - address: "3.1"
       name: "AC Unit"
       model: "HDL-M/HVAC8.1"
       device_type: "ac"
 
-    # Sensors
+    # Multisensor
     - address: "2.5"
       name: "Living Room Sensor"
       model: "HDL-MSP07M.4C"
-      profile: "12in1"
-      entities:
-        - type: temperature
+      device_type: "multisensor"
+      channels:
+        - number: temperature
           name: "Temperature"
-        - type: illuminance
+        - number: illuminance
           name: "Illuminance"
-        - type: humidity
+        - number: humidity
           name: "Humidity"
-        - type: motion
+        - number: motion
           name: "Motion"
-        - type: dry_contact
-          number: 1
-          name: "Door"
-        - type: dry_contact
-          number: 2
-          name: "Window"
 
-    # Dry contacts
+    # Droge contacten
     - address: "1.20"
       name: "Door Sensors"
       model: "HDL-MS04.432"
@@ -718,32 +828,84 @@ buspro:
       channels:
         - number: 1
           name: "Front Door"
-          enabled: true
         - number: 2
           name: "Garage Door"
-          enabled: true
-        - number: 3
-          enabled: false
-        - number: 4
-          enabled: false
 ```
 
 ---
 
-## Tips & best practices
+<a id="tips--best-practices"></a>
 
-1. **Gebruik UI voor eenvoudige instellingen** - De UI biedt een intuïtieve manier om apparaten toe te voegen en te beheren zonder YAML te hoeven schrijven.
+## Tips en best practices
 
-2. **Gebruik YAML voor complexe of programmatische configuraties** - YAML is beter voor grote installaties of wanneer u versiebeheer nodig hebt.
+### Algemene configuratie
 
-3. **Adresbenaming** - Gebruik altijd het formaat `subnet.device` voor adressen (bijvoorbeeld `1.5`, `2.10`). De `subnet`- en `device`-waarden moeten geldige Buspro-adressen op uw netwerk zijn.
+1. **Gebruik de UI voor nieuwe apparaten** - Daarvoor is geen YAML nodig, en u
+   kunt later kanalen hernoemen, in- of uitschakelen en het model wijzigen.
 
-4. **Kanalnummering** - Kanalen zijn genummerd vanaf 1. Laat de naam van een kanaal leeg in de UI om het uit te schakelen, wat voorkomt dat entiteiten voor ongebruikte kanalen worden gemaakt.
+2. **Gebruik apparaatgerichte YAML voor configuratie in versiebeheer** - Die
+   maakt dezelfde entiteiten aan als de UI. Start Home Assistant opnieuw na het
+   bewerken van YAML. Als een adres ook via de UI is toegevoegd, wordt de
+   UI-definitie gebruikt.
 
-5. **Apparaatnamen** - Gebruik beschrijvende, op locatie gebaseerde namen (bijvoorbeeld "Woonkamerverlichting" in plaats van "Relais"). Dit maakt automatiseringen en scènes gemakkelijker te begrijpen.
+3. **Adresformaat** - Apparaatadressen hebben de vorm `subnet.device`
+   (bijvoorbeeld `1.5`, `2.10`); platform-YAML voor afzonderlijke kanalen
+   gebruikt `subnet.device.channel`.
 
-6. **Object-ID's** - In YAML is `object_id` optioneel maar aanbevolen. Het regelt de entiteit-ID-slug. Indien weggelaten, genereert Home Assistant er een op basis van de kanaal naam.
+4. **Kanaalnummering** - Kanalen worden genummerd vanaf 1. Een lege naam (UI),
+   of een ontbrekend kanaal of `enabled: false` (apparaatgerichte YAML), maakt
+   een uitgeschakelde entiteit aan.
 
-7. **Unieke ID's** - Voor geavanceerde gevallen waarbij u handmatig items in het entiteitenregister moet beheren, gebruikt u `unique_id` in de YAML-configuratie. Dit stelt Home Assistant in staat de entiteit betrouwbaar bij te houden, zelfs als de apparaatnaam verandert.
+5. **Apparaatnamen** - Gebruik beschrijvende namen op basis van de locatie
+   (bijvoorbeeld "Living Room Lights" in plaats van "Relays"). Zo zijn
+   automatiseringen en scènes makkelijker te begrijpen.
 
-Voor meer informatie over YAML-configuratieformaten, zie [../en/DUAL_MODE_YAML.md](../en/DUAL_MODE_YAML.md).
+6. **Object-ID's** - In YAML is `object_id` optioneel. Het bepaalt het
+   slug-deel van de entiteit-ID; zonder `object_id` maakt de integratie er zelf
+   een (`hdl_buspro_<type>_<subnet>_<device>_<channel>`).
+
+7. **Unieke ID's** - Stel `unique_id` alleen in als u de registeridentiteit van
+   een bestaande entiteit wilt behouden, bijvoorbeeld wanneer u die uit een
+   andere configuratie overzet.
+
+### Best practices voor opdrachtbevestiging
+
+8. **Begin voorzichtig** - Laat bevestiging uitgeschakeld (standaard) en schakel
+   die alleen in waar nodig:
+   - Kritieke automatiseringsapparaten (noodstops, hoofdvoeding)
+   - Apparaten op een onbetrouwbare bus
+   - Verwarmings- en klimaatapparaten waarbij de status ertoe doet
+
+9. **Houd de bus in de gaten** - Vaak mislukte bevestigingen wijzen op problemen
+   met de bus of de gateway. Overweeg:
+   - `confirmation_timeout` te verhogen (standaard 5,0 s)
+   - `confirmation_retries` te verhogen (standaard 3)
+   - Storingen op de bus te onderzoeken
+   - De voeding en bedrading van het apparaat te controleren
+
+10. **Vertraging** - Met bevestiging is de actie pas klaar wanneer het apparaat
+    antwoordt, meestal binnen een fractie van een seconde. Automatiseringen die
+    op de actie wachten, wachten net zo lang.
+
+11. **Overwegingen per apparaattype**:
+    - **Mechanische apparaten** (rolluiken, gordijnen): gebruik een langere
+      time-out (10 s) en minder herhalingen (2)
+    - **Elektronische apparaten** (relais, lampen): de standaardwaarden werken
+      goed (5 s, 3 herhalingen)
+    - **Vloerverwarming**: elke wijziging leest eerst de huidige status, dus
+      houd de standaard 5 s of meer aan
+
+12. **Bevestiging testen**:
+    - Schakel het eerst in op één niet-kritiek apparaat
+    - Controleer of acties slagen
+    - Controleer het Home Assistant-logboek op "did not confirm"-fouten
+    - Schakel het daarna in op meer apparaten
+
+13. **Probleemoplossing**:
+    - **"did not confirm"-fouten**: controleer de voeding van het apparaat en de
+      bus; verhoog de time-out of het aantal herhalingen
+    - **Acties te traag**: schakel bevestiging uit op niet-kritieke apparaten
+    - **Verloren opdrachten zonder foutmelding**: schakel bevestiging in om een
+      foutmelding te krijgen wanneer een apparaat niet antwoordt
+
+Meer over de YAML-formaten vindt u in [DUAL_MODE_YAML.md](DUAL_MODE_YAML.md).

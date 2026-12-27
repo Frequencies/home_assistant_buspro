@@ -1,5 +1,5 @@
 from .control import _SingleChannelControl
-from .device import Device
+from .device import CommandNotConfirmed, Device
 from ..helpers.enums import *
 from ..helpers.generics import Generics
 
@@ -62,6 +62,7 @@ class Switch(Device):
         return f"{self._device_address}-{self._channel}"
 
     async def _set(self, intensity, running_time_seconds):
+        known_brightness = self._brightness
         self._brightness = intensity
 
         generics = Generics()
@@ -73,4 +74,22 @@ class Switch(Device):
         scc.channel_level = intensity
         scc.running_time_minutes = minutes
         scc.running_time_seconds = seconds
-        await scc.send()
+        try:
+            await self._send_confirmed(
+                f"channel {self._channel} level {intensity}",
+                scc.send,
+                self._is_channel_confirmation,
+            )
+        except CommandNotConfirmed:
+            self._brightness = known_brightness
+            raise
+
+    def _is_channel_confirmation(self, telegram):
+        payload = telegram.payload
+        return (
+            telegram.operate_code == OperateCode.SingleChannelControlResponse
+            and payload is not None
+            and len(payload) >= 3
+            and payload[0] == self._channel
+            and payload[1] == SuccessOrFailure.Success.value[0]
+        )

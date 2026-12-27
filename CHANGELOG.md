@@ -5,6 +5,65 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.10.0] - 2026-12-27
+
+### Changed
+
+- **An empty channel name now disables the channel for every device type.**
+  This was only applied to relays, floor heating and the channels of mixed
+  (MHIOU) modules; dimmers, covers, fans, dry contacts, universal switches
+  and multisensor capabilities created every channel. **After updating**,
+  entities of unnamed channels of those devices are disabled by the
+  integration; name the channel under **Configure > Edit device** to enable
+  it again. Entities you disabled yourself stay disabled. For device-centric
+  YAML, `enabled: false` or a missing channel has the same effect.
+
+### Fixed
+
+- **Climate entities work again on Home Assistant before 2026.12.** 3.8.1
+  switched to the `native_*` temperature properties, which older releases
+  do not have, so climate entities failed to load there. Both the old and the
+  `native_*` names are now provided; 2026.12 and later use the native ones
+  without a deprecation warning.
+- **The YAML options `enable_confirmation`, `confirmation_timeout` and
+  `confirmation_retries` now work.** They were stored on the devices but
+  never read. With confirmation enabled, a light, switch, fan, cover or
+  climate command waits for the device's response, is resent on timeout,
+  and the action fails with an error if the device never confirms. Off by
+  default; nothing changes for configurations that do not set it.
+- **Device-centric YAML devices now work.** A `buspro: devices:` entry with
+  `device_type` (and optional `channels`) created no entities, and a single
+  one made the whole sensor and binary_sensor platforms fail
+  (`KeyError: 'entities'`). Such entries are now set up like devices added
+  in the UI, with the same entity and unique IDs, through the first HDL
+  Buspro gateway entry. If the same address is also added in the UI, the UI
+  definition is used and a warning is logged.
+- **`services.yaml` describes all services.** `activate_scene`,
+  `set_universal_switch` and `send_message` had no name, description or
+  field selectors in Home Assistant.
+- **Floor heating changes made less than 4 seconds apart are no longer
+  lost.** A change first reads the current status and writes it back from
+  the reply; that read was dropped as a repeat of a recent read, so the
+  write was never sent.
+
+### Changed
+
+- **Internal code reorganized; no behavioral changes.**
+  - Entities share one lifecycle mixin (`entity.py`: attach to the physical
+    device, state callbacks, staggered polling, teardown) and one registry
+    helper instead of a copy per platform.
+  - `__init__.py` is split into `module.py` (gateway connection),
+    `services.py` and `schema.py`; `config_flow.py` keeps `ConfigFlow` and
+    moves the options flow and helpers to `flow/`.
+  - Dimmer, logic-controller and smart-panel code is grouped into `dimmer/`,
+    `logic_controller/` and `panel/`.
+  - Legacy YAML platform setup moves to `yaml_compat/<platform>.py`.
+  - In `pybuspro/devices/`, `panel_settings.py` is split into `panel/`, the
+    dimmer and sensor modules are grouped into `dimmer/` and `sensor/`.
+  - Removed the unused `*_confirmable.py` device variants of pybuspro and
+    their tests; confirmation is now part of the regular devices.
+  - Tests are sorted into `buspro_protocol/` and `buspro_integration/`.
+
 ## [3.9.0] - 2026-12-27
 
 ### Added

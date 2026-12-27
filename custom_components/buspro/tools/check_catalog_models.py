@@ -8,7 +8,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import importlib
 import json
 import sys
 import types
@@ -35,16 +35,13 @@ def load_catalog_models() -> set[str]:
     package.__path__ = [str(BUSPRO_PATH)]
     sys.modules.setdefault(package_name, package)
 
-    spec = importlib.util.spec_from_file_location(
-        f"{package_name}.device_catalog",
-        BUSPRO_PATH / "device_catalog.py",
-    )
-    if spec is None or spec.loader is None:
-        raise RuntimeError("Failed to load device_catalog.py")
+    # The catalog package imports a few Home Assistant constants; the test
+    # stubs stand in for them so the check runs without Home Assistant.
+    sys.path.insert(0, str(BUSPRO_PATH))
+    from tests.bootstrap import ensure_homeassistant_stubs
 
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    ensure_homeassistant_stubs()
+    module = importlib.import_module(f"{package_name}.catalog")
     return set(module.DEVICE_CATALOG.keys())
 
 

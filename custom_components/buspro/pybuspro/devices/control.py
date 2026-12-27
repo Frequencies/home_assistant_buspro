@@ -137,12 +137,15 @@ class _Control:
                 pass
         return state
 
-    async def send(self):
+    async def send(self, dedup=True):
+        """Send the telegram. Repeated reads within a short window are
+        dropped unless ``dedup`` is False (a read that drives a write must
+        always reach the device)."""
         telegram = self.telegram
         if telegram is None:
             return
 
-        if telegram.operate_code in _QUERY_CODES:
+        if dedup and telegram.operate_code in _QUERY_CODES:
             state = self._query_dedup_state()
             last_queries = state["last_queries"]
             now = time.time()

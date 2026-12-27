@@ -1,7 +1,7 @@
 import asyncio
 
 from .control import _ReadStatusOfChannels, _SingleChannelControl
-from .device import Device, startup_read_delay
+from .device import CommandNotConfirmed, Device, startup_read_delay
 from ..helpers.enums import *
 from ..helpers.generics import Generics
 
@@ -108,12 +108,35 @@ class Light(Device):
             return True
 
     async def _set(self, intensity, running_time_seconds):
+        known_brightness = self._brightness
         self._brightness = intensity
         self._set_previous_brightness(self._brightness)
 
+        if self.confirmation_enabled:
+            # Confirmation retries replace the one-shot ack retry.
+            try:
+                await self._send_confirmed(
+                    f"channel {self._channel} level {intensity}",
+                    lambda: self._send_single_channel_control(intensity, running_time_seconds),
+                    self._is_channel_confirmation,
+                )
+            except CommandNotConfirmed:
+                self._brightness = known_brightness
+                raise
+            return
         await self._send_single_channel_control(intensity, running_time_seconds)
         if self._ack_retry_enabled:
             self._start_ack_watch(intensity, running_time_seconds)
+
+    def _is_channel_confirmation(self, telegram):
+        payload = telegram.payload
+        return (
+            telegram.operate_code == OperateCode.SingleChannelControlResponse
+            and payload is not None
+            and len(payload) >= 3
+            and payload[0] == self._channel
+            and payload[1] == SuccessOrFailure.Success.value[0]
+        )
 
     async def _send_single_channel_control(self, intensity, running_time_seconds):
         generics = Generics()

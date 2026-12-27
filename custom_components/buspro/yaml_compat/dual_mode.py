@@ -29,8 +29,8 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def is_device_centric(device_config: dict) -> bool:
-    """Check if device config is in device-centric format (has channels key)."""
-    return CONF_CHANNELS in device_config and CONF_DEVICE_TYPE in device_config
+    """Device-centric entries name a device_type (their channels are optional)."""
+    return CONF_DEVICE_TYPE in device_config
 
 
 def is_entity_centric(device_config: dict) -> bool:
@@ -68,15 +68,16 @@ def normalize_dual_mode(
             normalized_device = _normalize_entity_centric(device, device_catalog, logger)
             format_type = "entity-centric (inferred)"
 
-        # Check for duplicates
+        # Entity-centric entries of one address all create their entities;
+        # of several device-centric entries only the last one is set up.
         if address in seen_addresses:
             logger.warning(
                 f"Device at address {address} defined multiple times "
-                f"({seen_addresses[address]} and {format_type}). "
-                f"Using the last definition."
+                f"({seen_addresses[address]} and {format_type}); "
+                f"entity-centric entries are all set up, of device-centric "
+                f"entries only the last one."
             )
-        else:
-            seen_addresses[address] = format_type
+        seen_addresses[address] = format_type
 
         normalized.append(normalized_device)
 
@@ -109,6 +110,10 @@ def _normalize_device_centric(
     # Validate model against catalog
     if model not in device_catalog and model != "Buspro device":
         logger.warning(f"Unknown model '{model}' at address {address}")
+
+    # Without a channel list every channel of the model is set up.
+    if CONF_CHANNELS not in normalized:
+        return normalized
 
     # Validate channels structure
     channels = normalized.get(CONF_CHANNELS, [])
