@@ -57,3 +57,35 @@ CONF_CONFIRMATION_RETRIES = "confirmation_retries"
 DEFAULT_ENABLE_CONFIRMATION = False
 DEFAULT_CONFIRMATION_TIMEOUT = 5.0
 DEFAULT_CONFIRMATION_RETRIES = 3
+
+# Sensor platform measurement types (YAML ``type`` and managed channels)
+SENSOR_TYPES = {"illuminance", "temperature", "humidity"}
+
+# Binary sensor types
+CONF_MOTION = "motion"
+CONF_DRY_CONTACT_1 = "dry_contact_1"
+CONF_DRY_CONTACT_2 = "dry_contact_2"
+CONF_UNIVERSAL_SWITCH = "universal_switch"
+CONF_SINGLE_CHANNEL = "single_channel"
+CONF_DRY_CONTACT = "dry_contact"
+BINARY_SENSOR_TYPES = {
+    CONF_MOTION,
+    CONF_DRY_CONTACT_1,
+    CONF_DRY_CONTACT_2,
+    CONF_UNIVERSAL_SWITCH,
+    CONF_SINGLE_CHANNEL,
+    CONF_DRY_CONTACT,
+}
+
+# Climate presets and their HDL floor-heating mode numbers
+PRESET_NONE = "none"
+PRESET_AWAY = "away"
+PRESET_HOME = "home"
+PRESET_SLEEP = "sleep"
+HA_PRESET_TO_HDL = {
+    PRESET_NONE: 1,
+    PRESET_HOME: 2,
+    PRESET_SLEEP: 3,
+    PRESET_AWAY: 4,
+}
+HDL_TO_HA_PRESET = {hdl: preset for preset, hdl in HA_PRESET_TO_HDL.items()}
