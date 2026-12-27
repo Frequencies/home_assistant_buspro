@@ -13,6 +13,7 @@ from ..const import (
     CONF_CHANNELS,
     CONF_MANAGED_DEVICES,
     CONF_MODEL,
+    DATA_BUSPRO_CONFIG,
     DEVICE_TYPE_AC,
     DEVICE_TYPE_COVER,
     DEVICE_TYPE_DIMMER,
@@ -50,6 +51,40 @@ def models_for_type(device_type: str) -> list[str]:
 def managed_devices(config_entry) -> list[dict]:
     """Return an isolated copy of UI-managed device definitions."""
     return deepcopy(config_entry.options.get(CONF_MANAGED_DEVICES, []))
+
+
+def yaml_device_owner(hass):
+    """Entry ID of the config entry that sets up device-centric YAML devices.
+
+    YAML devices name no gateway, so they belong to the first HDL Buspro
+    config entry.
+    """
+    entries = hass.config_entries.async_entries(DOMAIN)
+    return entries[0].entry_id if entries else None
+
+
+def yaml_managed_devices(hass, config_entry) -> list[dict]:
+    """Device-centric YAML devices set up by ``config_entry``, without the
+    addresses that are also managed in the UI (the UI definition wins)."""
+    data = getattr(hass, "data", None)
+    if not isinstance(data, dict):
+        return []
+    devices = data.get(DATA_BUSPRO_CONFIG, {}).get("yaml_managed_devices", [])
+    if not devices or yaml_device_owner(hass) != config_entry.entry_id:
+        return []
+    ui_addresses = {
+        device[CONF_ADDRESS]
+        for device in config_entry.options.get(CONF_MANAGED_DEVICES, [])
+    }
+    return [device for device in devices if device[CONF_ADDRESS] not in ui_addresses]
+
+
+def runtime_managed_devices(hass, config_entry) -> list[dict]:
+    """Devices the platforms set up for ``config_entry``: the ones managed in
+    the UI plus device-centric YAML devices."""
+    return list(config_entry.options.get(CONF_MANAGED_DEVICES, [])) + (
+        yaml_managed_devices(hass, config_entry)
+    )
 
 
 def validate_physical_address(address: str) -> str | None:

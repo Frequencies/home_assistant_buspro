@@ -31,11 +31,11 @@ from .const import (
     CONF_OBJECT_ID,
     CONF_UNIQUE_ID,
     CONF_CHANNEL_NUMBER,
-    CONF_MANAGED_DEVICES,
     DATA_BUSPRO_CONFIG,
     DEVICE_TYPE_RELAY,
 )
 from .managed import (
+    runtime_managed_devices,
     channels_for_device_type,
     is_runtime_channel,
     managed_device_info,
@@ -54,7 +54,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     entity_registry = er.async_get(hass)
     entities = []
     relay_modules = {}
-    for device_config in config_entry.options.get(CONF_MANAGED_DEVICES, []):
+    for device_config in runtime_managed_devices(hass, config_entry):
         address = tuple(int(part) for part in device_config["address"].split("."))
         info = managed_device_info(device_config)
         for channel in channels_for_device_type(

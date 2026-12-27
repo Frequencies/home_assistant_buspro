@@ -2,9 +2,8 @@
 
 from ..helpers.sensor_settings import settings_definitions
 from ..catalog import DEVICE_CATALOG
-from ..const import CONF_MANAGED_DEVICES
 from ..helpers.entity import registry_device_definitions
-from ..managed import managed_device_info
+from ..managed import managed_device_info, runtime_managed_devices
 
 
 def panel_settings_definitions(hass, config_entry):
@@ -25,7 +24,7 @@ def panel_definitions(hass, config_entry):
                 device["device_info"],
             )
 
-    for device_config in config_entry.options.get(CONF_MANAGED_DEVICES, []):
+    for device_config in runtime_managed_devices(hass, config_entry):
         spec = DEVICE_CATALOG.get(device_config.get("model"), {})
         if spec.get("panel_actions") or spec.get("button_count"):
             panels[device_config["address"]] = (

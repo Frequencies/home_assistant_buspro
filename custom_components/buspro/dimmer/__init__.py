@@ -1,9 +1,8 @@
 """HDL dimmers: which configured devices support diagnostics and settings."""
 
-from ..const import CONF_MANAGED_DEVICES
 from ..catalog import DEVICE_CATALOG
 from ..helpers.entity import registry_device_definitions
-from ..managed import managed_device_info
+from ..managed import managed_device_info, runtime_managed_devices
 
 
 def _dimmers_with(hass, config_entry, key):
@@ -14,7 +13,7 @@ def _dimmers_with(hass, config_entry, key):
         if spec.get(key):
             found[device["address"]] = (spec, device["device_info"])
 
-    for device_config in config_entry.options.get(CONF_MANAGED_DEVICES, []):
+    for device_config in runtime_managed_devices(hass, config_entry):
         spec = DEVICE_CATALOG.get(device_config.get("model"), {})
         if spec.get(key):
             found[device_config["address"]] = (

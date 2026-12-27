@@ -34,7 +34,6 @@ from .const import (
     CONF_CHANNELS,
     CONF_CHANNEL_NUMBER,
     CONF_DEVICE_TYPE,
-    CONF_MANAGED_DEVICES,
     CONF_MODEL,
     DATA_BUSPRO_CONFIG,
     DEVICE_TYPE_AC,
@@ -51,6 +50,7 @@ from .pybuspro.helpers.enums import (
     FloorHeatingDeviceType,
     WorkType,
 )
+from .managed import runtime_managed_devices
 from .yaml_compat.climate import PLATFORM_SCHEMA, async_setup_platform  # noqa: F401
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,7 +63,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     module = hass.data[DATA_BUSPRO_CONFIG]["entry_modules"][config_entry.entry_id]
     entity_registry = er.async_get(hass)
     entities = []
-    for device_config in config_entry.options.get(CONF_MANAGED_DEVICES, []):
+    for device_config in runtime_managed_devices(hass, config_entry):
         if device_config[CONF_DEVICE_TYPE] == DEVICE_TYPE_AC:
             address = tuple(
                 int(part) for part in device_config["address"].split(".")

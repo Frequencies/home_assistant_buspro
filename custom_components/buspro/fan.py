@@ -24,12 +24,12 @@ from .const import (
     CONF_CHANNELS,
     CONF_CHANNEL_NUMBER,
     CONF_DEVICE_TYPE,
-    CONF_MANAGED_DEVICES,
     DATA_BUSPRO_CONFIG,
     DEVICE_TYPE_FAN,
 )
 from .catalog import DEVICE_CATALOG
 from .managed import managed_device_info
+from .managed import runtime_managed_devices
 from .yaml_compat.fan import PLATFORM_SCHEMA, async_setup_platform  # noqa: F401
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,7 +41,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
 
     module = hass.data[DATA_BUSPRO_CONFIG]["entry_modules"][config_entry.entry_id]
     entities = []
-    for device_config in config_entry.options.get(CONF_MANAGED_DEVICES, []):
+    for device_config in runtime_managed_devices(hass, config_entry):
         if device_config[CONF_DEVICE_TYPE] != DEVICE_TYPE_FAN:
             continue
         address = tuple(int(part) for part in device_config["address"].split("."))

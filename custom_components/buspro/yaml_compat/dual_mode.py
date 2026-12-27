@@ -29,8 +29,8 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def is_device_centric(device_config: dict) -> bool:
-    """Check if device config is in device-centric format (has channels key)."""
-    return CONF_CHANNELS in device_config and CONF_DEVICE_TYPE in device_config
+    """Device-centric entries name a device_type (their channels are optional)."""
+    return CONF_DEVICE_TYPE in device_config
 
 
 def is_entity_centric(device_config: dict) -> bool:

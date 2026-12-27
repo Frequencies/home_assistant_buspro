@@ -20,6 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   climate command waits for the device's response, is resent on timeout,
   and the action fails with an error if the device never confirms. Off by
   default; nothing changes for configurations that do not set it.
+- **Device-centric YAML devices now work.** A `buspro: devices:` entry with
+  `device_type` (and optional `channels`) created no entities, and a single
+  one made the whole sensor and binary_sensor platforms fail
+  (`KeyError: 'entities'`). Such entries are now set up like devices added
+  in the UI, with the same entity and unique IDs, through the first HDL
+  Buspro gateway entry. If the same address is also added in the UI, the UI
+  definition is used and a warning is logged.
+- **`services.yaml` describes all services.** `activate_scene`,
+  `set_universal_switch` and `send_message` had no name, description or
+  field selectors in Home Assistant.
 - **Floor heating changes made less than 4 seconds apart are no longer
   lost.** A change first reads the current status and writes it back from
   the reply; that read was dropped as a repeat of a recent read, so the

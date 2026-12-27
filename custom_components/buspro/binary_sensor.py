@@ -34,7 +34,6 @@ from .const import (
     CONF_CHANNEL_NUMBER,
     CONF_DEVICE_TYPE,
     CONF_ENTITIES,
-    CONF_MANAGED_DEVICES,
     CONF_PROFILE,
     DATA_BUSPRO_CONFIG,
     DEVICE_TYPE_DRY_CONTACT,
@@ -51,6 +50,8 @@ from .helpers.entity import (
 from .managed import managed_device_info
 from .dimmer.binary_sensor import dimmer_connectivity_sensors
 from .logic_controller.binary_sensor import logic_controller_connectivity_sensors
+from .managed import runtime_managed_devices
+from .yaml_compat import is_device_centric
 from .yaml_compat.binary_sensor import PLATFORM_SCHEMA, async_setup_platform  # noqa: F401
 
 _LOGGER = logging.getLogger(__name__)
@@ -69,6 +70,8 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
 def _compound_binary_sensor_entities(hass, module):
     devices = []
     for device_config in hass.data[DATA_BUSPRO_CONFIG].get("configured_devices", []):
+        if is_device_centric(device_config):
+            continue  # set up through the managed-device path
         device_address = parse_device_address(device_config[CONF_ADDRESS])
         sensor = catalog_sensor(
             module, device_address, device_config, device_config.get(CONF_PROFILE)
@@ -100,7 +103,7 @@ def _compound_binary_sensor_entities(hass, module):
 def _managed_binary_sensor_entities(hass, module, config_entry):
     """Create binary entities for UI-managed Buspro devices."""
     entities = []
-    for device_config in config_entry.options.get(CONF_MANAGED_DEVICES, []):
+    for device_config in runtime_managed_devices(hass, config_entry):
         device_type = device_config[CONF_DEVICE_TYPE]
         address = parse_device_address(device_config["address"])
         info = managed_device_info(device_config)

@@ -51,7 +51,9 @@ from .schema import (
     parse_client_address,
     validate_client_address,
 )
+from .managed import runtime_managed_devices, yaml_device_owner
 from .yaml_compat import is_device_centric, normalize_dual_mode
+from .yaml_compat.devices import device_records as yaml_device_records
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -138,6 +140,16 @@ async def async_setup(hass: HomeAssistant, config: dict):
     runtime_data["has_device_centric"] = any(
         is_device_centric(d) for d in normalized_devices
     )
+    # Device-centric entries are set up like devices added in the UI.
+    runtime_data["yaml_managed_devices"] = yaml_device_records(
+        raw_devices, DEVICE_CATALOG, _LOGGER
+    )
+    if runtime_data["yaml_managed_devices"] and not hass.config_entries.async_entries(DOMAIN):
+        _LOGGER.warning(
+            "Device-centric YAML devices are set up through the HDL Buspro "
+            "gateway added in Settings > Devices & services; add the gateway "
+            "there to create their entities"
+        )
 
     # A config entry may own the gateway while YAML only describes devices.
     if CONF_HOST not in domain_config or CONF_PORT not in domain_config:
@@ -205,6 +217,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
         raise ConfigEntryNotReady("Cannot connect to Buspro gateway") from err
     module.register_services(force=True)
 
+    _log_yaml_device_conflicts(hass, config_entry)
     _set_device_addresses(hass, config_entry)
     _log_model_support_notes(hass, config_entry)
 
@@ -231,7 +244,7 @@ def _log_model_support_notes(hass: HomeAssistant, config_entry: ConfigEntry) -> 
         if address:
             model_addresses[model].add(address)
 
-    for device in config_entry.options.get(CONF_MANAGED_DEVICES, []):
+    for device in runtime_managed_devices(hass, config_entry):
         model = device.get(CONF_MODEL)
         address = device.get(CONF_ADDRESS)
         if not model:
@@ -241,6 +254,24 @@ def _log_model_support_notes(hass: HomeAssistant, config_entry: ConfigEntry) -> 
             model_addresses[model].add(address)
 
     emit_model_support_notes(_LOGGER, model_addresses, MODEL_NOTES)
+
+
+def _log_yaml_device_conflicts(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
+    """Warn about device-centric YAML devices also added in the UI."""
+    yaml_devices = hass.data.get(DATA_BUSPRO_CONFIG, {}).get("yaml_managed_devices", [])
+    if not yaml_devices or yaml_device_owner(hass) != config_entry.entry_id:
+        return
+    ui_addresses = {
+        device[CONF_ADDRESS]
+        for device in config_entry.options.get(CONF_MANAGED_DEVICES, [])
+    }
+    for device in yaml_devices:
+        if device[CONF_ADDRESS] in ui_addresses:
+            _LOGGER.warning(
+                "Buspro device %s is defined in YAML and in the UI; using the "
+                "UI definition. Remove it from one of them",
+                device[CONF_ADDRESS],
+            )
 
 
 def _set_device_addresses(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
