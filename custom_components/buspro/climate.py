@@ -213,13 +213,34 @@ class _BusproClimateBase(BusproDeviceEntity, ClimateEntity):
         if self._relay_sensor is not None:
             await self._relay_sensor.read_sensor_status()
 
+    # Home Assistant 2026.12 renamed the temperature properties to native_*
+    # (the old names stop working in 2027.11). Both are defined so older
+    # releases keep working; a class providing both makes current releases
+    # use the native ones without a deprecation warning. Keep the pairs in
+    # the same class: a subclass overriding only one name breaks that.
     @property
     def native_temperature_unit(self):
         return UnitOfTemperature.CELSIUS
 
     @property
+    def temperature_unit(self):
+        return self.native_temperature_unit
+
+    @property
     def native_current_temperature(self):
         return self._device.temperature
+
+    @property
+    def current_temperature(self):
+        return self.native_current_temperature
+
+    @property
+    def native_target_temperature(self):
+        return self._device.target_temperature
+
+    @property
+    def target_temperature(self):
+        return self.native_target_temperature
 
     @property
     def target_temperature_step(self):
@@ -290,10 +311,6 @@ class BusproACClimate(_BusproClimateBase):
     @property
     def hvac_modes(self):
         return [HVACMode.COOL, HVACMode.OFF]
-
-    @property
-    def native_target_temperature(self):
-        return self._device.target_temperature
 
     async def async_turn_off(self) -> None:
         await self.async_set_hvac_mode(HVACMode.OFF)
@@ -370,10 +387,6 @@ class BusproFloorHeatingClimate(_BusproClimateBase):
         if preset_modes:
             features |= ClimateEntityFeature.PRESET_MODE
         self._attr_supported_features = features
-
-    @property
-    def native_target_temperature(self):
-        return self._device.target_temperature
 
     @property
     def preset_mode(self) -> Optional[str]:

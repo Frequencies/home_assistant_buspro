@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Climate entities work again on Home Assistant before 2026.12.** 3.8.1
+  switched to the `native_*` temperature properties, which older releases
+  do not have, so climate entities failed to load there. Both the old and the
+  `native_*` names are now provided; 2026.12 and later use the native ones
+  without a deprecation warning.
+
 ### Changed
 
 - **Internal code reorganized; no behavioral changes.**
