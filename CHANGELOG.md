@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.0-beta.2] - 2026-12-27
+
+### Fixed
+
+- **Setup could fail with `_DeadlockError ... pybuspro.devices`** (and then
+  `KeyError: 'buspro'` in the light / climate platforms). Config-entry setup
+  and the platform modules imported the protocol library from different
+  threads in opposite order. The integration now imports it once when the
+  package loads. The 3.8.0-beta.1 platform modules made this much more
+  likely, but the hazard existed before.
+
 ## [3.8.0-beta.1] - 2026-12-27
 
 ### Added

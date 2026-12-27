@@ -10,6 +10,16 @@ import logging
 
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
+
+# Import the whole protocol library here, once, while nothing else can import
+# from this package. Home Assistant imports the platform modules in executor
+# threads; several of them import ``pybuspro.devices.*`` at module level while
+# config-entry setup imports ``pybuspro.buspro`` in another thread. The two
+# imports take the package locks in opposite order and deadlock
+# (``_DeadlockError ... pybuspro.devices``), failing the setup. A platform
+# module cannot start importing before this package has finished importing.
+from .pybuspro import buspro as _pybuspro  # noqa: F401
+from .pybuspro import devices as _pybuspro_devices  # noqa: F401
 from homeassistant.helpers import device_registry as dr
 from homeassistant.const import (
     CONF_ADDRESS,
