@@ -5,34 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.12.0-beta.4] - 2026-12-28
-
-### Fixed
-
-- **Floor heating channels showed 5 °C as the current temperature.** A
-  floor heating module broadcasts one temperature per sensor channel, and
-  every channel took the last broadcast whatever its channel number, so
-  another sensor of the module (5 °C) overwrote them. A channel now uses only
-  the broadcast with its own channel number.
-
-## [3.12.0-beta.3] - 2026-12-28
-
-### Fixed
-
-- **Floor heating channels could show no data until the next hourly poll.**
-  Each channel sent a single status read at startup; if the module did not
-  answer it, the entity stayed empty (the thermostat dial showed its lower
-  limit) until the 60-minute poll. The startup read is now repeated, up to
-  five times, until the module answers.
-
-## [3.12.0-beta.2] - 2026-12-27
-
-### Changed
-
-- The colour lights (RGB / RGBW) documentation and the `gateway` field of the
-  services are translated into all ten languages.
-
-## [3.12.0-beta.1] - 2026-12-27
+## [3.12.0] - 2026-12-28
 
 ### Added
 
@@ -44,9 +17,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   On an `SB-DN-DALI64` this covers fixtures with one DALI address per colour;
   DALI-2 DT8 colour on a single address is not supported.
 - Services accept `gateway` (config entry ID, title, host or `yaml`).
+- The colour lights (RGB / RGBW) documentation and the `gateway` field of the
+  services are translated into all ten languages.
 
 ### Fixed
 
+- **Floor heating channels showed 5 °C as the current temperature.** A
+  floor heating module broadcasts one temperature per sensor channel, and
+  every channel took the last broadcast whatever its channel number, so
+  another sensor of the module (5 °C) overwrote them. A channel now uses only
+  the broadcast with its own channel number.
+- **Floor heating channels could show no data until the next hourly poll.**
+  Each channel sent a single status read at startup; if the module did not
+  answer it, the entity stayed empty (the thermostat dial showed its lower
+  limit) until the 60-minute poll. The startup read is now repeated, up to
+  five times, until the module answers.
 - **Services go to the gateway you mean.** They were bound to the gateway set
   up last, so with two gateways every call went through that one. A call that
   could go to several gateways is now rejected and sends nothing.
