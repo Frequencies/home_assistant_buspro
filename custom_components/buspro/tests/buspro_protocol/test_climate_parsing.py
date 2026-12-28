@@ -451,3 +451,34 @@ class TestFloorHeatingBroadcastTemperature(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFloorHeatingInitialReadRetry(unittest.IsolatedAsyncioTestCase):
+    """A lost startup read is repeated until a status arrives."""
+
+    async def test_read_repeats_until_status_received(self):
+        import asyncio
+        from unittest.mock import AsyncMock
+        from custom_components.buspro.pybuspro.devices import climate as climate_module
+
+        buspro = MagicMock()
+        buspro.client_address = CLIENT_ADDRESS
+        device = FloorHeating(buspro, DEVICE_ADDRESS, channel_number=1)
+        device._pending_tasks.clear()
+        for task in list(device._pending_tasks):
+            task.cancel()
+        device.close()
+        device._status_received = False
+        calls = []
+
+        async def fake_read(dedup=True):
+            calls.append(dedup)
+            if len(calls) == 3:
+                device._status_received = True
+
+        device.read_status = fake_read
+        with patch.object(climate_module, "startup_read_delay", return_value=0), \
+                patch.object(climate_module, "_INITIAL_READ_RETRY_DELAYS", (0, 0, 0, 0, 0)):
+            device._call_read_current_status(run_from_init=True)
+            await asyncio.gather(*device._pending_tasks)
+        self.assertEqual(calls, [False, False, False])
