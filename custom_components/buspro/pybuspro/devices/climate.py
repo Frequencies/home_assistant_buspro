@@ -26,6 +26,9 @@ from ..helpers.generics import Generics
 # per-telegram hot path (was rebuilt as a list on every frame).
 _WORK_TYPE_VALUES = frozenset(w.value for w in WorkType)
 
+# Seconds to wait for a reply after each startup status read before repeating it.
+_INITIAL_READ_RETRY_DELAYS = (5, 10, 20, 30, 60)
+
 
 class ControlFloorHeatingStatus:
     def __init__(self):
@@ -192,6 +195,7 @@ class FloorHeating(Device):
         self._work_type = WorkType.Heating
         self._valve = None
         self._watering_time = None
+        self._status_received = False
 
         self._closed = False
         self.register_telegram_received_cb(self._telegram_received_cb)
@@ -224,6 +228,7 @@ class FloorHeating(Device):
             self._day_temperature = telegram.payload[5]
             self._night_temperature = telegram.payload[6]
             self._away_temperature = telegram.payload[7]
+            self._status_received = True
             self._call_device_updated()
 
         elif telegram.operate_code == OperateCode.ControlFloorHeatingStatusResponse:
@@ -267,6 +272,7 @@ class FloorHeating(Device):
             self._current_temperature = telegram.payload[9]
             if len(telegram.payload) > 10:
                 self._valve = telegram.payload[10]
+            self._status_received = True
             self._call_device_updated()
 
         elif telegram.operate_code == OperateCode.ReadFloorHeatingTemperatureNewResponse:
@@ -295,16 +301,16 @@ class FloorHeating(Device):
                 self._current_temperature = telegram.payload[1]
                 self._call_device_updated()
 
-    async def read_status(self):
+    async def read_status(self, dedup=True):
         if self._device_type == FloorHeatingDeviceType.Module:
             req = _ReadFloorHeatingModuleStatus(self._buspro)
             req.subnet_id, req.device_id = self._device_address
             req.channel_number = self._channel_number
-            await req.send()
+            await req.send(dedup=dedup)
         else:
             req = _ReadFloorHeatingStatus(self._buspro)
             req.subnet_id, req.device_id = self._device_address
-            await req.send()
+            await req.send(dedup=dedup)
 
     async def control_heating_status(self, floor_heating_status: ControlFloorHeatingStatus):
         """Read the current status, then write it back with the requested
@@ -464,9 +470,18 @@ class FloorHeating(Device):
 
     def _call_read_current_status(self, run_from_init=False):
         async def read_current_status():
-            if run_from_init:
-                await asyncio.sleep(startup_read_delay(self._device_address, base=5))
-            await self.read_status()
+            if not run_from_init:
+                await self.read_status()
+                return
+            await asyncio.sleep(startup_read_delay(self._device_address, base=5))
+            # The one startup read can be lost (a module answers many
+            # channels at once), which would leave the entity without data
+            # until the next hourly poll. Repeat until a status arrives.
+            for retry_delay in _INITIAL_READ_RETRY_DELAYS:
+                await self.read_status(dedup=False)
+                await asyncio.sleep(retry_delay)
+                if self._status_received:
+                    return
 
         self._spawn(read_current_status())
 
