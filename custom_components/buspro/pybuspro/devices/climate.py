@@ -298,6 +298,10 @@ class FloorHeating(Device):
 
         elif telegram.operate_code == OperateCode.BroadcastTemperatureResponse:
             if len(telegram.payload) >= 2:
+                # A module broadcasts one temperature per sensor channel
+                # ([channel, integer, float32]); only take this channel's.
+                if self._channel_number is not None and telegram.payload[0] != self._channel_number:
+                    return
                 self._current_temperature = telegram.payload[1]
                 self._call_device_updated()
 

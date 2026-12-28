@@ -448,6 +448,13 @@ class TestFloorHeatingBroadcastTemperature(unittest.TestCase):
         device._telegram_received_cb(_telegram(OperateCode.BroadcastTemperatureResponse, [0, 19]))
         self.assertEqual(device.temperature, 19)
 
+    def test_other_channel_broadcast_ignored(self):
+        """A module also broadcasts other sensors (captured: [13, 5, ...])."""
+        device = _make_floor_heating(channel_number=1)
+        device._telegram_received_cb(_telegram(OperateCode.BroadcastTemperatureResponse, [1, 23, 0, 0, 184, 65]))
+        device._telegram_received_cb(_telegram(OperateCode.BroadcastTemperatureResponse, [13, 5, 154, 153, 153, 64]))
+        self.assertEqual(device.temperature, 23)
+
 
 if __name__ == "__main__":
     unittest.main()
