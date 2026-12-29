@@ -8,6 +8,7 @@ platforms set it up through the same code as a device added in the UI.
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 
@@ -17,9 +18,11 @@ from ..const import (
     CONF_CHANNEL_NUMBER,
     CONF_CHANNELS,
     CONF_COLOR_GROUPS,
+    CONF_DEVICE_GROUP,
     CONF_DEVICE_TYPE,
     CONF_MODEL,
     CONF_OBJECT_ID,
+    CONF_SUGGESTED_AREA,
     CONF_UNIQUE_ID,
     DEVICE_TYPE_DIMMER,
     DOMAIN,
@@ -52,13 +55,45 @@ def _channel_key(number, keys):
     return None
 
 
-def device_record(device, device_catalog, logger=_LOGGER):
+def _group_channel_keys(
+    yaml_channels: list[dict] | None,
+    full_keys: list,
+    group: str,
+    label: str,
+    logger: logging.Logger,
+) -> list | None:
+    """Restrict a ``device_group`` entry to only the channels it lists.
+
+    Without this, a device-centric entry otherwise defaults to the model's
+    full channel set, which would duplicate another group's channels (and
+    their unique IDs) on this virtual device too. Returns ``None`` (with a
+    warning) when the entry lists no channel the model actually has.
+    """
+    matched = []
+    for channel in yaml_channels or ():
+        key = _channel_key(channel.get(CONF_CHANNEL_NUMBER), full_keys)
+        if key is not None and key not in matched:
+            matched.append(key)
+    if not matched:
+        logger.warning(
+            "%s: device_group %r needs its own channels listed; skipped",
+            label, group,
+        )
+        return None
+    return matched
+
+
+def device_record(
+    device: dict[str, Any], device_catalog: dict[str, Any], logger: logging.Logger = _LOGGER
+) -> dict[str, Any] | None:
     """Return the managed-device record for one device-centric YAML entry,
     or None (with a warning) when it cannot be set up."""
     address = _validate_address(device.get(CONF_ADDRESS, ""))
     name = device.get(CONF_NAME)
     model = device.get(CONF_MODEL)
     device_type = device.get(CONF_DEVICE_TYPE)
+    group = device.get(CONF_DEVICE_GROUP)
+    suggested_area = device.get(CONF_SUGGESTED_AREA)
     label = f"YAML device {device.get(CONF_ADDRESS)!r}"
     if address is None:
         logger.warning("%s: address must be subnet.device; skipped", label)
@@ -92,6 +127,14 @@ def device_record(device, device_catalog, logger=_LOGGER):
             return None
     else:
         keys = list(range(1, int(spec["channels"]) + 1))
+
+    if group is not None:
+        # A virtual device owns only the channels it lists; the rest belong
+        # to sibling groups of the same physical address (device_records()
+        # rejects any that overlap).
+        keys = _group_channel_keys(yaml_channels, keys, group, label, logger)
+        if keys is None:
+            return None
 
     names, existing, disabled = {}, {}, set()
     if yaml_channels is None:
@@ -136,6 +179,10 @@ def device_record(device, device_catalog, logger=_LOGGER):
     groups = _color_groups(device, device_type, address, name, keys, label, logger)
     if groups:
         record[CONF_COLOR_GROUPS] = groups
+    if group is not None:
+        record[CONF_DEVICE_GROUP] = group
+    if suggested_area:
+        record[CONF_SUGGESTED_AREA] = suggested_area
     return record
 
 
@@ -163,18 +210,44 @@ def _color_groups(device, device_type, address, name, keys, label, logger):
     return build_color_groups(DOMAIN, address, name, channel_lists, existing)
 
 
-def device_records(devices, device_catalog, logger=_LOGGER):
+def device_records(
+    devices: list[dict[str, Any]],
+    device_catalog: dict[str, Any],
+    logger: logging.Logger = _LOGGER,
+) -> list[dict[str, Any]]:
     """Managed-device records for the device-centric entries of ``devices``.
 
-    A later entry for the same address replaces an earlier one.
+    A later entry for the same address and ``device_group`` replaces an
+    earlier one. Distinct groups at the same address become separate
+    records (separate HA devices) as long as their channels don't overlap;
+    an entry whose channels collide with another group already claiming
+    them at that address is skipped.
     """
     from .dual_mode import is_device_centric
 
-    records = {}
+    records: dict[tuple[str, str | None], dict[str, Any]] = {}
+    claimed_channels: dict[str, dict[Any, str | None]] = {}
     for device in devices:
         if not is_device_centric(device):
             continue
         record = device_record(device, device_catalog, logger)
-        if record is not None:
-            records[record[CONF_ADDRESS]] = record
+        if record is None:
+            continue
+        address = record[CONF_ADDRESS]
+        group = record.get(CONF_DEVICE_GROUP)
+        owners = claimed_channels.setdefault(address, {})
+        channel_numbers = [c[CONF_CHANNEL_NUMBER] for c in record[CONF_CHANNELS]]
+        conflicts = {
+            number for number in channel_numbers
+            if number in owners and owners[number] != group
+        }
+        if conflicts:
+            logger.warning(
+                "YAML device %r: channel(s) %s already belong to another "
+                "device_group at this address; skipped",
+                device.get(CONF_ADDRESS), sorted(conflicts, key=str),
+            )
+            continue
+        owners.update({number: group for number in channel_numbers})
+        records[(address, group)] = record
     return list(records.values())
