@@ -29,6 +29,13 @@ CONF_CHANNEL_ENABLED = "enabled"
 CONF_CHANNEL_LOAD_TYPE = "load_type"
 # Dimmer channels driven together as one RGB / RGBW light.
 CONF_COLOR_GROUPS = "color_groups"
+# Splits one physical address's channels across several HA devices/areas; a
+# device-centric YAML entry omitting this belongs to the default device (the
+# whole address), keeping pre-existing Device Registry identity unchanged.
+CONF_DEVICE_GROUP = "device_group"
+DEFAULT_DEVICE_GROUP = None
+# HA's suggested starting Area for a device-centric YAML device/group.
+CONF_SUGGESTED_AREA = "suggested_area"
 
 DEFAULT_MANUFACTURER = "HDL"
 DEFAULT_SENSOR_MODEL = "Buspro device"
