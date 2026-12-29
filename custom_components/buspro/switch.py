@@ -285,7 +285,11 @@ class BusproSwitch(BusproDeviceEntity, SwitchEntity):
         }
         self._channel_enabled = channel_enabled
         self._attr_entity_registry_enabled_default = channel_enabled
+        self._polling_interval = self._reconcile_interval(module)
         self.entity_id = generate_entity_id("switch.{}", object_id, None, hass)
+
+    async def async_update(self, *args):
+        await self._device.read_status()
 
     @property
     def is_on(self):

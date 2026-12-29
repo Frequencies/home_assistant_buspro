@@ -3,7 +3,6 @@ This component provides cover support for Buspro.
 """
 
 import logging
-from datetime import timedelta
 
 from homeassistant.components.cover import (
     CoverEntity,
@@ -98,7 +97,7 @@ class BusproCover(BusproDeviceEntity, CoverEntity):
         self._attr_device_info = device_info or device_info_for_address(
             hass, device.device_address
         )
-        self._polling_interval = timedelta(minutes=60)
+        self._polling_interval = self._reconcile_interval(module)
         self._attr_supported_features = (
             CoverEntityFeature.OPEN
             | CoverEntityFeature.CLOSE

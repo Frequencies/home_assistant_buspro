@@ -7,7 +7,6 @@ https://home-assistant.io/components/...
 
 import logging
 import time
-from datetime import timedelta
 
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
@@ -151,7 +150,7 @@ class BusproLight(BusproDeviceEntity, RestoreEntity, LightEntity):
         self._attr_color_mode = ColorMode.BRIGHTNESS
         self._attr_supported_color_modes = {ColorMode.BRIGHTNESS}
         self._attr_supported_features = LightEntityFeature.TRANSITION
-        self._polling_interval = timedelta(minutes=60)
+        self._polling_interval = self._reconcile_interval(module)
         self.entity_id = generate_entity_id("light.{}", object_id, None, hass)
 
     async def async_update(self, *args):
@@ -274,7 +273,7 @@ class BusproColorLight(BusproDeviceEntity, RestoreEntity, LightEntity):
         # Colour and brightness to use when turned on without them.
         self._last_color = (255,) * len(device.channels)
         self._last_brightness = 255
-        self._polling_interval = timedelta(minutes=60)
+        self._polling_interval = self._reconcile_interval(module)
         self.entity_id = generate_entity_id("light.{}", object_id, None, hass)
 
     async def async_update(self, *args):

@@ -125,6 +125,14 @@ class RelayChannel(Device):
         self._brightness = 0
         await self._module.async_set_channel(self._channel, 0)
 
+    async def read_status(self):
+        """Refresh this channel's state via the shared module-level read.
+
+        The same call the module makes on its own startup read and on a
+        scene-triggered refresh (``RelayModule.async_refresh``).
+        """
+        await self._module.async_refresh()
+
     def close(self):
         if self._closed:
             return
