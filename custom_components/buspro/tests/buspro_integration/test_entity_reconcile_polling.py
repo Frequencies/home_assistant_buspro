@@ -54,8 +54,9 @@ class _FakeEvent:
 
 
 class _FakeDevice:
-    def __init__(self, address=(1, 2)):
+    def __init__(self, address=(1, 2), channel=None):
         self._address = address
+        self._channel = channel
         self.update_cbs = []
         self.closed = False
         self.read_status_calls = 0
@@ -72,6 +73,14 @@ class _FakeDevice:
     @property
     def device_address(self):
         return self._address
+
+    @property
+    def device_identifier(self):
+        # Mirrors the real device classes: a physical address shared by
+        # several channels, disambiguated by appending the channel number.
+        if self._channel is None:
+            return str(self._address)
+        return f"{self._address}-{self._channel}"
 
     def close(self):
         self.closed = True
@@ -179,6 +188,28 @@ class PeriodicPollTest(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(delays, "no stagger delays were recorded")
             for delay in delays:
                 self.assertLess(delay, 60)
+
+    async def test_sibling_channels_on_one_address_do_not_collide(self):
+        """Channels on the same multi-channel module (e.g. a 6-way dimmer)
+        share a ``device_address`` but must not share a stagger, or every
+        channel's recurring timer fires in lockstep forever, not just once
+        at startup.
+        """
+        module = type("Module", (), {})()
+        module.state_reconcile_interval = timedelta(seconds=60)
+
+        fake_event = _FakeEvent()
+        with patch.dict(sys.modules, {"homeassistant.helpers.event": fake_event}):
+            for channel in range(1, 7):
+                device = _FakeDevice(address=(100, 101), channel=channel)
+                entity = _FakeEntity(hass="hass", device=device, module=module)
+                entity._schedule_polling()
+
+            delays = [delay for _hass, delay, _cb in fake_event.call_later_calls]
+            self.assertEqual(len(delays), 6)
+            self.assertGreater(
+                len(set(delays)), 1, "all sibling channels staggered identically"
+            )
 
     async def test_added_to_hass_skips_polling_when_interval_is_none(self):
         """An entity that never opts in to ``_polling_interval`` (e.g.

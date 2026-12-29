@@ -18,7 +18,7 @@ class BusproDeviceEntity:
     ``self._module``, ``self._configured_unique_id``, ``self._channel_enabled``
     and ``self._polling_interval``. A ``_polling_interval`` timedelta enables
     a periodic ``async_update`` (which the subclass must then define) that
-    starts after a per-address stagger so a restart does not read every
+    starts after a per-entity stagger so a restart does not read every
     device at once. Use ``self._reconcile_interval(module)`` to source that
     timedelta from the user-configurable gateway option instead of a literal.
     """
@@ -77,9 +77,12 @@ class BusproDeviceEntity:
         # Spreads the first read after a restart across the entities
         # instead of all at once - bounded by the configured interval
         # itself, so that interval stays a real upper bound on staleness
-        # rather than being dominated by an unrelated stagger window.
+        # rather than being dominated by an unrelated stagger window. Keyed
+        # by the entity's own identifier (not the shared physical address),
+        # so sibling channels on one multi-channel module poll at different
+        # moments instead of colliding every cycle.
         interval_seconds = max(1, int(self._polling_interval.total_seconds()))
-        stagger = hash(str(self._device.device_address)) % interval_seconds
+        stagger = hash(str(self._device.device_identifier)) % interval_seconds
 
         @callback
         def _start_polling(_now):
