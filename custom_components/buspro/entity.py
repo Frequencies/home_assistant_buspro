@@ -74,7 +74,12 @@ class BusproDeviceEntity:
     def _schedule_polling(self):
         from homeassistant.helpers import event
 
-        stagger = hash(str(self._device.device_address)) % 300
+        # Spreads the first read after a restart across the entities
+        # instead of all at once - bounded by the configured interval
+        # itself, so that interval stays a real upper bound on staleness
+        # rather than being dominated by an unrelated stagger window.
+        interval_seconds = max(1, int(self._polling_interval.total_seconds()))
+        stagger = hash(str(self._device.device_address)) % interval_seconds
 
         @callback
         def _start_polling(_now):

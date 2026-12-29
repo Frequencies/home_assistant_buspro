@@ -676,14 +676,15 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
         return sorted(
             (
                 device
-                for device in registry.devices.values()
+                for device in registry.devices
                 if self._device_address(device) is not None
-                and (
-                    self._config_entry.entry_id in (device.config_entries or ())
-                    or any(
-                        len(identifier) >= 1 and identifier[0] == DOMAIN
-                        for identifier in device.identifiers
-                    )
+                # Any buspro-domain identifier already implies this entry's
+                # ownership check would have passed too (every device this
+                # integration creates carries one); dropped the redundant
+                # (and deprecated) `config_entries` membership check.
+                and any(
+                    len(identifier) >= 1 and identifier[0] == DOMAIN
+                    for identifier in device.identifiers
                 )
             ),
             key=lambda device: tuple(

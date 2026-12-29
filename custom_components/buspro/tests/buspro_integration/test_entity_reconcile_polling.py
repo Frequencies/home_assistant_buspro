@@ -158,6 +158,28 @@ class PeriodicPollTest(unittest.IsolatedAsyncioTestCase):
             await action(None)
             self.assertEqual(device.read_status_calls, 2)
 
+    async def test_stagger_never_exceeds_the_configured_interval(self):
+        """A short user-configured interval (e.g. 60s) must not be
+        dominated by an unrelated, larger stagger window - the interval is
+        the upper bound a user configured it to be, full stop.
+        """
+        module = type("Module", (), {})()
+        module.state_reconcile_interval = timedelta(seconds=60)
+
+        fake_event = _FakeEvent()
+        with patch.dict(sys.modules, {"homeassistant.helpers.event": fake_event}):
+            # Several addresses: the hash-based stagger must stay bounded
+            # for every one of them, not just by luck for a particular hash.
+            for address in [(1, 2), (1, 3), (100, 119), (100, 225), (5, 50)]:
+                device = _FakeDevice(address=address)
+                entity = _FakeEntity(hass="hass", device=device, module=module)
+                entity._schedule_polling()
+
+            delays = [delay for _hass, delay, _cb in fake_event.call_later_calls]
+            self.assertTrue(delays, "no stagger delays were recorded")
+            for delay in delays:
+                self.assertLess(delay, 60)
+
     async def test_added_to_hass_skips_polling_when_interval_is_none(self):
         """An entity that never opts in to ``_polling_interval`` (e.g.
         binary_sensor/sensor) stays push-only, through the real
