@@ -18,7 +18,9 @@ from custom_components.buspro.const import (
     CONF_SEND_PORT,
     CONF_RECEIVE_PORT,
     CONF_CLIENT_ADDRESS,
+    CONF_STATE_RECONCILE_INTERVAL,
     DEFAULT_CLIENT_ADDRESS,
+    DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS,
     DEVICE_TYPE_MIXED_OUTPUT,
 )
 
@@ -209,6 +211,67 @@ class ConfigFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entry.data[CONF_HOST], '2.2.2.2')
         self.assertEqual(entry.data[CONF_PORT], 6001)
         self.assertNotIn(CONF_HOST, result['data'])
+
+    async def test_options_flow_gateway_form_offers_reconcile_field(self):
+        """The reconcile interval is editable from the UI, not just a const."""
+        entry = _FakeEntry(
+            data={CONF_HOST: '1.1.1.1', CONF_PORT: 6000},
+            options={CONF_STATE_RECONCILE_INTERVAL: 120},
+        )
+        flow = cf.BusproOptionsFlow(entry)
+        flow.hass = _FakeHass()
+
+        original_schema = cf.vol.Schema
+        cf.vol.Schema = lambda value, *args, **kwargs: value
+        try:
+            result = await flow.async_step_gateway(None)
+        finally:
+            cf.vol.Schema = original_schema
+
+        self.assertEqual(result['type'], 'form')
+        self.assertIn(CONF_STATE_RECONCILE_INTERVAL, result['data_schema'])
+
+    async def test_options_flow_gateway_saves_reconcile_interval(self):
+        async def ok_validate(hass, data, probe_socket=True):
+            return None
+
+        self._set_validate(ok_validate)
+        entry = _FakeEntry(
+            data={CONF_HOST: '1.1.1.1', CONF_PORT: 6000},
+            options={CONF_MANAGED_DEVICES: []},
+        )
+        flow = cf.BusproOptionsFlow(entry)
+        flow.hass = _FakeHass()
+
+        result = await flow.async_step_gateway({
+            **_VALID_INPUT,
+            CONF_HOST: '2.2.2.2',
+            CONF_STATE_RECONCILE_INTERVAL: 120,
+        })
+
+        self.assertEqual(result['type'], 'create_entry')
+        self.assertEqual(entry.options[CONF_STATE_RECONCILE_INTERVAL], 120)
+        # Unrelated options (managed devices) are preserved.
+        self.assertEqual(entry.options[CONF_MANAGED_DEVICES], [])
+
+    async def test_options_flow_gateway_defaults_reconcile_interval(self):
+        """Omitting the field (an older client, or a first-ever save) keeps
+        the documented default rather than erroring or storing nothing."""
+        async def ok_validate(hass, data, probe_socket=True):
+            return None
+
+        self._set_validate(ok_validate)
+        entry = _FakeEntry(data={CONF_HOST: '1.1.1.1', CONF_PORT: 6000})
+        flow = cf.BusproOptionsFlow(entry)
+        flow.hass = _FakeHass()
+
+        result = await flow.async_step_gateway({**_VALID_INPUT, CONF_HOST: '2.2.2.2'})
+
+        self.assertEqual(result['type'], 'create_entry')
+        self.assertEqual(
+            entry.options[CONF_STATE_RECONCILE_INTERVAL],
+            DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS,
+        )
 
     async def test_reconfigure_updates_and_reloads(self):
         async def ok_validate(hass, data, probe_socket=True):

@@ -99,5 +99,48 @@ class RelayCoordinatorTest(unittest.IsolatedAsyncioTestCase):
         channel.close()
 
 
+class RelayChannelReadStatusTest(unittest.IsolatedAsyncioTestCase):
+    """The periodic safety-net poll reuses the module's own refresh."""
+
+    async def test_read_status_sends_a_module_level_read(self):
+        bus = _Bus(asyncio.get_running_loop())
+        module = RelayModule(bus, (240, 4), initial_refresh_delay=60)
+        channel = module.channel(1, "One")
+        bus.network_interface.telegrams.clear()
+
+        await channel.read_status()
+
+        self.assertEqual(len(bus.network_interface.telegrams), 1)
+        self.assertEqual(
+            bus.network_interface.telegrams[0].operate_code,
+            OperateCode.ReadStatusOfChannels,
+        )
+        channel.close()
+
+    async def test_read_status_and_scene_refresh_share_one_mechanism(self):
+        """The new periodic poll must not duplicate the existing
+        scene-triggered refresh; both go through RelayModule.async_refresh."""
+        bus = _Bus(asyncio.get_running_loop())
+        module = RelayModule(bus, (240, 5), initial_refresh_delay=60)
+        channel = module.channel(1, "One")
+        bus.network_interface.telegrams.clear()
+
+        await channel.read_status()
+        periodic_telegram = bus.network_interface.telegrams[-1]
+
+        scene_response = Telegram()
+        scene_response.operate_code = OperateCode.SceneControlResponse
+        scene_response.payload = []
+        module._telegram_received_cb(scene_response)
+        await asyncio.sleep(0)
+
+        scene_telegram = bus.network_interface.telegrams[-1]
+        self.assertEqual(periodic_telegram.operate_code, scene_telegram.operate_code)
+        self.assertEqual(
+            periodic_telegram.target_address, scene_telegram.target_address
+        )
+        channel.close()
+
+
 if __name__ == "__main__":
     unittest.main()
