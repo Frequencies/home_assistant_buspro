@@ -1,8 +1,7 @@
 """Buspro climate platform."""
 
 import logging
-from typing import Optional, List
-from datetime import timedelta
+from typing import Dict, Optional, List
 
 from homeassistant.components.climate import (
     ClimateEntity,
@@ -48,6 +47,7 @@ from .pybuspro.devices.climate import ControlFloorHeatingStatus, ControlPanelAC
 from .pybuspro.helpers.enums import (
     OnOffStatus,
     FloorHeatingDeviceType,
+    PanelACMode,
     WorkType,
 )
 from .managed import runtime_managed_devices
@@ -183,7 +183,7 @@ class _BusproClimateBase(BusproDeviceEntity, ClimateEntity):
         self._configured_min_temp = min_temp
         self._configured_max_temp = max_temp
         self._configured_precision = precision
-        self._polling_interval = timedelta(minutes=60)
+        self._polling_interval = self._reconcile_interval(module)
         self.entity_id = generate_entity_id("climate.{}", object_id, None, hass)
 
     @callback
@@ -265,6 +265,28 @@ class _BusproClimateBase(BusproDeviceEntity, ClimateEntity):
         return super().precision
 
 
+# AC mode byte (PanelACMode) <-> Home Assistant HVACMode, in both
+# directions. Keyed by the raw wire value so it maps directly onto
+# ``Climate.mode`` without an extra decode step.
+_AC_MODE_TO_HVAC_MODE: Dict[int, HVACMode] = {
+    PanelACMode.COOL.value: HVACMode.COOL,
+    PanelACMode.HEAT.value: HVACMode.HEAT,
+    PanelACMode.FAN_ONLY.value: HVACMode.FAN_ONLY,
+    PanelACMode.AUTO.value: HVACMode.AUTO,
+    PanelACMode.DRY.value: HVACMode.DRY,
+}
+_HVAC_MODE_TO_AC_MODE: Dict[HVACMode, int] = {
+    ha_mode: ac_mode for ac_mode, ha_mode in _AC_MODE_TO_HVAC_MODE.items()
+}
+_HVAC_MODE_TO_ACTION: Dict[HVACMode, HVACAction] = {
+    HVACMode.COOL: HVACAction.COOLING,
+    HVACMode.HEAT: HVACAction.HEATING,
+    HVACMode.FAN_ONLY: HVACAction.FAN,
+    HVACMode.AUTO: HVACAction.IDLE,
+    HVACMode.DRY: HVACAction.DRYING,
+}
+
+
 class BusproACClimate(_BusproClimateBase):
     def __init__(
         self,
@@ -299,18 +321,22 @@ class BusproACClimate(_BusproClimateBase):
         )
 
     @property
-    def hvac_action(self):
-        if self._device.is_on:
-            return HVACAction.COOLING if (self._relay_sensor_is_on is None or self._relay_sensor_is_on) else HVACAction.IDLE
-        return HVACAction.OFF
+    def hvac_action(self) -> HVACAction:
+        if not self._device.is_on:
+            return HVACAction.OFF
+        if self._relay_sensor_is_on is False:
+            return HVACAction.IDLE
+        return _HVAC_MODE_TO_ACTION.get(self.hvac_mode, HVACAction.IDLE)
 
     @property
-    def hvac_mode(self):
-        return HVACMode.COOL if self._device.is_on else HVACMode.OFF
+    def hvac_mode(self) -> HVACMode:
+        if not self._device.is_on:
+            return HVACMode.OFF
+        return _AC_MODE_TO_HVAC_MODE.get(self._device.mode, HVACMode.COOL)
 
     @property
-    def hvac_modes(self):
-        return [HVACMode.COOL, HVACMode.OFF]
+    def hvac_modes(self) -> List[HVACMode]:
+        return [HVACMode.OFF, *_AC_MODE_TO_HVAC_MODE.values()]
 
     async def async_turn_off(self) -> None:
         await self.async_set_hvac_mode(HVACMode.OFF)
@@ -319,16 +345,25 @@ class BusproACClimate(_BusproClimateBase):
         await self.async_set_hvac_mode(HVACMode.COOL)
 
     async def async_set_hvac_mode(self, hvac_mode: str) -> None:
-        control = ControlPanelAC()
         if hvac_mode == HVACMode.OFF:
+            control = ControlPanelAC()
             control.status = OnOffStatus.OFF.value
-        elif hvac_mode == HVACMode.COOL:
-            control.status = OnOffStatus.ON.value
-        else:
+            await self._async_send(self._device.control_ac_status(control))
+            self.async_write_ha_state()
+            return
+
+        ac_mode = _HVAC_MODE_TO_AC_MODE.get(hvac_mode)
+        if ac_mode is None:
             _LOGGER.error("Unsupported AC hvac mode: %s", hvac_mode)
             return
 
-        await self._async_send(self._device.control_ac_status(control))
+        status_control = ControlPanelAC()
+        status_control.status = OnOffStatus.ON.value
+        await self._async_send(self._device.control_ac_status(status_control))
+
+        mode_control = ControlPanelAC()
+        mode_control.mode = ac_mode
+        await self._async_send(self._device.control_ac_mode(mode_control))
         self.async_write_ha_state()
 
     async def async_set_temperature(self, **kwargs):

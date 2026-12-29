@@ -28,6 +28,12 @@ def ensure_homeassistant_stubs():
     ha_const.CONF_TYPE = 'type'
     ha_const.CONF_UNIT_OF_MEASUREMENT = 'unit_of_measurement'
     ha_const.EVENT_HOMEASSISTANT_STOP = 'homeassistant_stop'
+    ha_const.ATTR_TEMPERATURE = 'temperature'
+
+    class _UnitOfTemperature:  # pragma: no cover - stub
+        CELSIUS = '°C'
+        FAHRENHEIT = '°F'
+    ha_const.UnitOfTemperature = _UnitOfTemperature
 
     class _Platform:  # pragma: no cover - stub
         LIGHT = 'light'
