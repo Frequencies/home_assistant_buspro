@@ -15,6 +15,7 @@ from custom_components.buspro.helpers.entity import (  # noqa: E402
     attach_entity_to_physical_device,
     physical_address_of,
     registry_device_definitions,
+    registry_device_metadata,
 )
 
 
@@ -194,6 +195,50 @@ class AttachEntityToPhysicalDeviceTest(unittest.TestCase):
             attach_entity_to_physical_device(None, entity, "1.10")
 
         self.assertEqual(updates, [("light.legacy", "device-0")])
+
+
+class RegistryDeviceMetadataTest(unittest.TestCase):
+    """registry_device_metadata() used to call the deprecated
+    device_registry.async_get_device - migrated to async_get_devices.
+    """
+
+    def test_returns_the_matching_device_name_and_model(self):
+        device = _FakeDevice("1.10", name="Hallway dimmer", model="SB-DN-1527")
+        device.name_by_user = "Hallway"
+
+        def async_get_devices(*, identifiers=None, connections=None, config_entry_id=None):
+            return [device] if identifiers and (DOMAIN, "1.10") in identifiers else []
+
+        fake_registry = type(
+            "R", (), {"async_get_devices": staticmethod(async_get_devices)}
+        )()
+
+        with patch(
+            "custom_components.buspro.helpers.entity.dr.async_get",
+            return_value=fake_registry,
+        ):
+            metadata = registry_device_metadata(None, (1, 10))
+
+        self.assertEqual(
+            metadata,
+            {"address": "1.10", "name": "Hallway", "model": "SB-DN-1527"},
+        )
+
+    def test_falls_back_to_a_generic_name_with_no_registered_device(self):
+        fake_registry = type(
+            "R", (), {"async_get_devices": staticmethod(lambda **k: [])}
+        )()
+
+        with patch(
+            "custom_components.buspro.helpers.entity.dr.async_get",
+            return_value=fake_registry,
+        ):
+            metadata = registry_device_metadata(None, (1, 10))
+
+        self.assertEqual(
+            metadata,
+            {"address": "1.10", "name": "HDL Buspro 1.10", "model": "Buspro device"},
+        )
 
 
 if __name__ == "__main__":

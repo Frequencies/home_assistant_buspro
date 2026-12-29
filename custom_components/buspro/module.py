@@ -268,10 +268,18 @@ class BusproModule:
 
     # noinspection PyUnusedLocal
     async def stop(self, event):
-        """Stop Buspro object. Disconnect from tunneling device."""
-        if self._stop_listener is not None:
+        """Stop Buspro object. Disconnect from tunneling device.
+
+        Reached two ways: called directly with ``event=None`` (entry
+        unload/reload) or as the ``EVENT_HOMEASSISTANT_STOP`` listener
+        itself. The event bus already removes a one-time listener from
+        its own list before invoking it, so unsubscribing again here on
+        that path would remove it a second time; only the direct call
+        still needs to.
+        """
+        if event is None and self._stop_listener is not None:
             self._stop_listener()
-            self._stop_listener = None
+        self._stop_listener = None
         # A single failing close() must not leave the remaining devices attached
         # or, worse, skip the gateway shutdown and leak the UDP socket.
         try:

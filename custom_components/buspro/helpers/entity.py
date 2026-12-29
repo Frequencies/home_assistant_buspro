@@ -104,9 +104,10 @@ def device_info_for_address(hass, address, name=None, model=None):
 def registry_device_metadata(hass, address):
     """Return user-visible metadata for a registered physical address."""
     key = address_key(address)
-    device = dr.async_get(hass).async_get_device(
-        identifiers={(DOMAIN, key)}, connections=set()
+    matches = dr.async_get(hass).async_get_devices(
+        identifiers={(DOMAIN, key)}, config_entry_id=None
     )
+    device = matches[0] if matches else None
     if device is None:
         return {
             "address": key,
