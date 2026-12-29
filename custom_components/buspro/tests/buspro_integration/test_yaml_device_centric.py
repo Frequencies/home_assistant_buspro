@@ -11,7 +11,10 @@ ensure_homeassistant_stubs()
 
 from custom_components.buspro.catalog import DEVICE_CATALOG  # noqa: E402
 from custom_components.buspro.const import DATA_BUSPRO_CONFIG  # noqa: E402
-from custom_components.buspro.managed import runtime_managed_devices  # noqa: E402
+from custom_components.buspro.managed import (  # noqa: E402
+    managed_device_info,
+    runtime_managed_devices,
+)
 from custom_components.buspro.yaml_compat import is_device_centric  # noqa: E402
 from custom_components.buspro.yaml_compat.devices import (  # noqa: E402
     device_record,
@@ -139,6 +142,89 @@ class DeviceRecordTest(unittest.TestCase):
         self.assertTrue(is_device_centric({"device_type": "relay"}))
         self.assertFalse(is_device_centric({"entities": []}))
 
+    def test_device_group_splits_one_address_with_no_cross_contamination(self):
+        records = device_records(
+            [
+                {"address": "1.10", "name": "Bedroom A", "model": "HDL-MR0410.431",
+                 "device_type": "relay", "device_group": "bedroom_a",
+                 "channels": [{"number": 1, "name": "A Light"},
+                              {"number": 2, "name": "A Fan"}]},
+                {"address": "1.10", "name": "Bedroom B", "model": "HDL-MR0410.431",
+                 "device_type": "relay", "device_group": "bedroom_b",
+                 "channels": [{"number": 3, "name": "B Light"},
+                              {"number": 4, "name": "B Fan"}]},
+            ],
+            DEVICE_CATALOG,
+            LOGGER,
+        )
+        self.assertEqual(len(records), 2)
+        by_group = {record["device_group"]: record for record in records}
+        self.assertEqual(sorted(by_group), ["bedroom_a", "bedroom_b"])
+
+        a_channels = _channels(by_group["bedroom_a"])
+        self.assertEqual(sorted(a_channels), [1, 2])
+        self.assertTrue(all(c["enabled"] for c in a_channels.values()))
+
+        b_channels = _channels(by_group["bedroom_b"])
+        self.assertEqual(sorted(b_channels), [3, 4])
+        self.assertTrue(all(c["enabled"] for c in b_channels.values()))
+
+        # Each group only carries its own address bookkeeping/channels, no
+        # placeholder entries leak in from the sibling group.
+        self.assertEqual(by_group["bedroom_a"]["address"], "1.10")
+        self.assertEqual(by_group["bedroom_b"]["address"], "1.10")
+
+    def test_device_group_overlapping_channels_rejected(self):
+        with self.assertLogs(LOGGER, "WARNING"):
+            records = device_records(
+                [
+                    {"address": "1.11", "name": "A", "model": "HDL-MR0410.431",
+                     "device_type": "relay", "device_group": "a",
+                     "channels": [{"number": 1, "name": "A1"},
+                                  {"number": 3, "name": "A3"}]},
+                    {"address": "1.11", "name": "B", "model": "HDL-MR0410.431",
+                     "device_type": "relay", "device_group": "b",
+                     "channels": [{"number": 3, "name": "B3"},
+                                  {"number": 4, "name": "B4"}]},
+                ],
+                DEVICE_CATALOG,
+                LOGGER,
+            )
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["device_group"], "a")
+        self.assertEqual(sorted(_channels(records[0])), [1, 3])
+
+    def test_device_group_requires_explicit_channels(self):
+        with self.assertLogs(LOGGER, "WARNING"):
+            record = device_record(
+                {"address": "1.12", "name": "A", "model": "HDL-MR0410.431",
+                 "device_type": "relay", "device_group": "a"},
+                DEVICE_CATALOG,
+                LOGGER,
+            )
+        self.assertIsNone(record)
+
+    def test_no_device_group_keeps_default_identity_fields(self):
+        record = device_record(
+            {"address": "1.13", "name": "Plain", "model": "HDL-MR0410.431",
+             "device_type": "relay", "channels": [{"number": 1, "name": "A"}]},
+            DEVICE_CATALOG,
+            LOGGER,
+        )
+        self.assertNotIn("device_group", record)
+        self.assertEqual(record["channel_count"], 4)
+
+    def test_device_group_can_have_its_own_suggested_area(self):
+        record = device_record(
+            {"address": "1.14", "name": "Bedroom A", "model": "HDL-MR0410.431",
+             "device_type": "relay", "device_group": "bedroom_a",
+             "suggested_area": "Bedroom A",
+             "channels": [{"number": 1, "name": "A Light"}]},
+            DEVICE_CATALOG,
+            LOGGER,
+        )
+        self.assertEqual(record["suggested_area"], "Bedroom A")
+
 
 class RuntimeManagedDevicesTest(unittest.TestCase):
     def _hass(self, entry_ids, yaml_devices, disabled=(), ignored=()):
@@ -178,6 +264,40 @@ class RuntimeManagedDevicesTest(unittest.TestCase):
     def test_hass_without_data_dict(self):
         entry = SimpleNamespace(entry_id="e1", options={"managed_devices": [{"address": "1"}]})
         self.assertEqual(runtime_managed_devices(MagicMock(), entry), [{"address": "1"}])
+
+
+class ManagedDeviceInfoTest(unittest.TestCase):
+    def test_plain_device_keeps_the_pre_existing_bare_address_identity(self):
+        info = managed_device_info(
+            {"address": "1.10", "name": "Relays", "model": "HDL-MR0410.431"}
+        )
+        self.assertEqual(info["identifiers"], {("buspro", "1.10")})
+        self.assertEqual(info["serial_number"], "1.10")
+
+    def test_device_group_gets_its_own_identity_and_suggested_area(self):
+        info = managed_device_info(
+            {
+                "address": "1.10",
+                "name": "Bedroom A",
+                "model": "HDL-MR0410.431",
+                "device_group": "bedroom_a",
+                "suggested_area": "Bedroom A",
+            }
+        )
+        self.assertEqual(info["identifiers"], {("buspro", "1.10-bedroom_a")})
+        # The physical address, not the per-group identifier, is preserved
+        # for diagnostics (it still identifies the real bus module).
+        self.assertEqual(info["serial_number"], "1.10")
+        self.assertEqual(info["suggested_area"], "Bedroom A")
+
+    def test_two_groups_of_one_address_get_distinct_identities(self):
+        a = managed_device_info(
+            {"address": "1.10", "name": "A", "model": "m", "device_group": "a"}
+        )
+        b = managed_device_info(
+            {"address": "1.10", "name": "B", "model": "m", "device_group": "b"}
+        )
+        self.assertNotEqual(a["identifiers"], b["identifiers"])
 
 
 if __name__ == "__main__":
