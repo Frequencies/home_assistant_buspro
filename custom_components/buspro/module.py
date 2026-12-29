@@ -2,11 +2,13 @@
 
 import asyncio
 import logging
+from datetime import timedelta
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 
 from . import services
+from .const import DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS
 from .helpers.network import (
     broadcast_addresses_of,
     gateway_source_ips,
@@ -27,11 +29,17 @@ class BusproModule:
         send_port=None,
         receive_port=None,
         client_address=None,
+        state_reconcile_interval_seconds=DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS,
     ):
         """Initialize of Buspro module."""
         self.hass = hass
         self.connected = False
         self.hdl = None
+        # Safety-net re-poll interval for push-based entities (light/switch/
+        # cover); user-configurable via the gateway options step.
+        self.state_reconcile_interval = timedelta(
+            seconds=float(state_reconcile_interval_seconds)
+        )
         if send_port is None:
             send_port = port
         if receive_port is None:

@@ -60,6 +60,12 @@ DEFAULT_ENABLE_CONFIRMATION = False
 DEFAULT_CONFIRMATION_TIMEOUT = 5.0
 DEFAULT_CONFIRMATION_RETRIES = 3
 
+# Periodic safety-net re-poll for push-based entities (light/switch/cover):
+# user-configurable in the gateway options step; this is only the fallback
+# used until the user sets (or before they ever set) their own value.
+CONF_STATE_RECONCILE_INTERVAL = "state_reconcile_interval"
+DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS = 3600
+
 # Sensor platform measurement types (YAML ``type`` and managed channels)
 SENSOR_TYPES = {"illuminance", "temperature", "humidity"}
 

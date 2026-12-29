@@ -62,7 +62,8 @@
           "port": "Номер порту",
           "send_port": "UDP порт надсилання",
           "receive_port": "UDP порт прийому",
-          "client_address": "Buspro-адреса Home Assistant"
+          "client_address": "Buspro-адреса Home Assistant",
+          "state_reconcile_interval": "Інтервал звірки стану (секунди)"
         }
       },
       "scan_bus": {
