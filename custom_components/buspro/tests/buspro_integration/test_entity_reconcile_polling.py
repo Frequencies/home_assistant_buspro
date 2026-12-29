@@ -1,10 +1,10 @@
 """Tests for the shared periodic state-reconcile safety net (entity.py).
 
 Covers: BusproDeviceEntity._reconcile_interval (reads the user-configurable
-module option, falls back to the default), the periodic timer firing a
-refresh through BusproDeviceEntity._schedule_polling, the timer being
-cancelled on removal, and that the existing push (broadcast-triggered)
-update path is unaffected.
+module option, falls back to the default), the immediate on-start reconcile
+and the periodic timer that follows it through
+BusproDeviceEntity._schedule_polling, the timer being cancelled on removal,
+and that the existing push (broadcast-triggered) update path is unaffected.
 """
 
 import asyncio
@@ -51,6 +51,23 @@ class _FakeEvent:
             self.track_interval_cancelled += 1
 
         return _cancel
+
+
+class _FakeHass:
+    """Stand-in for the bits of HomeAssistant that _schedule_polling uses.
+
+    ``async_create_task`` actually runs the coroutine (via the test's own
+    event loop) instead of recording it, so a test can await the returned
+    task and observe its effect deterministically.
+    """
+
+    def __init__(self):
+        self.created_tasks = []
+
+    def async_create_task(self, coro):
+        task = asyncio.ensure_future(coro)
+        self.created_tasks.append(task)
+        return task
 
 
 class _FakeDevice:
@@ -144,7 +161,8 @@ class PeriodicPollTest(unittest.IsolatedAsyncioTestCase):
         module = type("Module", (), {})()
         module.state_reconcile_interval = timedelta(seconds=42)
         device = _FakeDevice()
-        entity = _FakeEntity(hass="hass", device=device, module=module)
+        hass = _FakeHass()
+        entity = _FakeEntity(hass=hass, device=device, module=module)
 
         fake_event = _FakeEvent()
         with patch.dict(sys.modules, {"homeassistant.helpers.event": fake_event}):
@@ -153,19 +171,25 @@ class PeriodicPollTest(unittest.IsolatedAsyncioTestCase):
             _hass, _delay, start_cb = fake_event.call_later_calls[0]
 
             # Simulate the per-address stagger elapsing.
+            self.assertEqual(device.read_status_calls, 0)
             start_cb(None)
             self.assertEqual(len(fake_event.track_interval_calls), 1)
             _hass, action, interval = fake_event.track_interval_calls[0]
             self.assertEqual(interval, timedelta(seconds=42))
 
-            # Simulate the recurring timer firing.
-            self.assertEqual(device.read_status_calls, 0)
-            await action(None)
+            # It reconciles once immediately, without waiting a full
+            # interval for async_track_time_interval's first call.
+            self.assertEqual(len(hass.created_tasks), 1)
+            await hass.created_tasks[0]
             self.assertEqual(device.read_status_calls, 1)
+
+            # The recurring timer then keeps refreshing after that.
+            await action(None)
+            self.assertEqual(device.read_status_calls, 2)
 
             # A second tick keeps refreshing (it is periodic, not one-shot).
             await action(None)
-            self.assertEqual(device.read_status_calls, 2)
+            self.assertEqual(device.read_status_calls, 3)
 
     async def test_stagger_never_exceeds_the_configured_interval(self):
         """A short user-configured interval (e.g. 60s) must not be
@@ -181,7 +205,7 @@ class PeriodicPollTest(unittest.IsolatedAsyncioTestCase):
             # for every one of them, not just by luck for a particular hash.
             for address in [(1, 2), (1, 3), (100, 119), (100, 225), (5, 50)]:
                 device = _FakeDevice(address=address)
-                entity = _FakeEntity(hass="hass", device=device, module=module)
+                entity = _FakeEntity(hass=_FakeHass(), device=device, module=module)
                 entity._schedule_polling()
 
             delays = [delay for _hass, delay, _cb in fake_event.call_later_calls]
@@ -202,7 +226,7 @@ class PeriodicPollTest(unittest.IsolatedAsyncioTestCase):
         with patch.dict(sys.modules, {"homeassistant.helpers.event": fake_event}):
             for channel in range(1, 7):
                 device = _FakeDevice(address=(100, 101), channel=channel)
-                entity = _FakeEntity(hass="hass", device=device, module=module)
+                entity = _FakeEntity(hass=_FakeHass(), device=device, module=module)
                 entity._schedule_polling()
 
             delays = [delay for _hass, delay, _cb in fake_event.call_later_calls]
@@ -216,7 +240,7 @@ class PeriodicPollTest(unittest.IsolatedAsyncioTestCase):
         binary_sensor/sensor) stays push-only, through the real
         ``async_added_to_hass`` gate - not a re-implementation of it here."""
         device = _FakeDevice()
-        entity = _FakeEntity(hass="hass", device=device, module=None)
+        entity = _FakeEntity(hass=_FakeHass(), device=device, module=None)
         entity._polling_interval = None  # opt out, like a push-only platform
 
         fake_event = _FakeEvent()
@@ -233,7 +257,7 @@ class PeriodicPollTest(unittest.IsolatedAsyncioTestCase):
         module = type("Module", (), {})()
         module.state_reconcile_interval = timedelta(seconds=99)
         device = _FakeDevice()
-        entity = _FakeEntity(hass="hass", device=device, module=module)
+        entity = _FakeEntity(hass=_FakeHass(), device=device, module=module)
 
         fake_event = _FakeEvent()
         with patch.dict(sys.modules, {"homeassistant.helpers.event": fake_event}), patch(
@@ -251,7 +275,8 @@ class RemovalCancelsTimersTest(unittest.IsolatedAsyncioTestCase):
         module = type("Module", (), {})()
         module.state_reconcile_interval = timedelta(seconds=5)
         device = _FakeDevice()
-        entity = _FakeEntity(hass="hass", device=device, module=module)
+        hass = _FakeHass()
+        entity = _FakeEntity(hass=hass, device=device, module=module)
         entity.async_register_callbacks()
 
         fake_event = _FakeEvent()
@@ -259,6 +284,7 @@ class RemovalCancelsTimersTest(unittest.IsolatedAsyncioTestCase):
             entity._schedule_polling()
             _hass, _delay, start_cb = fake_event.call_later_calls[0]
             start_cb(None)  # stagger elapses; the recurring timer is now active
+            await hass.created_tasks[0]  # the immediate on-start reconcile
             _hass, action, _interval = fake_event.track_interval_calls[0]
 
             await entity.async_will_remove_from_hass()
@@ -284,7 +310,7 @@ class RemovalCancelsTimersTest(unittest.IsolatedAsyncioTestCase):
         module = type("Module", (), {})()
         module.state_reconcile_interval = timedelta(seconds=5)
         device = _FakeDevice()
-        entity = _FakeEntity(hass="hass", device=device, module=module)
+        entity = _FakeEntity(hass=_FakeHass(), device=device, module=module)
 
         fake_event = _FakeEvent()
         with patch.dict(sys.modules, {"homeassistant.helpers.event": fake_event}):
@@ -304,7 +330,7 @@ class PushUpdateUnchangedTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_device_updated_callback_still_writes_state(self):
         device = _FakeDevice()
-        entity = _FakeEntity(hass="hass", device=device, module=None)
+        entity = _FakeEntity(hass=_FakeHass(), device=device, module=None)
         entity.async_register_callbacks()
 
         self.assertEqual(len(device.update_cbs), 1)

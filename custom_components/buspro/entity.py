@@ -87,6 +87,14 @@ class BusproDeviceEntity:
         @callback
         def _start_polling(_now):
             self._unsub_start_poll = None
+            # async_track_time_interval only calls its action after a full
+            # interval has elapsed, so without this the entity would keep
+            # showing whatever state it restored to until the *next*
+            # configured interval - up to twice the interval after a
+            # restart, or after an options-flow reload that just changed
+            # this very setting. Reconciling once right away closes that
+            # gap instead of making the user wait for it.
+            self._hass.async_create_task(self.async_update())
             self._unsub_poll_interval = event.async_track_time_interval(
                 self._hass, self.async_update, self._polling_interval
             )
