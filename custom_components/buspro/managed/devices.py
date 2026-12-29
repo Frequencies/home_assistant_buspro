@@ -11,8 +11,10 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from ..const import (
     CONF_CHANNEL_COUNT,
     CONF_CHANNELS,
+    CONF_DEVICE_GROUP,
     CONF_MANAGED_DEVICES,
     CONF_MODEL,
+    CONF_SUGGESTED_AREA,
     DATA_BUSPRO_CONFIG,
     DEVICE_TYPE_AC,
     DEVICE_TYPE_COVER,
@@ -126,15 +128,27 @@ def build_channels(
 
 
 def managed_device_info(device_config: dict) -> DeviceInfo:
-    """Build Device Registry metadata for a UI-managed device."""
+    """Build Device Registry metadata for a UI-managed device.
+
+    A device-centric YAML entry that splits its physical address across
+    several ``device_group`` entries gets one identity per group; an entry
+    without one (every UI-managed device, and plain YAML devices) keeps the
+    pre-existing identity of the bare address.
+    """
     address = device_config[CONF_ADDRESS]
-    return DeviceInfo(
-        identifiers={(DOMAIN, address)},
+    group = device_config.get(CONF_DEVICE_GROUP)
+    identifier = address if group is None else f"{address}-{group}"
+    info = DeviceInfo(
+        identifiers={(DOMAIN, identifier)},
         name=device_config[CONF_NAME],
         manufacturer="HDL",
         model=device_config[CONF_MODEL],
         serial_number=address,
     )
+    suggested_area = device_config.get(CONF_SUGGESTED_AREA)
+    if suggested_area:
+        info["suggested_area"] = suggested_area
+    return info
 
 
 def channel_count(device_config: dict) -> int:
