@@ -17,6 +17,7 @@ from .const import (
     CONF_CHANNEL_NUMBER,
     CONF_CHANNELS,
     CONF_COLOR_GROUPS,
+    CONF_DEVICE_GROUP,
     CONF_DEVICE_TYPE,
     CONF_ENTITIES,
     CONF_MANUFACTURER,
@@ -24,6 +25,7 @@ from .const import (
     CONF_OBJECT_ID,
     CONF_OFFSET,
     CONF_PROFILE,
+    CONF_SUGGESTED_AREA,
     CONF_UNIQUE_ID,
     DEFAULT_MANUFACTURER,
     DEFAULT_SENSOR_MODEL,
@@ -93,4 +95,6 @@ MANAGED_YAML_DEVICE_SCHEMA = vol.Schema({
     vol.Required(CONF_DEVICE_TYPE): cv.string,
     vol.Optional(CONF_CHANNELS): vol.All(cv.ensure_list, [CHANNEL_SCHEMA]),
     vol.Optional(CONF_COLOR_GROUPS): vol.All(cv.ensure_list, [COLOR_GROUP_SCHEMA]),
+    vol.Optional(CONF_DEVICE_GROUP): cv.string,
+    vol.Optional(CONF_SUGGESTED_AREA): cv.string,
 })
