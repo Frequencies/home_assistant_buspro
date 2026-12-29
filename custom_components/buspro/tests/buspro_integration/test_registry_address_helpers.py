@@ -116,7 +116,9 @@ class AttachEntityToPhysicalDeviceTest(unittest.TestCase):
             (),
             {
                 "entity_id": "light.a",
-                "device_info": {"identifiers": {(DOMAIN, "1.10-bedroom_a")}},
+                "device_info": type(
+                    "DI", (), {"identifiers": {(DOMAIN, "1.10-bedroom_a")}}
+                )(),
             },
         )()
 

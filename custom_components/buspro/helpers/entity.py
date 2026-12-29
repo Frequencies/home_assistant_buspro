@@ -184,8 +184,8 @@ def attach_entity_to_physical_device(hass, entity, address):
     the bare address for an entity with no device_info at all (true
     legacy YAML entities).
     """
-    device_info = getattr(entity, "device_info", None) or {}
-    identifiers = device_info.get("identifiers")
+    device_info = getattr(entity, "device_info", None)
+    identifiers = device_info.identifiers if device_info is not None else None
     if identifiers:
         lookup_identifiers = identifiers
         label = next(iter(identifiers))[1]
