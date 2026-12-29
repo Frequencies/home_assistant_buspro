@@ -123,6 +123,20 @@ class DeviceCatalogTest(unittest.TestCase):
                 ["dimmer", "dimmer"] + ["relay"] * 10,
             )
 
+    def test_generic_mixed_output_has_no_fixed_channel_types(self):
+        spec = DEVICE_CATALOG["HDL Buspro Mixed Output"]
+        self.assertEqual(spec["device_type"], "mixed_output")
+        self.assertTrue(spec["configurable_channels"])
+        self.assertNotIn("channel_types", spec)
+
+    def test_generic_mixed_output_is_hidden_from_the_gui_model_picker(self):
+        # It has no fixed channel_types and the options flow cannot yet
+        # collect a per-channel load_type, so it would silently create no
+        # entities if picked there; only device-centric YAML can use it.
+        models = set(models_for_device_type(DEVICE_CATALOG, "mixed_output"))
+        self.assertNotIn("HDL Buspro Mixed Output", models)
+        self.assertEqual(models, {"HDL-MHIOU.432", "HDL-MHIOU-II.432"})
+
     def test_generic_outputs_allow_user_selected_channel_count(self):
         self.assertTrue(
             DEVICE_CATALOG["HDL Buspro Curtain Controller"][

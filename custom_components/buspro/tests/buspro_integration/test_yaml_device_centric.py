@@ -17,6 +17,9 @@ from custom_components.buspro.yaml_compat.devices import (  # noqa: E402
     device_record,
     device_records,
 )
+from custom_components.buspro.yaml_compat.dual_mode import (  # noqa: E402
+    normalize_dual_mode,
+)
 
 LOGGER = logging.getLogger("test")
 
@@ -75,6 +78,111 @@ class DeviceRecordTest(unittest.TestCase):
         self.assertEqual(channels[1]["device_type"], "dimmer")
         self.assertEqual(channels[3]["device_type"], "relay")
         self.assertEqual(channels[3]["unique_id"], "buspro-1.20-relay-3")
+
+    def test_generic_mixed_output_uses_each_channels_own_load_type(self):
+        # 48 channels, relay and dimmer mixed at positions matching no fixed
+        # HDL-MHIOU 1-2/3-12 split.
+        relay_channels = {1, 5, 10, 17, 22, 30, 41, 48}
+        dimmer_channels = {2, 3, 11, 18, 23, 24, 29, 40}
+        channels = [
+            {
+                "number": n,
+                "name": f"Ch{n}",
+                "load_type": "relay" if n in relay_channels else "dimmer",
+            }
+            for n in sorted(relay_channels | dimmer_channels)
+        ]
+        record = device_record(
+            {
+                "address": "4.1",
+                "name": "Mixed48",
+                "model": "HDL Buspro Mixed Output",
+                "device_type": "mixed_output",
+                "channels": channels,
+            },
+            DEVICE_CATALOG,
+            LOGGER,
+        )
+        self.assertIsNotNone(record)
+        built = _channels(record)
+        self.assertEqual(record["channel_count"], 16)
+        for n in relay_channels:
+            self.assertEqual(built[n]["device_type"], "relay")
+        for n in dimmer_channels:
+            self.assertEqual(built[n]["device_type"], "dimmer")
+
+    def test_generic_mixed_output_small_arbitrary_layout(self):
+        # 6 physical channels, not a 1-2/3-12 style split at all.
+        record = device_record(
+            {
+                "address": "4.2",
+                "name": "Mixed6",
+                "model": "HDL Buspro Mixed Output",
+                "device_type": "mixed_output",
+                "channels": [
+                    {"number": 1, "name": "A", "load_type": "dimmer"},
+                    {"number": 2, "name": "B", "load_type": "relay"},
+                    {"number": 3, "name": "C", "load_type": "relay"},
+                    {"number": 4, "name": "D", "load_type": "dimmer"},
+                    {"number": 5, "name": "E", "load_type": "relay"},
+                    {"number": 6, "name": "F", "load_type": "dimmer"},
+                ],
+            },
+            DEVICE_CATALOG,
+            LOGGER,
+        )
+        built = _channels(record)
+        self.assertEqual(
+            {n: c["device_type"] for n, c in built.items()},
+            {1: "dimmer", 2: "relay", 3: "relay", 4: "dimmer", 5: "relay", 6: "dimmer"},
+        )
+
+    def test_generic_mixed_output_missing_load_type_is_rejected(self):
+        device = {
+            "address": "4.3",
+            "name": "Bad",
+            "model": "HDL Buspro Mixed Output",
+            "device_type": "mixed_output",
+            "channels": [
+                {"number": 1, "name": "Has type", "load_type": "relay"},
+                {"number": 2, "name": "No type"},
+            ],
+        }
+        with self.assertLogs(LOGGER, "WARNING") as logs:
+            self.assertIsNone(device_record(device, DEVICE_CATALOG, LOGGER))
+        self.assertTrue(any("load_type" in msg for msg in logs.output))
+
+    def test_generic_mixed_output_invalid_load_type_is_rejected(self):
+        device = {
+            "address": "4.4",
+            "name": "Bad",
+            "model": "HDL Buspro Mixed Output",
+            "device_type": "mixed_output",
+            "channels": [{"number": 1, "name": "x", "load_type": "fan"}],
+        }
+        with self.assertLogs(LOGGER, "WARNING"):
+            self.assertIsNone(device_record(device, DEVICE_CATALOG, LOGGER))
+
+    def test_generic_mixed_output_load_type_survives_yaml_normalization(self):
+        # The real YAML pipeline normalizes device-centric entries before
+        # device_record() ever sees them; load_type must not be dropped.
+        raw = [
+            {
+                "address": "4.5",
+                "name": "Norm",
+                "model": "HDL Buspro Mixed Output",
+                "device_type": "mixed_output",
+                "channels": [
+                    {"number": 1, "name": "Rel", "load_type": "relay"},
+                    {"number": 2, "name": "Dim", "load_type": "dimmer"},
+                ],
+            }
+        ]
+        normalized = normalize_dual_mode(raw, DEVICE_CATALOG, LOGGER)
+        record = device_record(normalized[0], DEVICE_CATALOG, LOGGER)
+        built = _channels(record)
+        self.assertEqual(built[1]["device_type"], "relay")
+        self.assertEqual(built[2]["device_type"], "dimmer")
 
     def test_capabilities_and_no_channel_list(self):
         record = device_record(
