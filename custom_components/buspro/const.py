@@ -24,6 +24,9 @@ CONF_CHANNEL_COUNT = "channel_count"
 CONF_CHANNELS = "channels"
 CONF_CHANNEL_NUMBER = "number"
 CONF_CHANNEL_ENABLED = "enabled"
+# A generic mixed-output channel's own relay/dimmer load type (see
+# catalog "HDL Buspro Mixed Output").
+CONF_CHANNEL_LOAD_TYPE = "load_type"
 # Dimmer channels driven together as one RGB / RGBW light.
 CONF_COLOR_GROUPS = "color_groups"
 
