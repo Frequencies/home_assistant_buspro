@@ -17,6 +17,7 @@ from ..const import (
     CONF_CHANNEL_LOAD_TYPE,
     CONF_CHANNEL_NUMBER,
     CONF_CHANNELS,
+    CONF_DEVICE_GROUP,
     CONF_DEVICE_TYPE,
     CONF_ENTITIES,
     CONF_MODEL,
@@ -53,9 +54,11 @@ def normalize_dual_mode(
     """
     normalized = []
     seen_addresses: dict[str, str] = {}  # address -> format type
+    seen_device_groups: dict[str, set[Any]] = {}  # address -> device_groups seen
 
     for device in devices:
         address = device.get(CONF_ADDRESS, "unknown")
+        group = device.get(CONF_DEVICE_GROUP)
 
         # Detect format and normalize
         if is_device_centric(device):
@@ -70,8 +73,17 @@ def normalize_dual_mode(
             format_type = "entity-centric (inferred)"
 
         # Entity-centric entries of one address all create their entities;
-        # of several device-centric entries only the last one is set up.
-        if address in seen_addresses:
+        # of several device-centric entries only the last one is set up -
+        # unless device_group splits that address into several real HA
+        # devices, which is the one case of "defined multiple times" that
+        # device_record()/device_records() actually handle correctly.
+        groups_here = seen_device_groups.setdefault(address, set())
+        is_distinct_group = (
+            format_type == "device-centric"
+            and seen_addresses.get(address) == "device-centric"
+            and group not in groups_here
+        )
+        if address in seen_addresses and not is_distinct_group:
             logger.warning(
                 f"Device at address {address} defined multiple times "
                 f"({seen_addresses[address]} and {format_type}); "
@@ -79,6 +91,7 @@ def normalize_dual_mode(
                 f"entries only the last one."
             )
         seen_addresses[address] = format_type
+        groups_here.add(group)
 
         normalized.append(normalized_device)
 

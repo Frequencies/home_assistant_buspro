@@ -138,17 +138,14 @@ def managed_device_info(device_config: dict) -> DeviceInfo:
     address = device_config[CONF_ADDRESS]
     group = device_config.get(CONF_DEVICE_GROUP)
     identifier = address if group is None else f"{address}-{group}"
-    info = DeviceInfo(
+    return DeviceInfo(
         identifiers={(DOMAIN, identifier)},
         name=device_config[CONF_NAME],
         manufacturer="HDL",
         model=device_config[CONF_MODEL],
         serial_number=address,
+        suggested_area=device_config.get(CONF_SUGGESTED_AREA) or None,
     )
-    suggested_area = device_config.get(CONF_SUGGESTED_AREA)
-    if suggested_area:
-        info["suggested_area"] = suggested_area
-    return info
 
 
 def channel_count(device_config: dict) -> int:

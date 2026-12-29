@@ -333,6 +333,52 @@ class DeviceRecordTest(unittest.TestCase):
         )
         self.assertEqual(record["suggested_area"], "Bedroom A")
 
+    def test_normalize_dual_mode_does_not_warn_for_distinct_device_groups(self):
+        # A module split into several device_group entries is not a
+        # "redefined, last wins" conflict - normalize_dual_mode() must not
+        # log the generic "defined multiple times" warning for it.
+        raw = [
+            {"address": "1.15", "name": "A", "model": "HDL-MR0410.431",
+             "device_type": "relay", "device_group": "a",
+             "channels": [{"number": 1, "name": "A1"}]},
+            {"address": "1.15", "name": "B", "model": "HDL-MR0410.431",
+             "device_type": "relay", "device_group": "b",
+             "channels": [{"number": 2, "name": "B2"}]},
+            {"address": "1.15", "name": "C", "model": "HDL-MR0410.431",
+             "device_type": "relay", "device_group": "c",
+             "channels": [{"number": 3, "name": "C3"}]},
+        ]
+        with self.assertNoLogs(LOGGER, "WARNING"):
+            normalize_dual_mode(raw, DEVICE_CATALOG, LOGGER)
+
+    def test_normalize_dual_mode_still_warns_for_same_group_redefinition(self):
+        # Two entries at one address with the *same* device_group (or both
+        # ungrouped) really is "last one wins" - still worth the warning.
+        raw = [
+            {"address": "1.16", "name": "A", "model": "HDL-MR0410.431",
+             "device_type": "relay", "device_group": "a",
+             "channels": [{"number": 1, "name": "A1"}]},
+            {"address": "1.16", "name": "A again", "model": "HDL-MR0410.431",
+             "device_type": "relay", "device_group": "a",
+             "channels": [{"number": 2, "name": "A2"}]},
+        ]
+        with self.assertLogs(LOGGER, "WARNING") as cm:
+            normalize_dual_mode(raw, DEVICE_CATALOG, LOGGER)
+        self.assertTrue(any("defined multiple times" in m for m in cm.output))
+
+    def test_normalize_dual_mode_still_warns_mixing_entity_and_device_centric(self):
+        # Mixing formats at one address is unrelated to device_group and
+        # must keep warning regardless.
+        raw = [
+            {"address": "1.17", "name": "Sensor", "model": "HDL-MSP02.4C",
+             "entities": [{"type": "temperature", "name": "T", "object_id": "t"}]},
+            {"address": "1.17", "name": "Relay", "model": "HDL-MR0410.431",
+             "device_type": "relay", "channels": [{"number": 1, "name": "R1"}]},
+        ]
+        with self.assertLogs(LOGGER, "WARNING") as cm:
+            normalize_dual_mode(raw, DEVICE_CATALOG, LOGGER)
+        self.assertTrue(any("defined multiple times" in m for m in cm.output))
+
 
 class RuntimeManagedDevicesTest(unittest.TestCase):
     def _hass(self, entry_ids, yaml_devices, disabled=(), ignored=()):

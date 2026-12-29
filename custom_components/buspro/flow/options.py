@@ -40,7 +40,7 @@ from ..managed import (
     fixed_channel_count,
     removed_managed_unique_ids,
 )
-from ..helpers.entity import channel_number_from_unique_id
+from ..helpers.entity import channel_number_from_unique_id, physical_address_of
 
 from .helpers import (
     CannotConnect,
@@ -693,9 +693,16 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
 
     @staticmethod
     def _device_address(device):
+        """The device's physical subnet.device address.
+
+        A device_group entry's identifier carries a "-{group}" suffix
+        (see managed_device_info); stripped here so address-in-use checks,
+        the sort key below, and the edit-device UI all see the real
+        address regardless of whether this device was split into groups.
+        """
         for identifier in device.identifiers:
             if len(identifier) >= 2 and identifier[0] == DOMAIN:
-                return identifier[1]
+                return physical_address_of(identifier[1])
         return None
 
     def _save_devices(self, devices):

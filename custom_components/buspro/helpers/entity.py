@@ -44,6 +44,17 @@ def parse_device_address(address):
     return int(parts[0]), int(parts[1])
 
 
+def physical_address_of(identifier: str) -> str:
+    """The real subnet.device address from a Device Registry identifier.
+
+    A plain device's identifier is just the address ("1.5"). A
+    device_group entry's identifier has a "-{group}" suffix appended
+    (see managed_device_info) - the address itself never contains "-",
+    so splitting on the first one recovers it in both cases.
+    """
+    return identifier.split("-", 1)[0]
+
+
 def address_key(address):
     """Return the normalized subnet.device key for an address."""
     if isinstance(address, str):
@@ -103,8 +114,16 @@ def registry_device_metadata(hass, address):
 
 
 def registry_device_definitions(hass, config_entry):
-    """Return address/model metadata already known by the Device Registry."""
+    """Return address/model metadata already known by the Device Registry.
+
+    A device_group entry's identifier carries a "-{group}" suffix, but it's
+    still the same physical address underneath - resolved via
+    physical_address_of() so it's included here too (not silently skipped),
+    and deduplicated so a module split into several groups is only
+    processed once, not once per group.
+    """
     definitions = []
+    seen_addresses = set()
     for device in dr.async_get(hass).devices.values():
         if config_entry.entry_id not in device.config_entries:
             continue
@@ -112,12 +131,13 @@ def registry_device_definitions(hass, config_entry):
         for identifier in device.identifiers:
             if len(identifier) >= 2 and identifier[0] == DOMAIN:
                 try:
-                    address = address_key(identifier[1])
+                    address = address_key(physical_address_of(identifier[1]))
                 except (TypeError, ValueError):
                     pass
                 break
-        if address is None:
+        if address is None or address in seen_addresses:
             continue
+        seen_addresses.add(address)
         definitions.append(
             {
                 "address": address,

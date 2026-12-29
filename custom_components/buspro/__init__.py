@@ -45,7 +45,7 @@ from .const import (
     DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS,
     DOMAIN,
 )
-from .helpers.entity import registry_device_definitions
+from .helpers.entity import physical_address_of, registry_device_definitions
 from .module import BusproModule
 from .schema import (
     COMPOUND_DEVICE_SCHEMA,
@@ -286,14 +286,20 @@ def _log_yaml_device_conflicts(hass: HomeAssistant, config_entry: ConfigEntry) -
 
 
 def _set_device_addresses(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
-    """Expose each Buspro physical address in Device Registry metadata."""
+    """Expose each Buspro physical address in Device Registry metadata.
+
+    A device_group entry's identifier carries a "-{group}" suffix (see
+    managed_device_info); physical_address_of() strips it so the serial
+    number set here stays the plain address instead of the full
+    identifier.
+    """
     registry = dr.async_get(hass)
     for device in registry.devices.values():
         if config_entry.entry_id not in device.config_entries:
             continue
         address = next(
             (
-                identifier[1]
+                physical_address_of(identifier[1])
                 for identifier in device.identifiers
                 if len(identifier) >= 2 and identifier[0] == DOMAIN
             ),
