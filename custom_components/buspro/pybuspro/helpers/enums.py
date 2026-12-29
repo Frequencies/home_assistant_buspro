@@ -65,6 +65,35 @@ class WorkType(Enum):
     CoolingPower = 3
 
 
+class PanelACCommand(Enum):
+    """Sub-command byte at payload[0] of a ReadPanelAC/ControlPanelAC
+    (0xE3DA/0xE3D8) telegram, selecting which Panel AC field the 2-byte
+    frame ``[command, value]`` addresses.
+
+    STATUS and TEMPERATURE are established by this integration's existing
+    tests/behaviour. MODE is this fork's own extension to carry the AC
+    operating mode (see ``PanelACMode``): no hardware capture pins down its
+    real byte value, so 2 was picked only because it does not collide with
+    the already-verified STATUS/TEMPERATURE commands.
+    """
+    MODE = 2
+    STATUS = 3
+    TEMPERATURE = 4
+
+
+class PanelACMode(Enum):
+    """Panel AC mode byte carried by ``PanelACCommand.MODE``.
+
+    Values confirmed against a reference HDL Buspro integration's working
+    Panel AC mode mapping.
+    """
+    COOL = 0
+    HEAT = 1
+    FAN_ONLY = 2
+    AUTO = 3
+    DRY = 4
+
+
 class ClimateDeviceType(Enum):
     AC = "ac"
     FloorHeating = "floor_heating"

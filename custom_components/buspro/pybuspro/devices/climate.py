@@ -14,6 +14,7 @@ from .control import (
 from .device import Device, startup_read_delay
 from ..helpers.enums import (
     OperateCode,
+    PanelACCommand,
     SuccessOrFailure,
     TemperatureType,
     TemperatureMode,
@@ -85,11 +86,13 @@ class Climate(Device):
             command = telegram.payload[0]
             value = telegram.payload[1]
 
-            if command == 3:
+            if command == PanelACCommand.STATUS.value:
                 self._status = value
+                self._call_device_updated()
+            elif command == PanelACCommand.MODE.value:
                 self._mode = value
                 self._call_device_updated()
-            elif command == 4:
+            elif command == PanelACCommand.TEMPERATURE.value:
                 self._current_temperature = value
                 self._normal_temperature = value
                 self._call_device_updated()
@@ -99,31 +102,43 @@ class Climate(Device):
                 self._current_temperature = telegram.payload[1]
                 self._call_device_updated()
 
-    async def read_status(self):
+    async def _read_panel_ac_field(self, field: PanelACCommand) -> None:
         req = _ReadPanelAC(self._buspro)
         req.subnet_id, req.device_id = self._device_address
-        req.command = 3
+        req.command = field.value
         await req.send()
 
-    async def read_temperature(self):
-        req = _ReadPanelAC(self._buspro)
-        req.subnet_id, req.device_id = self._device_address
-        req.command = 4
-        await req.send()
+    async def read_status(self) -> None:
+        """Refresh on/off status and the current operating mode."""
+        await self._read_panel_ac_field(PanelACCommand.STATUS)
+        await self._read_panel_ac_field(PanelACCommand.MODE)
+
+    async def read_mode(self) -> None:
+        await self._read_panel_ac_field(PanelACCommand.MODE)
+
+    async def read_temperature(self) -> None:
+        await self._read_panel_ac_field(PanelACCommand.TEMPERATURE)
 
     async def control_ac_status(self, panel_status: ControlPanelAC):
         req = _ControlPanelAC(self._buspro)
         req.subnet_id, req.device_id = self._device_address
-        req.command = 3
+        req.command = PanelACCommand.STATUS.value
         req.mode = panel_status.status if panel_status.status is not None else panel_status.mode
-        await self._send_confirmed("AC status", req.send, self._ac_confirmation(3))
+        await self._send_confirmed("AC status", req.send, self._ac_confirmation(PanelACCommand.STATUS.value))
+
+    async def control_ac_mode(self, panel_status: ControlPanelAC):
+        req = _ControlPanelAC(self._buspro)
+        req.subnet_id, req.device_id = self._device_address
+        req.command = PanelACCommand.MODE.value
+        req.mode = panel_status.mode
+        await self._send_confirmed("AC mode", req.send, self._ac_confirmation(PanelACCommand.MODE.value))
 
     async def control_ac_temperature(self, panel_status: ControlPanelAC):
         req = _ControlPanelAC(self._buspro)
         req.subnet_id, req.device_id = self._device_address
-        req.command = 4
+        req.command = PanelACCommand.TEMPERATURE.value
         req.mode = panel_status.normal_temperature
-        await self._send_confirmed("AC temperature", req.send, self._ac_confirmation(4))
+        await self._send_confirmed("AC temperature", req.send, self._ac_confirmation(PanelACCommand.TEMPERATURE.value))
 
     @staticmethod
     def _ac_confirmation(command):

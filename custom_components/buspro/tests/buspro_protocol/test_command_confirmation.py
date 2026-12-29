@@ -239,6 +239,27 @@ class ClimateConfirmationTest(unittest.TestCase):
         bus = _run(scenario)
         self.assertEqual(len(bus.sent_codes(OperateCode.ControlPanelAC)), 2)
 
+    def test_ac_mode_needs_mode_reply(self):
+        def respond(telegram, count):
+            if telegram.operate_code != OperateCode.ControlPanelAC:
+                return []
+            # Wrong field on the first attempt, the real mode reply on the retry.
+            command = 3 if count == 1 else 2
+            return [_telegram(OperateCode.ControlPanelACResponse, [command, telegram.payload[1]])]
+
+        async def scenario():
+            bus = FakeBus(respond)
+            ac = Climate(bus, DEVICE)
+            ac.configure_confirmation(True, timeout=0.05, retries=2)
+            control = ControlPanelAC()
+            control.mode = 1  # HEAT
+            await ac.control_ac_mode(control)
+            ac.close()
+            return bus
+
+        bus = _run(scenario)
+        self.assertEqual(len(bus.sent_codes(OperateCode.ControlPanelAC)), 2)
+
     def _floor_heating_bus(self, confirm=True):
         status = [0, 21, 1, 1, 20, 21, 18, 15]
 

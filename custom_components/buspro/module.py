@@ -36,7 +36,7 @@ class BusproModule:
         self.connected = False
         self.hdl = None
         # Safety-net re-poll interval for push-based entities (light/switch/
-        # cover); user-configurable via the gateway options step.
+        # cover/climate); user-configurable via the gateway options step.
         self.state_reconcile_interval = timedelta(
             seconds=float(state_reconcile_interval_seconds)
         )
