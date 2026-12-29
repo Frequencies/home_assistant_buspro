@@ -1,6 +1,26 @@
 """Pure helpers for Buspro managed-device configuration."""
 
 
+def model_needs_channel_load_types(spec: dict) -> bool:
+    """Return whether a catalog model's channels need their own load type.
+
+    A generic mixed-output model has no fixed catalog channel_types map, so
+    each channel must say whether it is a relay or a dimmer itself (only
+    device-centric YAML can supply that today; such a model is left out of
+    GUI model pickers until they can collect it too).
+
+    The import is local so this module, like its siblings here, stays
+    loadable standalone (see the managed-device-logic tests).
+    """
+    from ..const import DEVICE_TYPE_MIXED_OUTPUT
+
+    return (
+        spec.get("device_type") == DEVICE_TYPE_MIXED_OUTPUT
+        and spec.get("configurable_channels", False)
+        and "channel_types" not in spec
+    )
+
+
 def managed_unique_ids(devices):
     """Return unique IDs owned by a collection of managed devices.
 
@@ -128,6 +148,7 @@ def models_for_device_type(device_catalog, device_type):
         model
         for model, spec in device_catalog.items()
         if spec.get("device_type") == device_type
+        and not model_needs_channel_load_types(spec)
     ]
 
 

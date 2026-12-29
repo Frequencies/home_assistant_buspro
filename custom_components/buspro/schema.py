@@ -14,6 +14,7 @@ from homeassistant.const import (
 from .const import (
     COMPOUND_SENSOR_TYPES,
     CONF_CHANNEL_ENABLED,
+    CONF_CHANNEL_LOAD_TYPE,
     CONF_CHANNEL_NUMBER,
     CONF_CHANNELS,
     CONF_COLOR_GROUPS,
@@ -27,6 +28,8 @@ from .const import (
     CONF_UNIQUE_ID,
     DEFAULT_MANUFACTURER,
     DEFAULT_SENSOR_MODEL,
+    DEVICE_TYPE_DIMMER,
+    DEVICE_TYPE_RELAY,
 )
 
 
@@ -74,6 +77,9 @@ CHANNEL_SCHEMA = vol.Schema({
     vol.Optional(CONF_CHANNEL_ENABLED, default=True): cv.boolean,
     vol.Optional(CONF_OBJECT_ID): cv.string,
     vol.Optional(CONF_UNIQUE_ID): cv.string,
+    # Required only for a generic mixed-output model's channels; see
+    # yaml_compat/devices.py.
+    vol.Optional(CONF_CHANNEL_LOAD_TYPE): vol.In((DEVICE_TYPE_RELAY, DEVICE_TYPE_DIMMER)),
 })
 
 # Dimmers only: channels (red, green, blue[, white]) driven as one light.

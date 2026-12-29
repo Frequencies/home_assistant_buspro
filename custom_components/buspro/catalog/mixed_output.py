@@ -22,3 +22,13 @@ MIXED_OUTPUT_MODELS = {
     }
     for model in ("HDL-MHIOU.432", "HDL-MHIOU-II.432")
 }
+
+# A physical module whose relay/dimmer split does not match any fixed SKU
+# above; each YAML channel declares its own load_type instead of a catalog
+# channel_types map (see yaml_compat/devices.py).
+MIXED_OUTPUT_MODELS["HDL Buspro Mixed Output"] = {
+    "device_type": DEVICE_TYPE_MIXED_OUTPUT,
+    "channels": 64,
+    "configurable_channels": True,
+    "generic": True,
+}
