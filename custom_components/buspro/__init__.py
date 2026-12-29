@@ -294,9 +294,7 @@ def _set_device_addresses(hass: HomeAssistant, config_entry: ConfigEntry) -> Non
     identifier.
     """
     registry = dr.async_get(hass)
-    for device in registry.devices.values():
-        if config_entry.entry_id not in device.config_entries:
-            continue
+    for device in dr.async_entries_for_config_entry(registry, config_entry.entry_id):
         address = next(
             (
                 physical_address_of(identifier[1])

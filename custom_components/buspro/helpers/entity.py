@@ -67,11 +67,18 @@ def address_key(address):
 
 
 def device_info_for_address(hass, address, name=None, model=None):
-    """Build generic metadata, preserving existing registry information."""
+    """Build generic metadata, preserving existing registry information.
+
+    Searches across every config entry (config_entry_id=None): a device
+    here may predate the caller's own entry, or belong to a different one
+    entirely, and this is only ever a best-effort "don't clobber an
+    existing name" lookup, not an ownership check.
+    """
     key = address_key(address)
-    existing = dr.async_get(hass).async_get_device(
-        identifiers={(DOMAIN, key)}, connections=set()
+    existing_matches = dr.async_get(hass).async_get_devices(
+        identifiers={(DOMAIN, key)}, config_entry_id=None
     )
+    existing = existing_matches[0] if existing_matches else None
     return DeviceInfo(
         identifiers={(DOMAIN, key)},
         name=(
@@ -124,9 +131,8 @@ def registry_device_definitions(hass, config_entry):
     """
     definitions = []
     seen_addresses = set()
-    for device in dr.async_get(hass).devices.values():
-        if config_entry.entry_id not in device.config_entries:
-            continue
+    registry = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(registry, config_entry.entry_id):
         address = None
         for identifier in device.identifiers:
             if len(identifier) >= 2 and identifier[0] == DOMAIN:
@@ -192,10 +198,14 @@ def attach_entity_to_physical_device(hass, entity, address):
     else:
         label = address_key(address)
         lookup_identifiers = {(DOMAIN, label)}
-    device_registry = dr.async_get(hass)
-    device = device_registry.async_get_device(
-        identifiers=lookup_identifiers, connections=set()
+    # config_entry_id=None: searches every entry, matching the pre-existing
+    # (ambiguity-tolerant) behaviour - this entity's own config entry isn't
+    # threaded this far down, and a buspro identifier is only ever owned
+    # by one entry in practice.
+    matches = dr.async_get(hass).async_get_devices(
+        identifiers=lookup_identifiers, config_entry_id=None
     )
+    device = matches[0] if matches else None
     if device is None:
         _LOGGER.warning(
             "Cannot attach %s: Buspro physical device %s is not registered",

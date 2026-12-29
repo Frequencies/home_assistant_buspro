@@ -38,6 +38,16 @@ class PhysicalAddressOfTest(unittest.TestCase):
         self.assertEqual(physical_address_of("1.10-south-wing"), "1.10")
 
 
+def _entries_for_config_entry(registry, entry_id):
+    """Mirror of dr.async_entries_for_config_entry, filtering by the
+    fixtures' own `_FakeDevice.config_entries` the way the real function
+    filters by DeviceEntry.config_entry_id.
+    """
+    return [
+        d for d in registry.devices.values() if entry_id in d.config_entries
+    ]
+
+
 class RegistryDeviceDefinitionsTest(unittest.TestCase):
     def test_includes_and_dedupes_device_group_entries(self):
         entry_id = "entry1"
@@ -46,12 +56,17 @@ class RegistryDeviceDefinitionsTest(unittest.TestCase):
             "d2": _FakeDevice("1.10-bedroom_b", config_entries={entry_id}, name="B"),
             "d3": _FakeDevice("1.11", config_entries={entry_id}, name="C"),
         }
-        fake_registry = type("R", (), {"devices": devices, "async_get_device": lambda *a, **k: None})()
+        fake_registry = type(
+            "R", (), {"devices": devices, "async_get_devices": staticmethod(lambda **k: [])}
+        )()
         config_entry = type("E", (), {"entry_id": entry_id})()
 
         with patch(
             "custom_components.buspro.helpers.entity.dr.async_get",
             return_value=fake_registry,
+        ), patch(
+            "custom_components.buspro.helpers.entity.dr.async_entries_for_config_entry",
+            side_effect=_entries_for_config_entry,
         ):
             definitions = registry_device_definitions(None, config_entry)
 
@@ -63,12 +78,17 @@ class RegistryDeviceDefinitionsTest(unittest.TestCase):
         devices = {
             "d1": _FakeDevice("1.10", config_entries={"other"}),
         }
-        fake_registry = type("R", (), {"devices": devices, "async_get_device": lambda *a, **k: None})()
+        fake_registry = type(
+            "R", (), {"devices": devices, "async_get_devices": staticmethod(lambda **k: [])}
+        )()
         config_entry = type("E", (), {"entry_id": "mine"})()
 
         with patch(
             "custom_components.buspro.helpers.entity.dr.async_get",
             return_value=fake_registry,
+        ), patch(
+            "custom_components.buspro.helpers.entity.dr.async_entries_for_config_entry",
+            side_effect=_entries_for_config_entry,
         ):
             definitions = registry_device_definitions(None, config_entry)
 
@@ -91,11 +111,12 @@ class AttachEntityToPhysicalDeviceTest(unittest.TestCase):
             frozenset(bare_device.identifiers): bare_device,
         }
 
-        def async_get_device(identifiers, connections=None):
-            return registry_by_identifiers.get(frozenset(identifiers))
+        def async_get_devices(*, identifiers=None, connections=None, config_entry_id=None):
+            match = registry_by_identifiers.get(frozenset(identifiers or ()))
+            return [match] if match is not None else []
 
         fake_device_registry = type(
-            "R", (), {"async_get_device": staticmethod(async_get_device)}
+            "R", (), {"async_get_devices": staticmethod(async_get_devices)}
         )()
 
         registry_entry = type("RE", (), {"device_id": None})()
@@ -142,9 +163,9 @@ class AttachEntityToPhysicalDeviceTest(unittest.TestCase):
             "R",
             (),
             {
-                "async_get_device": staticmethod(
-                    lambda identifiers, connections=None: (
-                        bare_device if (DOMAIN, "1.10") in identifiers else None
+                "async_get_devices": staticmethod(
+                    lambda *, identifiers=None, connections=None, config_entry_id=None: (
+                        [bare_device] if identifiers and (DOMAIN, "1.10") in identifiers else []
                     )
                 )
             },

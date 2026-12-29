@@ -132,7 +132,17 @@ def ensure_homeassistant_stubs():
             self.devices = {}
         def async_get_or_create(self, **kwargs):
             return None
+        def async_get_devices(self, *, identifiers=None, connections=None, config_entry_id=None):
+            if not identifiers and not connections:
+                return list(self.devices.values())
+            return [
+                d for d in self.devices.values()
+                if identifiers and set(getattr(d, "identifiers", ())) & identifiers
+            ]
     ha_dr.async_get = lambda hass: _FakeRegistry()
+    ha_dr.async_entries_for_config_entry = lambda registry, config_entry_id: list(
+        registry.devices.values()
+    )
     class DeviceInfo(dict):  # pragma: no cover - stub
         pass
     ha_dr.DeviceInfo = DeviceInfo
