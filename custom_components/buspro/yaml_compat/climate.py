@@ -96,9 +96,10 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     device_registry = dr.async_get(hass)
 
     def _expected_floor_module_channels(address):
-        registered = device_registry.async_get_device(
-            identifiers={(DOMAIN, address)}, connections=set()
+        matches = device_registry.async_get_devices(
+            identifiers={(DOMAIN, address)}, config_entry_id=None
         )
+        registered = matches[0] if matches else None
         if registered is None or not registered.model:
             return None
         spec = DEVICE_CATALOG.get(registered.model, {})

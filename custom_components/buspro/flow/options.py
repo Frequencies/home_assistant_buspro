@@ -722,9 +722,10 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
         active_addresses = {device[CONF_ADDRESS] for device in devices}
         device_registry = dr.async_get(self.hass)
         for address in old_addresses - active_addresses:
-            device = device_registry.async_get_device(
-                identifiers={(DOMAIN, address)}, connections=set()
+            matches = device_registry.async_get_devices(
+                identifiers={(DOMAIN, address)}, config_entry_id=None
             )
+            device = matches[0] if matches else None
             if device is None:
                 continue
             for entry in list(entity_registry.entities.values()):

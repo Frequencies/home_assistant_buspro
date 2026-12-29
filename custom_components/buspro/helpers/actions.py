@@ -36,9 +36,10 @@ def _channel_entity(hass, target_address, channel):
     if hass is None or not target_address:
         return None
     device_registry = dr.async_get(hass)
-    device = device_registry.async_get_device(
-        identifiers={(DOMAIN, target_address)}, connections=set()
+    matches = device_registry.async_get_devices(
+        identifiers={(DOMAIN, target_address)}, config_entry_id=None
     )
+    device = matches[0] if matches else None
     if device is None:
         return None
 
