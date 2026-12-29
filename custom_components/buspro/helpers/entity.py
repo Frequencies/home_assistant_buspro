@@ -176,17 +176,31 @@ def build_device_info(device_config):
 
 
 def attach_entity_to_physical_device(hass, entity, address):
-    """Attach a legacy YAML entity to its config-entry-owned physical device."""
-    physical_address = address_key(address)
+    """Attach an entity to its config-entry-owned physical device.
+
+    Looks up the entity's own ``device_info`` identifiers when set (the
+    correct device even for a device_group entry, whose identifier carries
+    a "-{group}" suffix the bare address lookup would miss); falls back to
+    the bare address for an entity with no device_info at all (true
+    legacy YAML entities).
+    """
+    device_info = getattr(entity, "device_info", None) or {}
+    identifiers = device_info.get("identifiers")
+    if identifiers:
+        lookup_identifiers = identifiers
+        label = next(iter(identifiers))[1]
+    else:
+        label = address_key(address)
+        lookup_identifiers = {(DOMAIN, label)}
     device_registry = dr.async_get(hass)
     device = device_registry.async_get_device(
-        identifiers={(DOMAIN, physical_address)}, connections=set()
+        identifiers=lookup_identifiers, connections=set()
     )
     if device is None:
         _LOGGER.warning(
             "Cannot attach %s: Buspro physical device %s is not registered",
             entity.entity_id,
-            physical_address,
+            label,
         )
         return
 
@@ -196,7 +210,7 @@ def attach_entity_to_physical_device(hass, entity, address):
         _LOGGER.warning(
             "Cannot attach %s to Buspro device %s: entity is not registered",
             entity.entity_id,
-            physical_address,
+            label,
         )
         return
 
@@ -207,7 +221,7 @@ def attach_entity_to_physical_device(hass, entity, address):
             _LOGGER.warning(
                 "Failed to attach %s to Buspro device %s",
                 entity.entity_id,
-                physical_address,
+                label,
                 exc_info=True,
             )
 

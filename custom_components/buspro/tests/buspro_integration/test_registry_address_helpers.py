@@ -12,6 +12,7 @@ ensure_homeassistant_stubs()
 
 from custom_components.buspro.const import DOMAIN  # noqa: E402
 from custom_components.buspro.helpers.entity import (  # noqa: E402
+    attach_entity_to_physical_device,
     physical_address_of,
     registry_device_definitions,
 )
@@ -72,6 +73,104 @@ class RegistryDeviceDefinitionsTest(unittest.TestCase):
             definitions = registry_device_definitions(None, config_entry)
 
         self.assertEqual(definitions, [])
+
+
+class AttachEntityToPhysicalDeviceTest(unittest.TestCase):
+    """A device_group entity's own device_info identifies the right device -
+    the bare-address lookup this used to do always missed it (see
+    helpers/entity.py).
+    """
+
+    def test_finds_the_device_group_device_via_device_info(self):
+        grouped_device = _FakeDevice("1.10-bedroom_a", name="Bedroom A")
+        grouped_device.id = "device-1"
+        bare_device = _FakeDevice("1.10", name="Plain")
+        bare_device.id = "device-0"
+        registry_by_identifiers = {
+            frozenset(grouped_device.identifiers): grouped_device,
+            frozenset(bare_device.identifiers): bare_device,
+        }
+
+        def async_get_device(identifiers, connections=None):
+            return registry_by_identifiers.get(frozenset(identifiers))
+
+        fake_device_registry = type(
+            "R", (), {"async_get_device": staticmethod(async_get_device)}
+        )()
+
+        registry_entry = type("RE", (), {"device_id": None})()
+        updates = []
+        fake_entity_registry = type(
+            "ER",
+            (),
+            {
+                "async_get": staticmethod(lambda entity_id: registry_entry),
+                "async_update_entity": staticmethod(
+                    lambda entity_id, device_id: updates.append((entity_id, device_id))
+                ),
+            },
+        )()
+
+        entity = type(
+            "E",
+            (),
+            {
+                "entity_id": "light.a",
+                "device_info": {"identifiers": {(DOMAIN, "1.10-bedroom_a")}},
+            },
+        )()
+
+        with patch(
+            "custom_components.buspro.helpers.entity.dr.async_get",
+            return_value=fake_device_registry,
+        ), patch(
+            "custom_components.buspro.helpers.entity.er.async_get",
+            return_value=fake_entity_registry,
+        ):
+            attach_entity_to_physical_device(None, entity, "1.10")
+
+        # Attached to the bedroom_a device (device-1), not the bare-address
+        # one (device-0) that a plain "1.10" lookup would have found.
+        self.assertEqual(updates, [("light.a", "device-1")])
+
+    def test_falls_back_to_bare_address_with_no_device_info(self):
+        bare_device = _FakeDevice("1.10", name="Plain")
+        bare_device.id = "device-0"
+        fake_device_registry = type(
+            "R",
+            (),
+            {
+                "async_get_device": staticmethod(
+                    lambda identifiers, connections=None: (
+                        bare_device if (DOMAIN, "1.10") in identifiers else None
+                    )
+                )
+            },
+        )()
+        registry_entry = type("RE", (), {"device_id": None})()
+        updates = []
+        fake_entity_registry = type(
+            "ER",
+            (),
+            {
+                "async_get": staticmethod(lambda entity_id: registry_entry),
+                "async_update_entity": staticmethod(
+                    lambda entity_id, device_id: updates.append((entity_id, device_id))
+                ),
+            },
+        )()
+        entity = type("E", (), {"entity_id": "light.legacy", "device_info": None})()
+
+        with patch(
+            "custom_components.buspro.helpers.entity.dr.async_get",
+            return_value=fake_device_registry,
+        ), patch(
+            "custom_components.buspro.helpers.entity.er.async_get",
+            return_value=fake_entity_registry,
+        ):
+            attach_entity_to_physical_device(None, entity, "1.10")
+
+        self.assertEqual(updates, [("light.legacy", "device-0")])
 
 
 if __name__ == "__main__":
