@@ -69,7 +69,8 @@
           "port": "Port number",
           "send_port": "UDP send port",
           "receive_port": "UDP receive port",
-          "client_address": "Home Assistant Buspro address"
+          "client_address": "Home Assistant Buspro address",
+          "state_reconcile_interval": "State reconcile interval (seconds)"
         }
       },
       "add_device": {

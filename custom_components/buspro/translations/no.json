@@ -62,7 +62,8 @@
           "port": "Portnummer",
           "send_port": "UDP sendeport",
           "receive_port": "UDP mottaksport",
-          "client_address": "Home Assistant sin Buspro-adresse"
+          "client_address": "Home Assistant sin Buspro-adresse",
+          "state_reconcile_interval": "Intervall for tilstandsavstemming (sekunder)"
         }
       },
       "scan_bus": {

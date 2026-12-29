@@ -62,7 +62,8 @@
           "port": "Poortnummer",
           "send_port": "UDP-verzendpoort",
           "receive_port": "UDP-ontvangstpoort",
-          "client_address": "Buspro-adres van Home Assistant"
+          "client_address": "Buspro-adres van Home Assistant",
+          "state_reconcile_interval": "Interval voor statusherstel (seconden)"
         }
       },
       "scan_bus": {

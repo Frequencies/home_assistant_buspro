@@ -1,8 +1,10 @@
 """Shared behaviour for entities backed by one pybuspro device object."""
 
+from datetime import timedelta
+
 from homeassistant.core import callback
 
-from .const import DATA_BUSPRO
+from .const import DATA_BUSPRO, DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS
 from .helpers.entity import attach_entity_to_physical_device
 
 
@@ -17,8 +19,8 @@ class BusproDeviceEntity:
     and ``self._polling_interval``. A ``_polling_interval`` timedelta enables
     a periodic ``async_update`` (which the subclass must then define) that
     starts after a per-address stagger so a restart does not read every
-    device at once. ``async_update`` is deliberately not defined here: relay
-    channels have no ``read_status``.
+    device at once. Use ``self._reconcile_interval(module)`` to source that
+    timedelta from the user-configurable gateway option instead of a literal.
     """
 
     _module = None
@@ -55,6 +57,19 @@ class BusproDeviceEntity:
         self.async_register_callbacks()
         if self._polling_interval is not None:
             self._schedule_polling()
+
+    @staticmethod
+    def _reconcile_interval(module):
+        """Effective periodic re-poll interval.
+
+        Reads the module's configured value (edited in the gateway options
+        step, applied on reload) and falls back to the default only when the
+        entity has no module, e.g. a legacy YAML-configured device.
+        """
+        interval = getattr(module, "state_reconcile_interval", None)
+        if interval is not None:
+            return interval
+        return timedelta(seconds=DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS)
 
     def _schedule_polling(self):
         from homeassistant.helpers import event

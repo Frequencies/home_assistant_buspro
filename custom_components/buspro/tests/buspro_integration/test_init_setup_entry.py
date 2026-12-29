@@ -55,13 +55,23 @@ class _FakeHass:
 class _FakeModule:
     created = []
 
-    def __init__(self, hass, host, port, send_port=None, receive_port=None, client_address=None):
+    def __init__(
+        self,
+        hass,
+        host,
+        port,
+        send_port=None,
+        receive_port=None,
+        client_address=None,
+        state_reconcile_interval_seconds=None,
+    ):
         self.hass = hass
         self.host = host
         self.port = port
         self.send_port = send_port
         self.receive_port = receive_port
         self.client_address = client_address
+        self.state_reconcile_interval_seconds = state_reconcile_interval_seconds
         self.started = False
         self.services_registered = False
         _FakeModule.created.append(self)

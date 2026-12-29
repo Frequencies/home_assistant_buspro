@@ -38,9 +38,11 @@ from .const import (
     CONF_MODEL,
     CONF_RECEIVE_PORT,
     CONF_SEND_PORT,
+    CONF_STATE_RECONCILE_INTERVAL,
     DATA_BUSPRO,
     DATA_BUSPRO_CONFIG,
     DEFAULT_CLIENT_ADDRESS,
+    DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS,
     DOMAIN,
 )
 from .helpers.entity import registry_device_definitions
@@ -203,9 +205,18 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     client_address = parse_client_address(
         cfg.get(CONF_CLIENT_ADDRESS, DEFAULT_CLIENT_ADDRESS)
     )
+    reconcile_interval_seconds = cfg.get(
+        CONF_STATE_RECONCILE_INTERVAL, DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS
+    )
 
     module = BusproModule(
-        hass, host, port, send_port, receive_port, client_address
+        hass,
+        host,
+        port,
+        send_port,
+        receive_port,
+        client_address,
+        state_reconcile_interval_seconds=reconcile_interval_seconds,
     )
     _entry_modules(hass)[config_entry.entry_id] = module
     _set_active_module(hass, module)

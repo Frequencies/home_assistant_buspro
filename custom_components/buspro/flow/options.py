@@ -15,7 +15,9 @@ from ..const import (
     CONF_CHANNELS,
     CONF_COLOR_GROUPS,
     CONF_DEVICE_TYPE,
+    CONF_STATE_RECONCILE_INTERVAL,
     DATA_BUSPRO_CONFIG,
+    DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS,
     DEVICE_TYPE_DIMMER,
     DOMAIN,
     CONF_HOST,
@@ -179,6 +181,9 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
         default_client_address = current.get(
             CONF_CLIENT_ADDRESS, DEFAULT_CLIENT_ADDRESS
         )
+        default_reconcile_interval = current.get(
+            CONF_STATE_RECONCILE_INTERVAL, DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS
+        )
 
         try:
             if user_input is not None:
@@ -188,6 +193,9 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
                 receive_port = user_input.get(CONF_RECEIVE_PORT, port)
                 client_address = validate_physical_address(
                     user_input[CONF_CLIENT_ADDRESS]
+                )
+                reconcile_interval = user_input.get(
+                    CONF_STATE_RECONCILE_INTERVAL, default_reconcile_interval
                 )
 
                 data = {
@@ -232,6 +240,7 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
                         k: v for k, v in entry.options.items()
                         if k not in network_keys
                     }
+                    clean_options[CONF_STATE_RECONCILE_INTERVAL] = reconcile_interval
                     self.hass.config_entries.async_update_entry(
                         entry, data=new_data, title=f"Buspro ({host})",
                         options=clean_options,
@@ -246,6 +255,7 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
                     default_send_port,
                     default_receive_port,
                     default_client_address,
+                    default_reconcile_interval,
                 ),
                 errors=errors,
             )
@@ -259,6 +269,7 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
                     default_send_port,
                     default_receive_port,
                     default_client_address,
+                    default_reconcile_interval,
                 ),
                 errors={"base": "unknown"},
             )

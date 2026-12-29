@@ -14,6 +14,7 @@ from ..const import (
     CONF_CLIENT_ADDRESS,
     CONF_CHANNELS,
     CONF_DEVICE_TYPE,
+    CONF_STATE_RECONCILE_INTERVAL,
     DEVICE_TYPE_COVER,
     DEVICE_TYPE_DIMMER,
     DEVICE_TYPE_MIXED_OUTPUT,
@@ -198,8 +199,9 @@ def gateway_schema(
     default_send_port=6000,
     default_receive_port=6000,
     default_client_address=DEFAULT_CLIENT_ADDRESS,
+    default_reconcile_interval=None,
 ):
-    return vol.Schema({
+    schema = {
         vol.Required(CONF_HOST, default=default_host or ""): cv.string,
         vol.Required(CONF_PORT, default=default_port): cv.port,
         vol.Optional(CONF_SEND_PORT, default=default_send_port): cv.port,
@@ -207,7 +209,16 @@ def gateway_schema(
         vol.Required(
             CONF_CLIENT_ADDRESS, default=default_client_address
         ): cv.string,
-    })
+    }
+    # Only the options flow (editing an existing entry) offers this; a brand
+    # new entry has no reconcile interval to edit yet.
+    if default_reconcile_interval is not None:
+        schema[
+            vol.Optional(
+                CONF_STATE_RECONCILE_INTERVAL, default=default_reconcile_interval
+            )
+        ] = cv.positive_int
+    return vol.Schema(schema)
 
 
 async def async_validate_connectivity(hass, data, probe_socket=True):

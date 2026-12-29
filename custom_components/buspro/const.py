@@ -91,3 +91,9 @@ HA_PRESET_TO_HDL = {
     PRESET_AWAY: 4,
 }
 HDL_TO_HA_PRESET = {hdl: preset for preset, hdl in HA_PRESET_TO_HDL.items()}
+
+# Periodic safety-net re-poll for push-based entities (light/switch/cover/
+# climate): user-configurable in the gateway options step; this is only the
+# fallback used until the user sets (or before they ever set) their own value.
+CONF_STATE_RECONCILE_INTERVAL = "state_reconcile_interval"
+DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS = 3600
