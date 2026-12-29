@@ -14,6 +14,7 @@ from homeassistant.const import (
 from ..const import (
     CONF_CHANNEL_COUNT,
     CONF_CHANNEL_ENABLED,
+    CONF_CHANNEL_LOAD_TYPE,
     CONF_CHANNEL_NUMBER,
     CONF_CHANNELS,
     CONF_DEVICE_TYPE,
@@ -136,6 +137,8 @@ def _normalize_device_centric(
             validated_channel[CONF_OBJECT_ID] = channel[CONF_OBJECT_ID]
         if CONF_UNIQUE_ID in channel:
             validated_channel[CONF_UNIQUE_ID] = channel[CONF_UNIQUE_ID]
+        if CONF_CHANNEL_LOAD_TYPE in channel:
+            validated_channel[CONF_CHANNEL_LOAD_TYPE] = channel[CONF_CHANNEL_LOAD_TYPE]
 
         validated_channels.append(validated_channel)
 

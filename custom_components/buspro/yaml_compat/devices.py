@@ -8,12 +8,14 @@ platforms set it up through the same code as a device added in the UI.
 from __future__ import annotations
 
 import logging
+from logging import Logger
 
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 
 from ..const import (
     CONF_CHANNEL_COUNT,
     CONF_CHANNEL_ENABLED,
+    CONF_CHANNEL_LOAD_TYPE,
     CONF_CHANNEL_NUMBER,
     CONF_CHANNELS,
     CONF_COLOR_GROUPS,
@@ -22,12 +24,14 @@ from ..const import (
     CONF_OBJECT_ID,
     CONF_UNIQUE_ID,
     DEVICE_TYPE_DIMMER,
+    DEVICE_TYPE_RELAY,
     DOMAIN,
 )
 from ..managed.logic import (
     build_channel_records,
     build_color_groups,
     format_color_groups,
+    model_needs_channel_load_types,
     parse_color_groups,
 )
 
@@ -50,6 +54,36 @@ def _channel_key(number, keys):
         if str(key) == str(number).strip():
             return key
     return None
+
+
+def _load_types(
+    yaml_channels: list[dict] | None,
+    keys: list,
+    label: str,
+    logger: Logger,
+) -> dict | None:
+    """Per-channel load_type map for a generic mixed-output model.
+
+    Such a model has no catalog channel_types, so every channel in ``keys``
+    must declare its own load_type; returns None (with a warning) if any is
+    missing or invalid rather than defaulting it.
+    """
+    by_key = {}
+    for channel in yaml_channels or ():
+        key = _channel_key(channel.get(CONF_CHANNEL_NUMBER), keys)
+        if key is not None:
+            by_key[key] = channel
+    channel_types = {}
+    for key in keys:
+        load_type = by_key.get(key, {}).get(CONF_CHANNEL_LOAD_TYPE)
+        if load_type not in (DEVICE_TYPE_RELAY, DEVICE_TYPE_DIMMER):
+            logger.warning(
+                "%s: channel %s needs load_type %s or %s; skipped",
+                label, key, DEVICE_TYPE_RELAY, DEVICE_TYPE_DIMMER,
+            )
+            return None
+        channel_types[key] = load_type
+    return channel_types
 
 
 def device_record(device, device_catalog, logger=_LOGGER):
@@ -93,6 +127,12 @@ def device_record(device, device_catalog, logger=_LOGGER):
     else:
         keys = list(range(1, int(spec["channels"]) + 1))
 
+    channel_types = spec.get("channel_types")
+    if channel_types is None and model_needs_channel_load_types(spec):
+        channel_types = _load_types(yaml_channels, keys, label, logger)
+        if channel_types is None:
+            return None
+
     names, existing, disabled = {}, {}, set()
     if yaml_channels is None:
         # No channel list: every channel or capability, named after the device.
@@ -120,7 +160,7 @@ def device_record(device, device_catalog, logger=_LOGGER):
             existing[key] = identity
 
     channels = build_channel_records(
-        DOMAIN, address, device_type, keys, names, existing, spec.get("channel_types")
+        DOMAIN, address, device_type, keys, names, existing, channel_types
     )
     for record in channels:
         if record[CONF_CHANNEL_NUMBER] in disabled:
