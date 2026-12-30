@@ -15,9 +15,13 @@ from ..const import (
     CONF_CHANNELS,
     CONF_DEVICE_TYPE,
     CONF_STATE_RECONCILE_INTERVAL,
+    DEVICE_TYPE_AC,
     DEVICE_TYPE_COVER,
     DEVICE_TYPE_DIMMER,
+    DEVICE_TYPE_DRY_CONTACT,
+    DEVICE_TYPE_FLOOR_HEATING,
     DEVICE_TYPE_MIXED_OUTPUT,
+    DEVICE_TYPE_MULTISENSOR,
     DEVICE_TYPE_RELAY,
     DEVICE_TYPE_UNIVERSAL_SWITCH,
     DOMAIN,
@@ -69,6 +73,18 @@ def infer_device_type(dev) -> str | None:
         return DEVICE_TYPE_COVER
     if "ReadStatusOfUniversalSwitchResponse" in op:
         return DEVICE_TYPE_UNIVERSAL_SWITCH
+    if "ReadFloorHeatingStatusResponse" in op:
+        return DEVICE_TYPE_FLOOR_HEATING
+    if "ReadDryContactStatusResponse" in op:
+        return DEVICE_TYPE_DRY_CONTACT
+    if "ReadSensorsInOneStatusResponse" in op:
+        # Unambiguous: unlike bare ReadSensorStatusResponse (shared by
+        # several unrelated device kinds, told apart only by a module's
+        # *configured* profile, not by the opcode), this op is answered only
+        # by a sensors-in-one profile device.
+        return DEVICE_TYPE_MULTISENSOR
+    if "ReadPanelACResponse" in op:
+        return DEVICE_TYPE_AC
     if "ReadStatusOfChannelsResponse" in op or "SingleChannelControlResponse" in op:
         if not dev.dimmer_evidence:
             return DEVICE_TYPE_RELAY
@@ -126,6 +142,14 @@ def pick_model(device_type: str, channel_count: int | None) -> str | None:
     _GENERIC_MODELS = {
         DEVICE_TYPE_COVER: "HDL Buspro Curtain Controller",
         DEVICE_TYPE_UNIVERSAL_SWITCH: "HDL Buspro Universal Switch",
+        DEVICE_TYPE_AC: "HDL Buspro AC Controller",
+        # Every multisensor catalog model has channels=None (they're told
+        # apart by profile, not channel count), so the channel-based picking
+        # below never finds one. HDL-MSP02.4C is the narrowest sensors_in_one
+        # model (temperature/illuminance/motion only, no dry contacts or
+        # humidity) - a conservative best-effort default the user can still
+        # correct on the device-details step.
+        DEVICE_TYPE_MULTISENSOR: "HDL-MSP02.4C",
     }
     if device_type in _GENERIC_MODELS:
         return _GENERIC_MODELS[device_type]
@@ -154,7 +178,8 @@ def pick_model(device_type: str, channel_count: int | None) -> str | None:
 def scan_device_label(dev, type_label: str, model: str, ch_fmt: str) -> str:
     """One-line label for the scan checklist."""
     ch = f", {ch_fmt.format(count=dev.channel_count)}" if dev.channel_count else ""
-    return f"{dev.address} — {type_label}{ch} ({model})"
+    name = f' "{dev.remark}"' if dev.remark else ""
+    return f"{dev.address}{name} — {type_label}{ch} ({model})"
 
 
 def build_managed_device(dev, device_type: str, model: str, type_label: str) -> dict:
