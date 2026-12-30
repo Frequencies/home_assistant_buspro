@@ -138,6 +138,23 @@ class TestUniversalSwitchReadStatusResponse(unittest.TestCase):
         device._call_device_updated.assert_not_called()
 
 
+class TestUniversalSwitchChannelNumber(unittest.TestCase):
+    """``channel_number`` lets a generic switch entity label the entity the
+    same way it already does for a relay channel, without a device-type
+    special case."""
+
+    def setUp(self):
+        self._patcher = patch("asyncio.ensure_future", side_effect=_no_op_ensure_future)
+        self._patcher.start()
+
+    def tearDown(self):
+        self._patcher.stop()
+
+    def test_channel_number_is_the_switch_number(self):
+        device = _make_universal_switch(switch_number=7)
+        self.assertEqual(device.channel_number, 7)
+
+
 class TestUniversalSwitchSet(unittest.TestCase):
     """set_on/set_off keep the raw status, so is_on follows them."""
 
