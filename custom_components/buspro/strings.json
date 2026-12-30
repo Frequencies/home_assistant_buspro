@@ -50,7 +50,7 @@
         "menu_options": {
           "gateway": "Gateway settings",
           "add_device": "Add device",
-          "scan_bus": "Scan bus for devices",
+          "scan_bus": "Scan bus for devices (takes about 30 seconds)",
           "edit_device": "Edit device"
         }
       },
