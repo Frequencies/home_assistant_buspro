@@ -3,8 +3,8 @@
 import asyncio
 import logging
 
-from ..control import _GenericControl
-from ..device import Device, startup_read_delay
+from ..device import startup_read_delay
+from ..settings_base import SettingsDevice
 from ...helpers.enums import OperateCode, SuccessOrFailure
 from .fields import (
     BEHAVIOUR_BLOCK,
@@ -61,7 +61,7 @@ _PRELUDE_TIMEOUT_SECONDS = 2
 _TARGET_TIMEOUT_SECONDS = 2
 
 
-class PanelSettings(Device):
+class PanelSettings(SettingsDevice):
     """Reads and writes the configuration blocks of one smart panel."""
 
     def __init__(self, buspro, device_address, button_count=2):
@@ -148,7 +148,9 @@ class PanelSettings(Device):
         if code == _INDICATOR.write_response:
             name = self._indicator_name(payload)
             if name is not None:
-                self._acknowledged(name, len(payload) > 1 and payload[1] == _SUCCESS)
+                self._resolve_ack(
+                    self._write_ack, name, len(payload) > 1 and payload[1] == _SUCCESS
+                )
             return
 
         name = self._by_read_response.get(code)
@@ -165,28 +167,14 @@ class PanelSettings(Device):
             return
         name = self._by_write_response.get(code)
         if name is not None:
-            self._acknowledged(name, bool(payload) and payload[0] == _SUCCESS)
+            self._resolve_ack(
+                self._write_ack, name, bool(payload) and payload[0] == _SUCCESS
+            )
 
     def _remember_eco_delay(self):
         data = self._blocks.get(BEHAVIOUR_BLOCK)
         if data and ECO_DELAY_RANGE[0] <= data[0] <= ECO_DELAY_RANGE[1]:
             self._eco_delay = data[0]
-
-    def _acknowledged(self, name, success):
-        ack = self._write_ack.get(name)
-        if ack is not None and not ack.done():
-            ack.set_result(success)
-        if success:
-            # Also covers writes made by HDL Buspro Setup Tool: re-read so
-            # Home Assistant shows what the panel actually stored.
-            self._spawn(self.read(name))
-
-    async def _send(self, operate_code, payload):
-        control = _GenericControl(self._buspro)
-        control.subnet_id, control.device_id = self._device_address
-        control.operate_code = operate_code
-        control.payload = payload
-        await control.send()
 
     def _read_request(self, name):
         if name.startswith(INDICATOR_BLOCK + "_"):
@@ -196,10 +184,11 @@ class PanelSettings(Device):
     async def read(self, block=None):
         """Read one block, or every block when none is given."""
         names = [block] if block is not None else list(self._definitions)
-        for index, name in enumerate(names):
-            if index:
-                await asyncio.sleep(_READ_SPACING_SECONDS)
-            await self._send(self._definitions[name].read, self._read_request(name))
+        await self._read_spaced(
+            names,
+            lambda name: (self._definitions[name].read, self._read_request(name)),
+            _READ_SPACING_SECONDS,
+        )
 
     def button_name(self, button):
         return self._button_names.get(button)
@@ -321,25 +310,23 @@ class PanelSettings(Device):
         async with self._write_lock:
             await self._begin_write()
             for slot, entry in writes:
-                ack = asyncio.get_running_loop().create_future()
-                self._target_write_acks[(button, slot)] = ack
                 try:
-                    await self._send(
-                        OperateCode.WritePanelButtonTarget,
-                        [button, slot, *entry],
+                    await self._write_with_ack(
+                        self._target_write_acks,
+                        (button, slot),
+                        lambda: self._send(
+                            OperateCode.WritePanelButtonTarget, [button, slot, *entry]
+                        ),
+                        _WRITE_TIMEOUT_SECONDS,
                     )
-                    try:
-                        await asyncio.wait_for(ack, _WRITE_TIMEOUT_SECONDS)
-                    except asyncio.TimeoutError:
-                        _LOGGER.warning(
-                            "No reply from %s to target write (button %s, slot %s)",
-                            self._device_address,
-                            button,
-                            slot,
-                        )
-                        return False
-                finally:
-                    self._target_write_acks.pop((button, slot), None)
+                except asyncio.TimeoutError:
+                    _LOGGER.warning(
+                        "No reply from %s to target write (button %s, slot %s)",
+                        self._device_address,
+                        button,
+                        slot,
+                    )
+                    return False
         return True
 
     async def set_button_target(
@@ -553,22 +540,22 @@ class PanelSettings(Device):
         block, index, kind = self._fields[field]
         async with self._write_lock:
             payload = self.build_write_payload(field, value)
-            ack = asyncio.get_running_loop().create_future()
-            self._write_ack[block] = ack
-            try:
+
+            async def _send_write():
                 await self._begin_write()
                 await self._send(self._definitions[block].write, payload)
-                try:
-                    success = await asyncio.wait_for(ack, _WRITE_TIMEOUT_SECONDS)
-                except asyncio.TimeoutError:
-                    _LOGGER.warning(
-                        "No reply from %s to %s settings write",
-                        self._device_address,
-                        block,
-                    )
-                    return False
-            finally:
-                self._write_ack.pop(block, None)
+
+            try:
+                success = await self._write_with_ack(
+                    self._write_ack, block, _send_write, _WRITE_TIMEOUT_SECONDS
+                )
+            except asyncio.TimeoutError:
+                _LOGGER.warning(
+                    "No reply from %s to %s settings write",
+                    self._device_address,
+                    block,
+                )
+                return False
             if success:
                 # Reflect the change right away; the re-read triggered by the
                 # acknowledgement confirms it.
@@ -584,11 +571,4 @@ class PanelSettings(Device):
             return success
 
     def close(self):
-        self._closed = True
-        if not self._refresh_task.done():
-            self._refresh_task.cancel()
-        super().close()
-        try:
-            self.unregister_telegram_received_cb(self._telegram_received_cb)
-        except ValueError:
-            pass
+        self._close_settings(self._refresh_task)

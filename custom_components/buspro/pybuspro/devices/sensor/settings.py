@@ -34,8 +34,8 @@ import asyncio
 import logging
 from collections import namedtuple
 
-from ..control import _GenericControl
-from ..device import Device, startup_read_delay
+from ..device import startup_read_delay
+from ..settings_base import SettingsDevice
 from ...helpers.enums import OperateCode, SuccessOrFailure
 
 _LOGGER = logging.getLogger(__name__)
@@ -159,7 +159,7 @@ def encode_sign_magnitude(value):
     return (0x80 | -value) if value < 0 else value
 
 
-class SensorSettings(Device):
+class SensorSettings(SettingsDevice):
     """Reads and writes the configuration blocks of one multisensor."""
 
     def __init__(self, buspro, device_address, write_flag=0):
@@ -189,28 +189,14 @@ class SensorSettings(Device):
         name = self._by_write_response.get(telegram.operate_code)
         if name is not None:
             success = bool(payload) and payload[0] == _SUCCESS
-            ack = self._write_ack.get(name)
-            if ack is not None and not ack.done():
-                ack.set_result(success)
-            if success:
-                # Also covers writes made by HDL Buspro Setup Tool: re-read so
-                # Home Assistant shows what the device actually stored.
-                self._spawn(self.read(name))
-
-    async def _send(self, operate_code, payload):
-        control = _GenericControl(self._buspro)
-        control.subnet_id, control.device_id = self._device_address
-        control.operate_code = operate_code
-        control.payload = payload
-        await control.send()
+            self._resolve_ack(self._write_ack, name, success)
 
     async def read(self, block=None):
         """Read one block, or every block missing so far / all when refreshing."""
         names = [block] if block is not None else list(BLOCKS)
-        for index, name in enumerate(names):
-            if index:
-                await asyncio.sleep(_READ_SPACING_SECONDS)
-            await self._send(BLOCKS[name].read, [])
+        await self._read_spaced(
+            names, lambda name: (BLOCKS[name].read, []), _READ_SPACING_SECONDS
+        )
 
     async def _refresh_loop(self):
         try:
@@ -280,21 +266,20 @@ class SensorSettings(Device):
         block, index, _kind = FIELDS[field]
         async with self._write_lock:
             payload = self.build_write_payload(field, value)
-            ack = asyncio.get_running_loop().create_future()
-            self._write_ack[block] = ack
             try:
-                await self._send(BLOCKS[block].write, payload)
-                try:
-                    success = await asyncio.wait_for(ack, _WRITE_TIMEOUT_SECONDS)
-                except asyncio.TimeoutError:
-                    _LOGGER.warning(
-                        "No reply from %s to %s settings write",
-                        self._device_address,
-                        block,
-                    )
-                    return False
-            finally:
-                self._write_ack.pop(block, None)
+                success = await self._write_with_ack(
+                    self._write_ack,
+                    block,
+                    lambda: self._send(BLOCKS[block].write, payload),
+                    _WRITE_TIMEOUT_SECONDS,
+                )
+            except asyncio.TimeoutError:
+                _LOGGER.warning(
+                    "No reply from %s to %s settings write",
+                    self._device_address,
+                    block,
+                )
+                return False
             if success:
                 # Reflect the change right away; the re-read triggered by
                 # the acknowledgement confirms it.
@@ -304,11 +289,4 @@ class SensorSettings(Device):
             return success
 
     def close(self):
-        self._closed = True
-        if not self._refresh_task.done():
-            self._refresh_task.cancel()
-        super().close()
-        try:
-            self.unregister_telegram_received_cb(self._telegram_received_cb)
-        except ValueError:
-            pass
+        self._close_settings(self._refresh_task)

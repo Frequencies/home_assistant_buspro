@@ -4,8 +4,8 @@ import asyncio
 import logging
 from collections import namedtuple
 
-from ..device import Device, startup_read_delay
-from ..control import _GenericControl
+from ..device import startup_read_delay
+from ..settings_base import SettingsDevice
 from ...helpers.enums import OperateCode
 
 _LOGGER = logging.getLogger(__name__)
@@ -192,7 +192,7 @@ DISPLAY_FIXED_BITS = 0x01
 FUNCTIONS_FIRST_BYTE = 0x0F
 
 
-class GraniteSettings(Device):
+class GraniteSettings(SettingsDevice):
     """Reads and writes the configuration parameters of one Granite panel."""
 
     def __init__(self, buspro, device_address):
@@ -246,39 +246,22 @@ class GraniteSettings(Device):
         elif code == OperateCode.WriteGraniteParameterResponse:
             name, _data = self._parameter_of(payload)
             if name is not None:
-                self._acknowledged(name)
+                self._resolve_ack(self._write_ack, name, True)
 
     def _remember_eco_delay(self):
         data = self._values.get(ECO)
         if data and ECO_DELAY_RANGE[0] <= data[1] <= ECO_DELAY_RANGE[1]:
             self._eco_delay = data[1]
 
-    def _acknowledged(self, name):
-        ack = self._write_ack.get(name)
-        if ack is not None and not ack.done():
-            ack.set_result(True)
-        # Also covers writes made by HDL Buspro Setup Tool: re-read so Home
-        # Assistant shows what the panel actually stored.
-        self._spawn(self.read(name))
-
-    async def _send(self, operate_code, payload):
-        control = _GenericControl(self._buspro)
-        control.subnet_id, control.device_id = self._device_address
-        control.operate_code = operate_code
-        control.payload = payload
-        await control.send()
-
     async def read(self, name=None):
         """Read one parameter, or every parameter when none is given."""
         names = [name] if name is not None else list(PARAMETERS)
-        for index, parameter_name in enumerate(names):
-            if index:
-                await asyncio.sleep(_READ_SPACING_SECONDS)
+
+        def _request(parameter_name):
             parameter = PARAMETERS[parameter_name]
-            await self._send(
-                OperateCode.ReadGraniteParameter,
-                [*parameter.scope, parameter.id],
-            )
+            return OperateCode.ReadGraniteParameter, [*parameter.scope, parameter.id]
+
+        await self._read_spaced(names, _request, _READ_SPACING_SECONDS)
 
     @property
     def humidity(self):
@@ -397,24 +380,23 @@ class GraniteSettings(Device):
         parameter = PARAMETERS[name]
         async with self._write_lock:
             payload = self.build_write_payload(field, value)
-            ack = asyncio.get_running_loop().create_future()
-            self._write_ack[name] = ack
             try:
-                await self._send(
-                    OperateCode.WriteGraniteParameter,
-                    [*parameter.scope, parameter.id, *payload],
+                await self._write_with_ack(
+                    self._write_ack,
+                    name,
+                    lambda: self._send(
+                        OperateCode.WriteGraniteParameter,
+                        [*parameter.scope, parameter.id, *payload],
+                    ),
+                    _WRITE_TIMEOUT_SECONDS,
                 )
-                try:
-                    await asyncio.wait_for(ack, _WRITE_TIMEOUT_SECONDS)
-                except asyncio.TimeoutError:
-                    _LOGGER.warning(
-                        "No reply from %s to %s settings write",
-                        self._device_address,
-                        name,
-                    )
-                    return False
-            finally:
-                self._write_ack.pop(name, None)
+            except asyncio.TimeoutError:
+                _LOGGER.warning(
+                    "No reply from %s to %s settings write",
+                    self._device_address,
+                    name,
+                )
+                return False
             # Reflect the change right away; the re-read triggered by the
             # acknowledgement confirms it.
             stored = self._values[name]
@@ -424,12 +406,4 @@ class GraniteSettings(Device):
             return True
 
     def close(self):
-        self._closed = True
-        for task in (self._refresh_task, self._sensor_task):
-            if not task.done():
-                task.cancel()
-        super().close()
-        try:
-            self.unregister_telegram_received_cb(self._telegram_received_cb)
-        except ValueError:
-            pass
+        self._close_settings(self._refresh_task, self._sensor_task)

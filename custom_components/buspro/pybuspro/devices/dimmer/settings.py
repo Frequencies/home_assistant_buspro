@@ -34,8 +34,8 @@ import asyncio
 import logging
 from collections import namedtuple
 
-from ..control import _GenericControl
-from ..device import Device, startup_read_delay
+from ..device import startup_read_delay
+from ..settings_base import SettingsDevice
 from ...helpers.enums import OperateCode, SuccessOrFailure
 
 _LOGGER = logging.getLogger(__name__)
@@ -160,7 +160,7 @@ def _split_field(field):
     raise KeyError(field)
 
 
-class DimmerSettings(Device):
+class DimmerSettings(SettingsDevice):
     """Reads and writes the per-channel configuration of one dimmer."""
 
     def __init__(self, buspro, device_address, channel_count, blocks=None):
@@ -198,12 +198,12 @@ class DimmerSettings(Device):
             if kind == _ACCEPTED:
                 self._limits_accepted()
             elif _BLOCK_BY_TYPE.get(kind) in self._enabled:
-                self._acknowledge(_BLOCK_BY_TYPE[kind], True)
+                self._resolve_ack(self._write_ack, _BLOCK_BY_TYPE[kind], True)
         elif code == OperateCode.WriteMaxDimmingOfEveryChannelResponse:
-            self._acknowledge(MAX_BLOCK, True)
+            self._resolve_ack(self._write_ack, MAX_BLOCK, True)
         elif code == OperateCode.WriteDimmingCurveResponse:
-            self._acknowledge(
-                CURVE_BLOCK, bool(payload) and payload[0] == _SUCCESS
+            self._resolve_ack(
+                self._write_ack, CURVE_BLOCK, bool(payload) and payload[0] == _SUCCESS
             )
 
     def _store_limits(self, payload):
@@ -225,7 +225,7 @@ class DimmerSettings(Device):
             if (ack := self._write_ack.get(block)) is not None and not ack.done()
         ]
         for block in pending:
-            self._acknowledge(block, True)
+            self._resolve_ack(self._write_ack, block, True)
         if not pending:
             # Written by someone else (HDL Studio sends each write several
             # times): re-read once things have settled.
@@ -244,30 +244,14 @@ class DimmerSettings(Device):
         self._blocks[block] = list(values)
         self._call_device_updated()
 
-    def _acknowledge(self, block, success):
-        ack = self._write_ack.get(block)
-        if ack is not None and not ack.done():
-            ack.set_result(success)
-        if success:
-            # Also covers writes made by HDL Buspro Setup Tool: re-read so
-            # Home Assistant shows what the device actually stored.
-            self._spawn(self.read(block))
-
-    async def _send(self, operate_code, payload):
-        control = _GenericControl(self._buspro)
-        control.subnet_id, control.device_id = self._device_address
-        control.operate_code = operate_code
-        control.payload = payload
-        await control.send()
-
     async def read(self, block=None):
         """Read one block, or all of them."""
         names = [block] if block is not None else list(self._enabled)
-        for index, name in enumerate(names):
-            if index:
-                await asyncio.sleep(_READ_SPACING_SECONDS)
-            spec = BLOCKS[name]
-            await self._send(spec.read, list(spec.read_payload))
+        await self._read_spaced(
+            names,
+            lambda name: (BLOCKS[name].read, list(BLOCKS[name].read_payload)),
+            _READ_SPACING_SECONDS,
+        )
 
     async def _refresh_loop(self):
         try:
@@ -323,21 +307,20 @@ class DimmerSettings(Device):
         block, channel = _split_field(field)
         async with self._write_lock:
             payload = self.build_write_payload(field, value)
-            ack = asyncio.get_running_loop().create_future()
-            self._write_ack[block] = ack
             try:
-                await self._send(BLOCKS[block].write, payload)
-                try:
-                    success = await asyncio.wait_for(ack, _WRITE_TIMEOUT_SECONDS)
-                except asyncio.TimeoutError:
-                    _LOGGER.warning(
-                        "No reply from %s to %s dimmer settings write",
-                        self._device_address,
-                        block,
-                    )
-                    return False
-            finally:
-                self._write_ack.pop(block, None)
+                success = await self._write_with_ack(
+                    self._write_ack,
+                    block,
+                    lambda: self._send(BLOCKS[block].write, payload),
+                    _WRITE_TIMEOUT_SECONDS,
+                )
+            except asyncio.TimeoutError:
+                _LOGGER.warning(
+                    "No reply from %s to %s dimmer settings write",
+                    self._device_address,
+                    block,
+                )
+                return False
             if success:
                 # Reflect the change right away; the re-read triggered by the
                 # acknowledgement confirms it.
@@ -349,13 +332,4 @@ class DimmerSettings(Device):
             return success
 
     def close(self):
-        self._closed = True
-        if self._reread_task is not None and not self._reread_task.done():
-            self._reread_task.cancel()
-        if not self._refresh_task.done():
-            self._refresh_task.cancel()
-        super().close()
-        try:
-            self.unregister_telegram_received_cb(self._telegram_received_cb)
-        except ValueError:
-            pass
+        self._close_settings(self._reread_task, self._refresh_task)
