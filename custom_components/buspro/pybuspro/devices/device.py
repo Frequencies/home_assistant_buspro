@@ -14,6 +14,33 @@ def startup_read_delay(device_address, base=0.0, window=15.0):
     return base + jitter
 
 
+# Seconds to wait after each startup status read before repeating it, used by
+# read_until_answered() below. A module may not answer that one read (busy
+# answering many channels at once, startup congestion, ...), which would
+# otherwise leave a device without data until its next periodic poll; this
+# was first found and fixed for FloorHeating (see CHANGELOG).
+STARTUP_READ_RETRY_DELAYS = (5, 10, 20, 30, 60)
+
+
+async def read_until_answered(send_read, is_answered, retry_delays=None):
+    """Call ``send_read()``, then retry it after each delay in
+    ``retry_delays`` (default ``STARTUP_READ_RETRY_DELAYS``) until
+    ``is_answered()`` is true.
+
+    ``send_read`` is a zero-argument coroutine function that sends one status
+    read; ``is_answered`` is a zero-argument callable, true once a reply has
+    updated the caller's state. Independent of ``Device`` so a coordinator
+    that is not itself a device (``RelayModule``) can use it too.
+    """
+    if retry_delays is None:
+        retry_delays = STARTUP_READ_RETRY_DELAYS
+    for retry_delay in retry_delays:
+        await send_read()
+        await asyncio.sleep(retry_delay)
+        if is_answered():
+            return
+
+
 class CommandNotConfirmed(Exception):
     """The device did not confirm a command within the configured retries."""
 
@@ -35,6 +62,10 @@ class Device(object):
         self._confirmation = None
         self._confirmation_waiters = []
         self._confirmation_cb_registered = False
+        # True once a status telegram has updated this device at least once;
+        # a subclass's telegram callback sets this, and a startup read is
+        # retried (see read_until_answered) until it does.
+        self._status_received = False
 
     def _spawn(self, coro):
         task = asyncio.ensure_future(coro)
@@ -160,13 +191,16 @@ class Device(object):
 
     def _call_read_current_status_of_channels(self, run_from_init=False):
 
-        async def read_current_state_of_channels():
-            if run_from_init:
-                await asyncio.sleep(startup_read_delay(self._device_address, base=3))
-
+        async def send_read():
             read_status_of_channels = _ReadStatusOfChannels(self._buspro)
             read_status_of_channels.subnet_id, read_status_of_channels.device_id = self._device_address
-
             await read_status_of_channels.send()
+
+        async def read_current_state_of_channels():
+            if not run_from_init:
+                await send_read()
+                return
+            await asyncio.sleep(startup_read_delay(self._device_address, base=3))
+            await read_until_answered(send_read, lambda: self._status_received)
 
         self._spawn(read_current_state_of_channels())

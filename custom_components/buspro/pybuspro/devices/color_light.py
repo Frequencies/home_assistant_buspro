@@ -10,7 +10,7 @@ module's channel status (0x0034).
 import asyncio
 
 from .control import _ReadStatusOfChannels, _SingleChannelControl
-from .device import Device, startup_read_delay
+from .device import Device, read_until_answered, startup_read_delay
 from ..helpers.enums import OperateCode
 from ..helpers.generics import Generics
 
@@ -119,11 +119,12 @@ class ColorLight(Device):
         elif telegram.operate_code == OperateCode.SceneControlResponse:
             self._spawn(self.read_status())
         if updated:
+            self._status_received = True
             self._call_device_updated()
 
     async def _initial_read(self):
         await asyncio.sleep(startup_read_delay(self._device_address, base=5))
-        await self.read_status()
+        await read_until_answered(self.read_status, lambda: self._status_received)
 
     async def read_status(self):
         read = _ReadStatusOfChannels(self._buspro)

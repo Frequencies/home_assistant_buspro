@@ -11,7 +11,7 @@ from .control import (
     _ReadPanelAC,
     _ControlPanelAC,
 )
-from .device import Device, startup_read_delay
+from .device import Device, read_until_answered, startup_read_delay
 from ..helpers.enums import (
     OperateCode,
     PanelACCommand,
@@ -26,9 +26,6 @@ from ..helpers.generics import Generics
 # Valid WorkType enum values, precomputed for O(1) membership checks on the
 # per-telegram hot path (was rebuilt as a list on every frame).
 _WORK_TYPE_VALUES = frozenset(w.value for w in WorkType)
-
-# Seconds to wait for a reply after each startup status read before repeating it.
-_INITIAL_READ_RETRY_DELAYS = (5, 10, 20, 30, 60)
 
 
 class ControlFloorHeatingStatus:
@@ -62,6 +59,10 @@ class Climate(Device):
         self._mode = None
         self._current_temperature = None
         self._normal_temperature = None
+        # True once a temperature reply has arrived at least once; the
+        # startup temperature read is retried until it does, while
+        # self._status_received (set by Device) covers the status/mode read.
+        self._temperature_received = False
 
         self._closed = False
         self.register_telegram_received_cb(self._telegram_received_cb)
@@ -88,18 +89,22 @@ class Climate(Device):
 
             if command == PanelACCommand.STATUS.value:
                 self._status = value
+                self._status_received = True
                 self._call_device_updated()
             elif command == PanelACCommand.MODE.value:
                 self._mode = value
+                self._status_received = True
                 self._call_device_updated()
             elif command == PanelACCommand.TEMPERATURE.value:
                 self._current_temperature = value
                 self._normal_temperature = value
+                self._temperature_received = True
                 self._call_device_updated()
 
         elif telegram.operate_code == OperateCode.BroadcastTemperatureResponse:
             if len(telegram.payload) >= 2:
                 self._current_temperature = telegram.payload[1]
+                self._temperature_received = True
                 self._call_device_updated()
 
     async def _read_panel_ac_field(self, field: PanelACCommand) -> None:
@@ -155,17 +160,21 @@ class Climate(Device):
 
     def _call_read_current_panel_status(self, run_from_init=False):
         async def read_current_panel_status():
-            if run_from_init:
-                await asyncio.sleep(startup_read_delay(self._device_address, base=5))
-            await self.read_status()
+            if not run_from_init:
+                await self.read_status()
+                return
+            await asyncio.sleep(startup_read_delay(self._device_address, base=5))
+            await read_until_answered(self.read_status, lambda: self._status_received)
 
         self._spawn(read_current_panel_status())
 
     def _call_read_current_panel_temp(self, run_from_init=False):
         async def read_current_panel_temp():
-            if run_from_init:
-                await asyncio.sleep(startup_read_delay(self._device_address, base=5))
-            await self.read_temperature()
+            if not run_from_init:
+                await self.read_temperature()
+                return
+            await asyncio.sleep(startup_read_delay(self._device_address, base=5))
+            await read_until_answered(self.read_temperature, lambda: self._temperature_received)
 
         self._spawn(read_current_panel_temp())
 
@@ -210,7 +219,6 @@ class FloorHeating(Device):
         self._work_type = WorkType.Heating
         self._valve = None
         self._watering_time = None
-        self._status_received = False
 
         self._closed = False
         self.register_telegram_received_cb(self._telegram_received_cb)
@@ -493,14 +501,9 @@ class FloorHeating(Device):
                 await self.read_status()
                 return
             await asyncio.sleep(startup_read_delay(self._device_address, base=5))
-            # The one startup read can be lost (a module answers many
-            # channels at once), which would leave the entity without data
-            # until the next hourly poll. Repeat until a status arrives.
-            for retry_delay in _INITIAL_READ_RETRY_DELAYS:
-                await self.read_status(dedup=False)
-                await asyncio.sleep(retry_delay)
-                if self._status_received:
-                    return
+            await read_until_answered(
+                lambda: self.read_status(dedup=False), lambda: self._status_received
+            )
 
         self._spawn(read_current_status())
 

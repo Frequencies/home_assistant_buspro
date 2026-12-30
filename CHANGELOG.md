@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Startup reads could leave lights, switches, covers, relays, universal
+  switches, colour lights and the AC panel without data.** Each sent
+  exactly one status read on startup, as floor heating used to; if a module
+  did not answer it, the entity stayed empty until the next periodic poll.
+  They now share the retry (up to five times, until the module answers)
+  that floor heating was already fixed to use.
+
 ## [3.12.0] - 2026-12-28
 
 ### Added

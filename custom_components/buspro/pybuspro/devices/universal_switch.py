@@ -1,7 +1,7 @@
 import asyncio
 
 from .control import _UniversalSwitch, _ReadStatusOfUniversalSwitch
-from .device import Device, startup_read_delay
+from .device import Device, read_until_answered, startup_read_delay
 from ..helpers.enums import *
 
 
@@ -39,6 +39,7 @@ class UniversalSwitch(Device):
         payload = telegram.payload or []
         if len(payload) >= 2 and payload[0] == self._switch_number:
             self._switch_status = int(payload[1])
+            self._status_received = True
             self._call_device_updated()
 
     async def set_on(self):
@@ -75,13 +76,17 @@ class UniversalSwitch(Device):
 
     def _call_read_current_status_of_universal_switch(self, run_from_init=False):
 
-        async def read_current_state_of_universal_switch():
-            if run_from_init:
-                await asyncio.sleep(startup_read_delay(self._device_address, base=1))
-
+        async def send_read():
             read_status_of_universal_switch = _ReadStatusOfUniversalSwitch(self._buspro)
             read_status_of_universal_switch.subnet_id, read_status_of_universal_switch.device_id = self._device_address
             read_status_of_universal_switch.switch_number = self._switch_number
             await read_status_of_universal_switch.send()
+
+        async def read_current_state_of_universal_switch():
+            if not run_from_init:
+                await send_read()
+                return
+            await asyncio.sleep(startup_read_delay(self._device_address, base=1))
+            await read_until_answered(send_read, lambda: self._status_received)
 
         self._spawn(read_current_state_of_universal_switch())

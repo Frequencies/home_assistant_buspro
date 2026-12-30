@@ -540,6 +540,7 @@ class TestFloorHeatingInitialReadRetry(unittest.IsolatedAsyncioTestCase):
         import asyncio
         from unittest.mock import AsyncMock
         from custom_components.buspro.pybuspro.devices import climate as climate_module
+        from custom_components.buspro.pybuspro.devices import device as device_module
 
         buspro = MagicMock()
         buspro.client_address = CLIENT_ADDRESS
@@ -558,7 +559,7 @@ class TestFloorHeatingInitialReadRetry(unittest.IsolatedAsyncioTestCase):
 
         device.read_status = fake_read
         with patch.object(climate_module, "startup_read_delay", return_value=0), \
-                patch.object(climate_module, "_INITIAL_READ_RETRY_DELAYS", (0, 0, 0, 0, 0)):
+                patch.object(device_module, "STARTUP_READ_RETRY_DELAYS", (0, 0, 0, 0, 0)):
             device._call_read_current_status(run_from_init=True)
             await asyncio.gather(*device._pending_tasks)
         self.assertEqual(calls, [False, False, False])

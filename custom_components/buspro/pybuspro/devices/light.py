@@ -1,7 +1,7 @@
 import asyncio
 
 from .control import _ReadStatusOfChannels, _SingleChannelControl
-from .device import CommandNotConfirmed, Device, startup_read_delay
+from .device import CommandNotConfirmed, Device, read_until_answered, startup_read_delay
 from ..helpers.enums import *
 from ..helpers.generics import Generics
 
@@ -58,12 +58,14 @@ class Light(Device):
                 self._awaiting_ack = False
                 self._brightness = brightness
                 self._set_previous_brightness(self._brightness)
+                self._status_received = True
                 self._call_device_updated()
         elif telegram.operate_code == OperateCode.ReadStatusOfChannelsResponse:
             payload = telegram.payload
             if payload and self._channel <= payload[0] and self._channel < len(payload):
                 self._brightness = payload[self._channel]
                 self._set_previous_brightness(self._brightness)
+                self._status_received = True
                 self._call_device_updated()
         elif telegram.operate_code == OperateCode.SceneControlResponse:
             self._call_read_current_status_of_channels()
@@ -178,8 +180,10 @@ class Light(Device):
 
     def _call_read_current_status_of_channels(self, run_from_init=False):
         async def read_current_status_of_channels():
-            if run_from_init:
-                await asyncio.sleep(startup_read_delay(self._device_address, base=5))
-            await self.read_status()
+            if not run_from_init:
+                await self.read_status()
+                return
+            await asyncio.sleep(startup_read_delay(self._device_address, base=5))
+            await read_until_answered(self.read_status, lambda: self._status_received)
 
         self._spawn(read_current_status_of_channels())
