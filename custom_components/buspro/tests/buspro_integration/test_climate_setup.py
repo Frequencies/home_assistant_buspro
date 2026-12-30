@@ -150,7 +150,7 @@ class BusproACClimateTest(unittest.TestCase):
         self.addCleanup(sys.modules.pop, "custom_components.buspro.climate", None)
         self.climate = importlib.import_module("custom_components.buspro.climate")
 
-    def _entity(self, module=None):
+    def _entity(self, module=None, **kwargs):
         device = _FakeACDevice()
         # A plain namespace (not a MagicMock) so a missing
         # ``state_reconcile_interval`` behaves like the real "no module" or
@@ -165,6 +165,7 @@ class BusproACClimateTest(unittest.TestCase):
                 "test_ac",
                 device_info={"fake": True},
                 module=module,
+                **kwargs,
             )
         return entity, device
 
@@ -184,6 +185,40 @@ class BusproACClimateTest(unittest.TestCase):
                 HVACMode.DRY,
             ],
         )
+
+    def test_hvac_modes_restricted_to_configured_subset(self):
+        from custom_components.buspro.pybuspro.helpers.enums import PanelACMode
+
+        entity, _ = self._entity(
+            supported_hvac_modes=[PanelACMode.COOL, PanelACMode.DRY]
+        )
+        HVACMode = self.climate.HVACMode
+        # Canonical PanelACMode order (COOL, ..., DRY), not input order.
+        self.assertEqual(
+            entity.hvac_modes, [HVACMode.OFF, HVACMode.COOL, HVACMode.DRY]
+        )
+
+    def test_hvac_modes_unset_defaults_to_all_six(self):
+        """Backward compatibility: no configured subset behaves exactly as
+        before this became configurable."""
+        entity, _ = self._entity(supported_hvac_modes=None)
+        HVACMode = self.climate.HVACMode
+        self.assertEqual(
+            entity.hvac_modes,
+            [
+                HVACMode.OFF,
+                HVACMode.COOL,
+                HVACMode.HEAT,
+                HVACMode.FAN_ONLY,
+                HVACMode.AUTO,
+                HVACMode.DRY,
+            ],
+        )
+
+    def test_min_max_temp_use_configured_values(self):
+        entity, _ = self._entity(min_temp=18, max_temp=26)
+        self.assertEqual(entity.min_temp, 18)
+        self.assertEqual(entity.max_temp, 26)
 
     def test_hvac_mode_off_when_device_off(self):
         entity, device = self._entity()
@@ -321,6 +356,69 @@ class BusproACClimateTest(unittest.TestCase):
 
         self.assertEqual(len(created), 1)
         self.assertEqual(created[0]._polling_interval, timedelta(seconds=123))
+
+    def _setup_entry_with_device_config(self, extra_device_config):
+        const = importlib.import_module("custom_components.buspro.const")
+        device_config = {
+            const.CONF_DEVICE_TYPE: const.DEVICE_TYPE_AC,
+            "address": "1.10",
+            "name": "AC Device",
+            const.CONF_MODEL: "HDL Buspro AC Controller",
+            const.CONF_CHANNELS: [
+                {
+                    "name": "AC",
+                    const.CONF_OBJECT_ID: "ac1",
+                    const.CONF_UNIQUE_ID: "uid1",
+                }
+            ],
+            **extra_device_config,
+        }
+        module = SimpleNamespace(hdl=MagicMock())
+        hass = SimpleNamespace(
+            data={const.DATA_BUSPRO_CONFIG: {"entry_modules": {"e1": module}}}
+        )
+        config_entry = SimpleNamespace(
+            entry_id="e1",
+            data={},
+            options={const.CONF_MANAGED_DEVICES: [device_config]},
+        )
+        created = []
+        with patch(
+            "custom_components.buspro.pybuspro.devices.Climate",
+            side_effect=lambda *a, **k: MagicMock(),
+        ), patch("asyncio.ensure_future", side_effect=_no_op_ensure_future):
+            asyncio.run(
+                self.climate.async_setup_entry(hass, config_entry, created.extend)
+            )
+        self.assertEqual(len(created), 1)
+        return created[0]
+
+    def test_setup_entry_unconfigured_ac_matches_pre_existing_defaults(self):
+        """Backward compatibility: a device_config without the new keys gets
+        exactly the hardcoded 16-30 range and every hvac mode, as before."""
+        entity = self._setup_entry_with_device_config({})
+        self.assertEqual(entity.min_temp, 16)
+        self.assertEqual(entity.max_temp, 30)
+        self.assertIsNone(entity._supported_ac_modes)
+
+    def test_setup_entry_reads_configured_ac_options(self):
+        const = importlib.import_module("custom_components.buspro.const")
+        from custom_components.buspro.pybuspro.helpers.enums import PanelACMode
+
+        entity = self._setup_entry_with_device_config({
+            const.CONF_AC_HVAC_MODES: ["COOL", "FAN_ONLY"],
+            const.CONF_MIN_TEMP: 18,
+            const.CONF_MAX_TEMP: 26,
+        })
+        self.assertEqual(entity.min_temp, 18)
+        self.assertEqual(entity.max_temp, 26)
+        self.assertEqual(
+            entity._supported_ac_modes, [PanelACMode.COOL, PanelACMode.FAN_ONLY]
+        )
+        self.assertEqual(
+            entity.hvac_modes,
+            [self.climate.HVACMode.OFF, self.climate.HVACMode.COOL, self.climate.HVACMode.FAN_ONLY],
+        )
 
     def test_timer_cancelled_on_removal(self):
         module = SimpleNamespace(state_reconcile_interval=timedelta(seconds=30))

@@ -11,9 +11,12 @@ from homeassistant.const import CONF_ADDRESS, CONF_MODEL, CONF_NAME
 from custom_components.buspro import config_flow as cf
 from custom_components.buspro.flow import options as options_flow
 from custom_components.buspro.const import (
+    CONF_AC_HVAC_MODES,
     CONF_DEVICE_TYPE,
     CONF_HOST,
     CONF_MANAGED_DEVICES,
+    CONF_MAX_TEMP,
+    CONF_MIN_TEMP,
     CONF_PORT,
     CONF_SEND_PORT,
     CONF_RECEIVE_PORT,
@@ -21,8 +24,10 @@ from custom_components.buspro.const import (
     CONF_STATE_RECONCILE_INTERVAL,
     DEFAULT_CLIENT_ADDRESS,
     DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS,
+    DEVICE_TYPE_AC,
     DEVICE_TYPE_MIXED_OUTPUT,
 )
+from custom_components.buspro.pybuspro.helpers.enums import PanelACMode
 
 _VALID_INPUT = {
     CONF_HOST: '192.168.1.10',
@@ -185,6 +190,109 @@ class ConfigFlowTests(unittest.IsolatedAsyncioTestCase):
         finally:
             cf.vol.Schema = original_schema
             cf.selector.SelectSelector = original_select
+            if had_select_mode:
+                cf.selector.SelectSelectorMode = original_select_mode
+            else:
+                del cf.selector.SelectSelectorMode
+
+    async def test_ac_device_options_flow_hvac_modes_and_temp_limits(self):
+        entry = _FakeEntry(
+            data={CONF_HOST: '1.1.1.1', CONF_PORT: 6000},
+            options={},
+        )
+        flow = cf.BusproOptionsFlow(entry)
+        flow.hass = _FakeHass()
+
+        original_schema = cf.vol.Schema
+        original_select = cf.selector.SelectSelector
+        original_number = cf.selector.NumberSelector
+        had_select_mode = hasattr(cf.selector, 'SelectSelectorMode')
+        original_select_mode = getattr(cf.selector, 'SelectSelectorMode', None)
+        cf.vol.Schema = lambda value, *args, **kwargs: value
+        cf.selector.SelectSelector = lambda config=None: config
+        cf.selector.NumberSelector = lambda config=None: config
+        cf.selector.SelectSelectorMode = SimpleNamespace(DROPDOWN='dropdown')
+        try:
+            details_form = await flow.async_step_add_device(
+                {CONF_DEVICE_TYPE: DEVICE_TYPE_AC}
+            )
+            self.assertEqual(details_form['step_id'], 'device_details')
+            hvac_selector = details_form['data_schema'][CONF_AC_HVAC_MODES]
+            self.assertTrue(hvac_selector['multiple'])
+            self.assertEqual(
+                set(hvac_selector['options']), {mode.name for mode in PanelACMode}
+            )
+            # Unconfigured default matches the pre-existing behaviour.
+            self.assertEqual(
+                details_form['data_schema'][CONF_MIN_TEMP]['min'], -20
+            )
+
+            details_result = await flow.async_step_device_details({
+                CONF_ADDRESS: '1.2',
+                CONF_NAME: 'Living Room AC',
+                CONF_MODEL: 'HDL Buspro AC Controller',
+                CONF_AC_HVAC_MODES: ['COOL', 'DRY'],
+                CONF_MIN_TEMP: 18,
+                CONF_MAX_TEMP: 26,
+            })
+            self.assertEqual(details_result['step_id'], 'device_channels')
+
+            saved_result = await flow.async_step_device_channels(
+                {'channel_climate': 'Living Room AC'}
+            )
+            device = saved_result['data'][CONF_MANAGED_DEVICES][0]
+            self.assertEqual(device[CONF_AC_HVAC_MODES], ['COOL', 'DRY'])
+            self.assertEqual(device[CONF_MIN_TEMP], 18)
+            self.assertEqual(device[CONF_MAX_TEMP], 26)
+        finally:
+            cf.vol.Schema = original_schema
+            cf.selector.SelectSelector = original_select
+            cf.selector.NumberSelector = original_number
+            if had_select_mode:
+                cf.selector.SelectSelectorMode = original_select_mode
+            else:
+                del cf.selector.SelectSelectorMode
+
+    async def test_ac_device_options_flow_defaults_when_unset(self):
+        """Backward compatibility: submitting the form's own defaults keeps
+        every hvac mode and the pre-existing 16-30 range."""
+        entry = _FakeEntry(
+            data={CONF_HOST: '1.1.1.1', CONF_PORT: 6000},
+            options={},
+        )
+        flow = cf.BusproOptionsFlow(entry)
+        flow.hass = _FakeHass()
+
+        original_schema = cf.vol.Schema
+        original_select = cf.selector.SelectSelector
+        original_number = cf.selector.NumberSelector
+        had_select_mode = hasattr(cf.selector, 'SelectSelectorMode')
+        original_select_mode = getattr(cf.selector, 'SelectSelectorMode', None)
+        cf.vol.Schema = lambda value, *args, **kwargs: value
+        cf.selector.SelectSelector = lambda config=None: config
+        cf.selector.NumberSelector = lambda config=None: config
+        cf.selector.SelectSelectorMode = SimpleNamespace(DROPDOWN='dropdown')
+        try:
+            await flow.async_step_add_device({CONF_DEVICE_TYPE: DEVICE_TYPE_AC})
+            details_result = await flow.async_step_device_details({
+                CONF_ADDRESS: '1.2',
+                CONF_NAME: 'Living Room AC',
+                CONF_MODEL: 'HDL Buspro AC Controller',
+                CONF_AC_HVAC_MODES: [mode.name for mode in PanelACMode],
+                CONF_MIN_TEMP: 16,
+                CONF_MAX_TEMP: 30,
+            })
+            saved_result = await flow.async_step_device_channels(
+                {'channel_climate': 'Living Room AC'}
+            )
+            device = saved_result['data'][CONF_MANAGED_DEVICES][0]
+            self.assertNotIn(CONF_AC_HVAC_MODES, device)
+            self.assertEqual(device[CONF_MIN_TEMP], 16)
+            self.assertEqual(device[CONF_MAX_TEMP], 30)
+        finally:
+            cf.vol.Schema = original_schema
+            cf.selector.SelectSelector = original_select
+            cf.selector.NumberSelector = original_number
             if had_select_mode:
                 cf.selector.SelectSelectorMode = original_select_mode
             else:

@@ -14,6 +14,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 
 from ..catalog import DeviceSpec
 from ..const import (
+    CONF_AC_HVAC_MODES,
     CONF_CHANNEL_COUNT,
     CONF_CHANNEL_ENABLED,
     CONF_CHANNEL_LOAD_TYPE,
@@ -22,6 +23,8 @@ from ..const import (
     CONF_COLOR_GROUPS,
     CONF_DEVICE_GROUP,
     CONF_DEVICE_TYPE,
+    CONF_MAX_TEMP,
+    CONF_MIN_TEMP,
     CONF_MODEL,
     CONF_OBJECT_ID,
     CONF_SUGGESTED_AREA,
@@ -227,6 +230,15 @@ def device_record(
         record[CONF_DEVICE_GROUP] = group
     if suggested_area:
         record[CONF_SUGGESTED_AREA] = suggested_area
+    hvac_modes = device.get(CONF_AC_HVAC_MODES)
+    if hvac_modes:
+        record[CONF_AC_HVAC_MODES] = list(hvac_modes)
+    min_temp = device.get(CONF_MIN_TEMP)
+    if min_temp is not None:
+        record[CONF_MIN_TEMP] = min_temp
+    max_temp = device.get(CONF_MAX_TEMP)
+    if max_temp is not None:
+        record[CONF_MAX_TEMP] = max_temp
     return record
 
 

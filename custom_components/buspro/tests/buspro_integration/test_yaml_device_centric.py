@@ -198,6 +198,36 @@ class DeviceRecordTest(unittest.TestCase):
         self.assertTrue(channels["climate"]["enabled"])
         self.assertEqual(channels["climate"]["name"], "AC Climate")
 
+    def test_ac_hvac_modes_and_temp_limits_pass_through(self):
+        record = device_record(
+            {
+                "address": "3.1",
+                "name": "AC",
+                "model": "HDL-M/HVAC8.1",
+                "device_type": "ac",
+                "hvac_modes": ["COOL", "DRY"],
+                "min_temp": 18,
+                "max_temp": 26,
+            },
+            DEVICE_CATALOG,
+            LOGGER,
+        )
+        self.assertEqual(record["hvac_modes"], ["COOL", "DRY"])
+        self.assertEqual(record["min_temp"], 18)
+        self.assertEqual(record["max_temp"], 26)
+
+    def test_ac_hvac_modes_and_temp_limits_unset_by_default(self):
+        """Backward compatibility: a plain entry carries none of these keys,
+        so runtime setup falls back to the pre-existing defaults."""
+        record = device_record(
+            {"address": "3.1", "name": "AC", "model": "HDL-M/HVAC8.1", "device_type": "ac"},
+            DEVICE_CATALOG,
+            LOGGER,
+        )
+        self.assertNotIn("hvac_modes", record)
+        self.assertNotIn("min_temp", record)
+        self.assertNotIn("max_temp", record)
+
     def test_configurable_outputs_use_listed_numbers(self):
         record = device_record(
             {"address": "3.5", "name": "Fan", "device_type": "fan",

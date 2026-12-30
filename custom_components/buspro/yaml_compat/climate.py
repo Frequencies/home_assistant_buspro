@@ -19,6 +19,8 @@ from ..const import (
     CONF_OBJECT_ID,
     CONF_UNIQUE_ID,
     DEFAULT_OBJECT_ID,
+    CONF_MIN_TEMP,
+    CONF_MAX_TEMP,
     DEVICE_TYPE_FLOOR_HEATING,
     DOMAIN,
     CONF_ENABLE_CONFIRMATION,
@@ -38,8 +40,6 @@ CONF_RELAY_ADDRESS = "relay_address"
 CONF_CHANNEL = "channel"
 CONF_TYPE = "type"
 CONF_FH_DEVICE_TYPE = "floor_heating_device_type"
-CONF_MIN_TEMP = "min_temp"
-CONF_MAX_TEMP = "max_temp"
 CONF_PRECISION = "precision"
 
 

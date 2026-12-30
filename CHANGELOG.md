@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Per-unit AC capability limits.** An AC's supported HVAC modes and target
+  temperature range can now be set per device, in the options flow (on the
+  AC's device details step) or with `hvac_modes` / `min_temp` / `max_temp` in
+  device-centric YAML. Left unset, a unit offers every mode and the
+  pre-existing 16-30 °C range, exactly as before.
+
 ### Fixed
 
 - **Startup reads could leave lights, switches, covers, relays, universal

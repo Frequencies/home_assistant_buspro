@@ -108,6 +108,17 @@ HA_PRESET_TO_HDL = {
 }
 HDL_TO_HA_PRESET = {hdl: preset for preset, hdl in HA_PRESET_TO_HDL.items()}
 
+# Per-device AC capability overrides (managed devices and device-centric
+# YAML; the legacy ``climate:`` platform already has its own min/max temp
+# keys in yaml_compat/climate.py). All optional: unset keeps every
+# ``PanelACMode`` offered and the pre-existing 16-30 °C range, exactly as
+# before these became configurable.
+CONF_AC_HVAC_MODES = "hvac_modes"
+CONF_MIN_TEMP = "min_temp"
+CONF_MAX_TEMP = "max_temp"
+DEFAULT_AC_MIN_TEMP = 16
+DEFAULT_AC_MAX_TEMP = 30
+
 # Periodic safety-net re-poll for push-based entities (light/switch/cover/
 # climate): user-configurable in the gateway options step; this is only the
 # fallback used until the user sets (or before they ever set) their own value.

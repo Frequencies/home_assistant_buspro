@@ -13,6 +13,7 @@ from homeassistant.const import (
 
 from .const import (
     COMPOUND_SENSOR_TYPES,
+    CONF_AC_HVAC_MODES,
     CONF_CHANNEL_ENABLED,
     CONF_CHANNEL_LOAD_TYPE,
     CONF_CHANNEL_NUMBER,
@@ -22,6 +23,8 @@ from .const import (
     CONF_DEVICE_TYPE,
     CONF_ENTITIES,
     CONF_MANUFACTURER,
+    CONF_MAX_TEMP,
+    CONF_MIN_TEMP,
     CONF_MODEL,
     CONF_OBJECT_ID,
     CONF_OFFSET,
@@ -33,6 +36,7 @@ from .const import (
     DEVICE_TYPE_DIMMER,
     DEVICE_TYPE_RELAY,
 )
+from .pybuspro.helpers.enums import PanelACMode
 
 
 def parse_client_address(value):
@@ -103,4 +107,10 @@ MANAGED_YAML_DEVICE_SCHEMA = vol.Schema({
     vol.Optional(CONF_COLOR_GROUPS): vol.All(cv.ensure_list, [COLOR_GROUP_SCHEMA]),
     vol.Optional(CONF_DEVICE_GROUP): cv.string,
     vol.Optional(CONF_SUGGESTED_AREA): cv.string,
+    # AC only; a device of another type with these set has them ignored.
+    vol.Optional(CONF_AC_HVAC_MODES): vol.All(
+        cv.ensure_list, [vol.In([mode.name for mode in PanelACMode])]
+    ),
+    vol.Optional(CONF_MIN_TEMP): vol.Coerce(float),
+    vol.Optional(CONF_MAX_TEMP): vol.Coerce(float),
 })
