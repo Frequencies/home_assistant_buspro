@@ -28,6 +28,9 @@ from .const import (
     PRESET_HOME,
     PRESET_NONE,
     PRESET_SLEEP,
+    CONF_AC_HVAC_MODES,
+    CONF_MAX_TEMP,
+    CONF_MIN_TEMP,
     CONF_OBJECT_ID,
     CONF_UNIQUE_ID,
     CONF_CHANNELS,
@@ -35,6 +38,8 @@ from .const import (
     CONF_DEVICE_TYPE,
     CONF_MODEL,
     DATA_BUSPRO_CONFIG,
+    DEFAULT_AC_MAX_TEMP,
+    DEFAULT_AC_MIN_TEMP,
     DEVICE_TYPE_AC,
     DEVICE_TYPE_FLOOR_HEATING,
 )
@@ -71,6 +76,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             info = managed_device_info(device_config)
             channel = device_config[CONF_CHANNELS][0]
             device = Climate(module.hdl, address, channel[CONF_NAME])
+            mode_names = device_config.get(CONF_AC_HVAC_MODES)
             entities.append(
                 BusproACClimate(
                     hass,
@@ -78,11 +84,16 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                     None,
                     channel[CONF_OBJECT_ID],
                     channel[CONF_UNIQUE_ID],
-                    min_temp=16,
-                    max_temp=30,
+                    min_temp=device_config.get(CONF_MIN_TEMP, DEFAULT_AC_MIN_TEMP),
+                    max_temp=device_config.get(CONF_MAX_TEMP, DEFAULT_AC_MAX_TEMP),
                     precision=1,
                     device_info=info,
                     module=module,
+                    supported_hvac_modes=(
+                        [PanelACMode[name] for name in mode_names]
+                        if mode_names
+                        else None
+                    ),
                 )
             )
             continue
@@ -300,6 +311,7 @@ class BusproACClimate(_BusproClimateBase):
         precision=None,
         device_info=None,
         module=None,
+        supported_hvac_modes: Optional[List[PanelACMode]] = None,
     ):
         super().__init__(
             hass,
@@ -319,6 +331,9 @@ class BusproACClimate(_BusproClimateBase):
             | ClimateEntityFeature.TURN_OFF
             | ClimateEntityFeature.TURN_ON
         )
+        # None means every PanelACMode (the pre-existing behaviour, kept as
+        # the default so an unconfigured unit is unaffected).
+        self._supported_ac_modes = supported_hvac_modes
 
     @property
     def hvac_action(self) -> HVACAction:
@@ -336,7 +351,18 @@ class BusproACClimate(_BusproClimateBase):
 
     @property
     def hvac_modes(self) -> List[HVACMode]:
-        return [HVACMode.OFF, *_AC_MODE_TO_HVAC_MODE.values()]
+        if self._supported_ac_modes is None:
+            return [HVACMode.OFF, *_AC_MODE_TO_HVAC_MODE.values()]
+        # Walk PanelACMode (not the configured list) to keep the canonical
+        # order regardless of how the user picked them.
+        return [
+            HVACMode.OFF,
+            *(
+                _AC_MODE_TO_HVAC_MODE[mode.value]
+                for mode in PanelACMode
+                if mode in self._supported_ac_modes
+            ),
+        ]
 
     async def async_turn_off(self) -> None:
         await self.async_set_hvac_mode(HVACMode.OFF)

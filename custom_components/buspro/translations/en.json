@@ -88,7 +88,15 @@
           "address": "Buspro address (subnet.device)",
           "model": "Model",
           "channel_count": "Number of channels",
-          "remove_device": "Remove this UI-managed device"
+          "remove_device": "Remove this UI-managed device",
+          "hvac_modes": "Supported HVAC modes",
+          "min_temp": "Minimum target temperature",
+          "max_temp": "Maximum target temperature"
+        },
+        "data_description": {
+          "hvac_modes": "AC only. Optional; leave every mode selected (the default) for a unit that supports them all.",
+          "min_temp": "AC only. Optional; defaults to 16.",
+          "max_temp": "AC only. Optional; defaults to 30."
         }
       },
       "device_channels": {
@@ -240,6 +248,15 @@
     "gateway_selection": {
       "options": {
         "manual": "Enter IP manually"
+      }
+    },
+    "ac_hvac_mode": {
+      "options": {
+        "COOL": "Cool",
+        "HEAT": "Heat",
+        "FAN_ONLY": "Fan only",
+        "AUTO": "Auto",
+        "DRY": "Dry"
       }
     }
   }

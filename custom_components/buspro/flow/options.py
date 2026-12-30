@@ -9,15 +9,21 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers import selector
 
 from ..const import (
+    CONF_AC_HVAC_MODES,
     CONF_CHANNEL_COUNT,
     CONF_CLIENT_ADDRESS,
     CONF_CHANNEL_NUMBER,
     CONF_CHANNELS,
     CONF_COLOR_GROUPS,
     CONF_DEVICE_TYPE,
+    CONF_MAX_TEMP,
+    CONF_MIN_TEMP,
     CONF_STATE_RECONCILE_INTERVAL,
     DATA_BUSPRO_CONFIG,
+    DEFAULT_AC_MAX_TEMP,
+    DEFAULT_AC_MIN_TEMP,
     DEFAULT_STATE_RECONCILE_INTERVAL_SECONDS,
+    DEVICE_TYPE_AC,
     DEVICE_TYPE_DIMMER,
     DOMAIN,
     CONF_HOST,
@@ -28,6 +34,7 @@ from ..const import (
     DEFAULT_CLIENT_ADDRESS,
 )
 from ..catalog import DEVICE_CATALOG
+from ..pybuspro.helpers.enums import PanelACMode
 from ..managed import (
     DEVICE_TYPE_LABELS,
     build_channels,
@@ -60,6 +67,7 @@ from .helpers import (
 _LOGGER = logging.getLogger(__name__)
 CONF_REMOVE_DEVICE = "remove_device"
 _UNKNOWN_MODEL = "Unknown device"
+_ALL_AC_MODE_NAMES = {mode.name for mode in PanelACMode}
 
 
 class BusproOptionsFlow(config_entries.OptionsFlow):
@@ -303,6 +311,7 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
         draft = self._device_draft or {}
         device_type = self._device_type or draft.get(CONF_DEVICE_TYPE)
         models = models_for_type(device_type)
+        ac_capable = device_type == DEVICE_TYPE_AC
 
         if user_input is not None:
             if self._editing_address and user_input.get(CONF_REMOVE_DEVICE):
@@ -346,6 +355,21 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
                 }
                 if draft.get(CONF_COLOR_GROUPS):
                     self._device_draft[CONF_COLOR_GROUPS] = draft[CONF_COLOR_GROUPS]
+                if ac_capable:
+                    # Storing "every mode" (an empty selection, which would
+                    # otherwise leave the unit with no mode but Off, counts
+                    # as the same thing) is identical to leaving this unset.
+                    selected_modes = set(user_input.get(CONF_AC_HVAC_MODES) or ())
+                    if selected_modes and selected_modes != _ALL_AC_MODE_NAMES:
+                        self._device_draft[CONF_AC_HVAC_MODES] = sorted(
+                            selected_modes, key=lambda name: PanelACMode[name].value
+                        )
+                    self._device_draft[CONF_MIN_TEMP] = user_input.get(
+                        CONF_MIN_TEMP, DEFAULT_AC_MIN_TEMP
+                    )
+                    self._device_draft[CONF_MAX_TEMP] = user_input.get(
+                        CONF_MAX_TEMP, DEFAULT_AC_MAX_TEMP
+                    )
                 return await self.async_step_device_channels()
 
         form_values = user_input or draft
@@ -391,6 +415,42 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
                     ),
                     step=1,
                     mode=selector.NumberSelectorMode.BOX,
+                )
+            )
+        if ac_capable:
+            schema[
+                vol.Optional(
+                    CONF_AC_HVAC_MODES,
+                    default=form_values.get(
+                        CONF_AC_HVAC_MODES, [mode.name for mode in PanelACMode]
+                    ),
+                )
+            ] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[mode.name for mode in PanelACMode],
+                    multiple=True,
+                    translation_key="ac_hvac_mode",
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            )
+            schema[
+                vol.Optional(
+                    CONF_MIN_TEMP,
+                    default=form_values.get(CONF_MIN_TEMP, DEFAULT_AC_MIN_TEMP),
+                )
+            ] = selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=-20, max=60, step=1, mode=selector.NumberSelectorMode.BOX
+                )
+            )
+            schema[
+                vol.Optional(
+                    CONF_MAX_TEMP,
+                    default=form_values.get(CONF_MAX_TEMP, DEFAULT_AC_MAX_TEMP),
+                )
+            ] = selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=-20, max=60, step=1, mode=selector.NumberSelectorMode.BOX
                 )
             )
         if self._editing_address is not None:
