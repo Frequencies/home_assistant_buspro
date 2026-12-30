@@ -157,6 +157,14 @@ def ensure_homeassistant_stubs():
     ha_selector.TextSelectorConfig = lambda **kw: kw
     ha_selector.SelectSelector = lambda cfg=None: None
     ha_selector.SelectSelectorConfig = lambda **kw: kw
+    ha_selector.NumberSelector = lambda cfg=None: cfg
+    ha_selector.NumberSelectorConfig = lambda **kw: kw
+    ha_selector.BooleanSelector = lambda cfg=None: None
+
+    class _NumberSelectorMode:  # pragma: no cover - stub
+        BOX = 'box'
+        SLIDER = 'slider'
+    ha_selector.NumberSelectorMode = _NumberSelectorMode
 
     ha_translation = types.ModuleType('homeassistant.helpers.translation')
 
