@@ -139,5 +139,50 @@ class TestSwitchSceneControlResponse(unittest.TestCase):
         self.assertEqual(device._brightness, initial)
 
 
+class TestSwitchInitialReadRetry(unittest.IsolatedAsyncioTestCase):
+    """Switch has no read_status of its own; its startup read goes through
+    Device's base _call_read_current_status_of_channels, which now retries
+    too (shared device.read_until_answered, as proven first for
+    FloorHeating)."""
+
+    async def test_read_repeats_until_status_received(self):
+        import asyncio
+        from custom_components.buspro.pybuspro.devices import device as device_module
+
+        sent = []
+
+        class _Network:
+            async def send_telegram(self, telegram):
+                sent.append(telegram)
+                if len(sent) == 3:
+                    device._status_received = True
+                # Simulate the dedup window expiring between retries so a
+                # zero-delay test can still observe every retry attempt.
+                buspro._query_dedup["last_queries"].clear()
+
+        class _Buspro:
+            client_address = CLIENT_ADDRESS
+            _query_dedup = None
+
+            def register_telegram_received_device_cb(self, callback, address, postfix=None):
+                pass
+
+            def unregister_telegram_received_device_cb(self, callback, address, postfix=None):
+                pass
+
+        buspro = _Buspro()
+        buspro.network_interface = _Network()
+        with patch("asyncio.ensure_future", side_effect=_no_op_ensure_future):
+            device = Switch(buspro, DEVICE_ADDRESS, channel_number=CHANNEL)
+        device._pending_tasks.clear()
+        device._status_received = False
+
+        with patch.object(device_module, "startup_read_delay", return_value=0), \
+                patch.object(device_module, "STARTUP_READ_RETRY_DELAYS", (0, 0, 0, 0, 0)):
+            device._call_read_current_status_of_channels(run_from_init=True)
+            await asyncio.gather(*device._pending_tasks)
+        self.assertEqual(len(sent), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

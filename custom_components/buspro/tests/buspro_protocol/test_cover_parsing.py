@@ -141,5 +141,33 @@ class TestCoverReadStatusofCurtainSwitchResponse(unittest.TestCase):
         device._call_device_updated.assert_not_called()
 
 
+class TestCoverInitialReadRetry(unittest.IsolatedAsyncioTestCase):
+    """A lost startup read is repeated until the channel answers (shared
+    device.read_until_answered, as proven first for FloorHeating)."""
+
+    async def test_read_repeats_until_status_received(self):
+        import asyncio
+        from custom_components.buspro.pybuspro.devices import cover as cover_module
+        from custom_components.buspro.pybuspro.devices import device as device_module
+
+        device = _make_cover()
+        device._pending_tasks.clear()
+        device.close()
+        device._status_received = False
+        calls = []
+
+        async def fake_read():
+            calls.append(None)
+            if len(calls) == 3:
+                device._status_received = True
+
+        device.read_status = fake_read
+        with patch.object(cover_module, "startup_read_delay", return_value=0), \
+                patch.object(device_module, "STARTUP_READ_RETRY_DELAYS", (0, 0, 0, 0, 0)):
+            device._call_read_status(run_from_init=True)
+            await asyncio.gather(*device._pending_tasks)
+        self.assertEqual(len(calls), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

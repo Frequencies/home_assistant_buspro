@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[2]))
 
-from pybuspro.devices.device import Device, startup_read_delay  # noqa: E402
+from pybuspro.devices.device import Device, read_until_answered, startup_read_delay  # noqa: E402
 
 
 class _MockLogger:
@@ -182,6 +182,49 @@ class NumericConversionTest(unittest.TestCase):
         brightness_small = 1
         brightness_clamped = max(1, int(round(brightness_small / 255 * 100)))
         self.assertEqual(brightness_clamped, 1)
+
+
+class ReadUntilAnsweredTest(unittest.IsolatedAsyncioTestCase):
+    """The shared startup-read retry helper (extracted from FloorHeating)."""
+
+    async def test_stops_as_soon_as_answered(self):
+        """Repeats the read, with no delay between tries, until answered."""
+        calls = []
+        answered = False
+
+        async def send_read():
+            calls.append(None)
+            nonlocal answered
+            if len(calls) == 3:
+                answered = True
+
+        await read_until_answered(send_read, lambda: answered, retry_delays=(0, 0, 0, 0, 0))
+        self.assertEqual(len(calls), 3)
+
+    async def test_gives_up_after_the_last_retry_delay(self):
+        """Never answered: every retry delay is used, then it returns."""
+        calls = []
+
+        async def send_read():
+            calls.append(None)
+
+        await read_until_answered(send_read, lambda: False, retry_delays=(0, 0, 0))
+        self.assertEqual(len(calls), 3)
+
+    async def test_default_retry_delays_come_from_the_device_module(self):
+        """With no retry_delays argument, patching the module constant (as
+        every device-class test does) changes the retry count used."""
+        from unittest.mock import patch
+        from pybuspro.devices import device as device_module
+
+        calls = []
+
+        async def send_read():
+            calls.append(None)
+
+        with patch.object(device_module, "STARTUP_READ_RETRY_DELAYS", (0, 0)):
+            await read_until_answered(send_read, lambda: False)
+        self.assertEqual(len(calls), 2)
 
 
 if __name__ == "__main__":
