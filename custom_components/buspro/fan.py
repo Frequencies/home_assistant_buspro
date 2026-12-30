@@ -49,9 +49,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             continue
         address = tuple(int(part) for part in device_config["address"].split("."))
         info = managed_device_info(device_config)
-        dimmable = bool(
-            DEVICE_CATALOG[device_config["model"]].get("dimmable", True)
-        )
+        dimmable = DEVICE_CATALOG[device_config["model"]].dimmable
         for channel in device_config[CONF_CHANNELS]:
             channel_enabled, create = managed_channel_state(
                 entity_registry, "fan", channel

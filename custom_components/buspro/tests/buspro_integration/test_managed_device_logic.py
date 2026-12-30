@@ -8,6 +8,15 @@ from pathlib import Path
 
 BUSPRO_PATH = Path(__file__).parents[2]
 
+_spec_spec = importlib.util.spec_from_file_location(
+    "_buspro_model_spec_test",
+    BUSPRO_PATH / "catalog" / "model_spec.py",
+)
+_spec_module = importlib.util.module_from_spec(_spec_spec)
+sys.modules[_spec_spec.name] = _spec_module
+_spec_spec.loader.exec_module(_spec_module)
+DeviceSpec = _spec_module.DeviceSpec
+
 spec = importlib.util.spec_from_file_location(
     "_buspro_managed_logic_test",
     BUSPRO_PATH / "managed" / "logic.py",
@@ -51,12 +60,9 @@ class ManagedDeviceLogicTest(unittest.TestCase):
 
     def test_catalog_model_has_fixed_physical_count(self):
         catalog = {
-            "HDL-MR1210.433": {"channels": 12},
-            "HDL-MR1610.433": {"channels": 16},
-            "Generic relay": {
-                "channels": 64,
-                "configurable_channels": True,
-            },
+            "HDL-MR1210.433": DeviceSpec(channels=12),
+            "HDL-MR1610.433": DeviceSpec(channels=16),
+            "Generic relay": DeviceSpec(channels=64, configurable_channels=True),
         }
 
         self.assertEqual(fixed_channel_count(catalog, "HDL-MR1210.433"), 12)

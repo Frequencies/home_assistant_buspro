@@ -19,7 +19,6 @@ from ..const import (
     CONF_OBJECT_ID,
     CONF_UNIQUE_ID,
     DEFAULT_OBJECT_ID,
-    CONF_DEVICE_TYPE,
     DEVICE_TYPE_FLOOR_HEATING,
     DOMAIN,
     CONF_ENABLE_CONFIRMATION,
@@ -102,13 +101,12 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
         registered = matches[0] if matches else None
         if registered is None or not registered.model:
             return None
-        spec = DEVICE_CATALOG.get(registered.model, {})
-        if spec.get(CONF_DEVICE_TYPE) != DEVICE_TYPE_FLOOR_HEATING:
+        spec = DEVICE_CATALOG.get(registered.model)
+        if spec is None or spec.device_type != DEVICE_TYPE_FLOOR_HEATING:
             return None
-        channels = spec.get("channels")
-        if channels is None:
+        if spec.channels is None:
             return None
-        return int(channels)
+        return int(spec.channels)
 
     for device_config in config[CONF_DEVICES]:
         address = device_config[CONF_ADDRESS]

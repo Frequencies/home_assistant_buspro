@@ -12,6 +12,7 @@ from typing import Any
 
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 
+from ..catalog import DeviceSpec
 from ..const import (
     CONF_CHANNEL_COUNT,
     CONF_CHANNEL_ENABLED,
@@ -117,7 +118,9 @@ def _group_channel_keys(
 
 
 def device_record(
-    device: dict[str, Any], device_catalog: dict[str, Any], logger: logging.Logger = _LOGGER
+    device: dict[str, Any],
+    device_catalog: dict[str, DeviceSpec],
+    logger: logging.Logger = _LOGGER,
 ) -> dict[str, Any] | None:
     """Return the managed-device record for one device-centric YAML entry,
     or None (with a warning) when it cannot be set up."""
@@ -132,20 +135,20 @@ def device_record(
         logger.warning("%s: address must be subnet.device; skipped", label)
         return None
     spec = device_catalog.get(model)
-    if spec is None or "device_type" not in spec:
+    if spec is None or spec.device_type is None:
         logger.warning("%s: unknown model %r; skipped", label, model)
         return None
-    if spec["device_type"] != device_type:
+    if spec.device_type != device_type:
         logger.warning(
             "%s: model %s is a %s device, not %s; skipped",
-            label, model, spec["device_type"], device_type,
+            label, model, spec.device_type, device_type,
         )
         return None
 
     yaml_channels = device.get(CONF_CHANNELS)
-    if "capabilities" in spec:
-        keys = list(spec["capabilities"])
-    elif spec.get("configurable_channels", False):
+    if spec.capabilities:
+        keys = list(spec.capabilities)
+    elif spec.configurable_channels:
         # Only the listed outputs exist; their count is not fixed by the model.
         numbers = [c.get(CONF_CHANNEL_NUMBER) for c in yaml_channels or ()]
         try:
@@ -153,13 +156,13 @@ def device_record(
         except (TypeError, ValueError):
             logger.warning("%s: channel numbers must be integers; skipped", label)
             return None
-        if keys[0] < 1 or keys[-1] > int(spec["channels"]):
+        if keys[0] < 1 or keys[-1] > int(spec.channels):
             logger.warning(
-                "%s: channel numbers must be 1..%s; skipped", label, spec["channels"]
+                "%s: channel numbers must be 1..%s; skipped", label, spec.channels
             )
             return None
     else:
-        keys = list(range(1, int(spec["channels"]) + 1))
+        keys = list(range(1, int(spec.channels) + 1))
 
     if group is not None:
         # A virtual device owns only the channels it lists; the rest belong
@@ -171,7 +174,7 @@ def device_record(
         if keys is None:
             return None
 
-    channel_types = spec.get("channel_types")
+    channel_types = spec.channel_types
     if channel_types is None and model_needs_channel_load_types(spec):
         channel_types = _load_types(yaml_channels, keys, label, logger)
         if channel_types is None:
@@ -253,7 +256,7 @@ def _color_groups(device, device_type, address, name, keys, label, logger):
 
 def device_records(
     devices: list[dict[str, Any]],
-    device_catalog: dict[str, Any],
+    device_catalog: dict[str, DeviceSpec],
     logger: logging.Logger = _LOGGER,
 ) -> list[dict[str, Any]]:
     """Managed-device records for the device-centric entries of ``devices``.

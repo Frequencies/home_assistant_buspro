@@ -5,6 +5,7 @@ from ..const import (
     DEVICE_TYPE_MIXED_OUTPUT,
     DEVICE_TYPE_RELAY,
 )
+from .model_spec import DeviceSpec
 
 
 _MHIOU_CHANNEL_TYPES = {
@@ -15,20 +16,20 @@ _MHIOU_CHANNEL_TYPES = {
 
 
 MIXED_OUTPUT_MODELS = {
-    model: {
-        "device_type": DEVICE_TYPE_MIXED_OUTPUT,
-        "channels": 12,
-        "channel_types": dict(_MHIOU_CHANNEL_TYPES),
-    }
+    model: DeviceSpec(
+        device_type=DEVICE_TYPE_MIXED_OUTPUT,
+        channels=12,
+        channel_types=dict(_MHIOU_CHANNEL_TYPES),
+    )
     for model in ("HDL-MHIOU.432", "HDL-MHIOU-II.432")
 }
 
 # A physical module whose relay/dimmer split does not match any fixed SKU
 # above; each YAML channel declares its own load_type instead of a catalog
 # channel_types map (see yaml_compat/devices.py).
-MIXED_OUTPUT_MODELS["HDL Buspro Mixed Output"] = {
-    "device_type": DEVICE_TYPE_MIXED_OUTPUT,
-    "channels": 64,
-    "configurable_channels": True,
-    "generic": True,
-}
+MIXED_OUTPUT_MODELS["HDL Buspro Mixed Output"] = DeviceSpec(
+    device_type=DEVICE_TYPE_MIXED_OUTPUT,
+    channels=64,
+    configurable_channels=True,
+    generic=True,
+)

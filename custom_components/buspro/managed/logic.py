@@ -1,7 +1,14 @@
 """Pure helpers for Buspro managed-device configuration."""
 
+from typing import TYPE_CHECKING
 
-def model_needs_channel_load_types(spec: dict) -> bool:
+if TYPE_CHECKING:
+    # Only for type checkers: a real import here would break this module's
+    # standalone loading (see the managed-device-logic tests).
+    from ..catalog import DeviceSpec
+
+
+def model_needs_channel_load_types(spec: "DeviceSpec") -> bool:
     """Return whether a catalog model's channels need their own load type.
 
     A generic mixed-output model has no fixed catalog channel_types map, so
@@ -15,9 +22,9 @@ def model_needs_channel_load_types(spec: dict) -> bool:
     from ..const import DEVICE_TYPE_MIXED_OUTPUT
 
     return (
-        spec.get("device_type") == DEVICE_TYPE_MIXED_OUTPUT
-        and spec.get("configurable_channels", False)
-        and "channel_types" not in spec
+        spec.device_type == DEVICE_TYPE_MIXED_OUTPUT
+        and spec.configurable_channels
+        and spec.channel_types is None
     )
 
 
@@ -133,13 +140,9 @@ def removed_managed_unique_ids(old_devices, new_devices):
 def fixed_channel_count(device_catalog, model):
     """Return a catalogued model's physical channel count, if fixed."""
     spec = device_catalog.get(model)
-    if (
-        spec is None
-        or "channels" not in spec
-        or spec.get("configurable_channels", False)
-    ):
+    if spec is None or spec.channels is None or spec.configurable_channels:
         return None
-    return int(spec["channels"])
+    return int(spec.channels)
 
 
 def models_for_device_type(device_catalog, device_type):
@@ -147,7 +150,7 @@ def models_for_device_type(device_catalog, device_type):
     return [
         model
         for model, spec in device_catalog.items()
-        if spec.get("device_type") == device_type
+        if spec.device_type == device_type
         and not model_needs_channel_load_types(spec)
     ]
 

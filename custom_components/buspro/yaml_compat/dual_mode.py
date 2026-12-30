@@ -196,7 +196,8 @@ def _normalize_entity_centric(
         logger.warning(f"Unknown model '{model}' at address {address}")
 
     # Validate and infer profile
-    inferred_profile = device_catalog.get(model, {}).get(CONF_PROFILE)
+    catalog_spec = device_catalog.get(model)
+    inferred_profile = catalog_spec.profile if catalog_spec is not None else None
 
     if (
         isinstance(profile, str)

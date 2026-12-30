@@ -51,7 +51,7 @@ class ScanMappingTest(unittest.TestCase):
 
 class ChannelTypeHintTest(unittest.TestCase):
     def test_mhiou_hint_groups_ranges_with_localized_labels(self):
-        types = fh.DEVICE_CATALOG["HDL-MHIOU.432"]["channel_types"]
+        types = fh.DEVICE_CATALOG["HDL-MHIOU.432"].channel_types
         hint = fh.channel_type_hint(
             {"component.buspro.selector.device_type.options.dimmer": "Variateur"},
             list(range(1, 13)),
