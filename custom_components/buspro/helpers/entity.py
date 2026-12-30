@@ -6,7 +6,7 @@ import re
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 
-from ..catalog import DEVICE_CATALOG
+from ..catalog import DEVICE_CATALOG, DeviceSpec
 from ..managed.logic import registry_disabled_update
 from ..const import (
     CONF_MANUFACTURER,
@@ -25,13 +25,13 @@ def catalog_sensor(module, address, device_config, profile=None):
     A ``profile`` the user chose explicitly wins, including ``sensor_status``.
     Only a missing profile (``None``) falls back to the catalog profile.
     """
-    spec = DEVICE_CATALOG.get(device_config.get(CONF_MODEL, ""), {})
+    spec = DEVICE_CATALOG.get(device_config.get(CONF_MODEL, "")) or DeviceSpec()
     if profile is None:
-        profile = spec.get("profile")
+        profile = spec.profile
     return module.get_sensor(
         address,
         profile=profile,
-        motion_uv_switch=spec.get("motion_uv_switch"),
+        motion_uv_switch=spec.motion_uv_switch,
         name=device_config["name"],
     )
 

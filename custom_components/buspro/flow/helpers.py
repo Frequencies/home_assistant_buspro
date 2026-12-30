@@ -86,11 +86,11 @@ def _mixed_output_channel_counts() -> set[int]:
     """Return channel counts only mixed-output models have, not pure dimmers."""
     def counts(device_type):
         return {
-            int(spec["channels"])
+            int(spec.channels)
             for spec in DEVICE_CATALOG.values()
-            if spec.get(CONF_DEVICE_TYPE) == device_type
-            and "channels" in spec
-            and not spec.get("configurable_channels", False)
+            if spec.device_type == device_type
+            and spec.channels is not None
+            and not spec.configurable_channels
         }
 
     return counts(DEVICE_TYPE_MIXED_OUTPUT) - counts(DEVICE_TYPE_DIMMER)
@@ -134,21 +134,21 @@ def pick_model(device_type: str, channel_count: int | None) -> str | None:
     candidates = [
         (model, spec)
         for model, spec in DEVICE_CATALOG.items()
-        if spec.get(CONF_DEVICE_TYPE) == device_type
-        and not spec.get("configurable_channels", False)
-        and not spec.get("generic", False)
-        and "channels" in spec
+        if spec.device_type == device_type
+        and not spec.configurable_channels
+        and not spec.generic
+        and spec.channels is not None
     ]
     if not candidates:
         return None
     if channel_count:
         fitting = [
             (m, s) for m, s in candidates
-            if int(s["channels"]) >= channel_count
+            if int(s.channels) >= channel_count
         ]
         if fitting:
-            return min(fitting, key=lambda ms: int(ms[1]["channels"]))[0]
-    return min(candidates, key=lambda ms: int(ms[1]["channels"]))[0]
+            return min(fitting, key=lambda ms: int(ms[1].channels))[0]
+    return min(candidates, key=lambda ms: int(ms[1].channels))[0]
 
 
 def scan_device_label(dev, type_label: str, model: str, ch_fmt: str) -> str:
@@ -162,14 +162,14 @@ def build_managed_device(dev, device_type: str, model: str, type_label: str) -> 
     spec = DEVICE_CATALOG[model]
     name = f"{type_label} {dev.address}"
 
-    if "capabilities" in spec:
-        channel_keys = list(spec["capabilities"])
+    if spec.capabilities:
+        channel_keys = list(spec.capabilities)
         channel_count = len(channel_keys)
-    elif spec.get("configurable_channels", False):
+    elif spec.configurable_channels:
         channel_count = dev.channel_count or 1
         channel_keys = list(range(1, channel_count + 1))
     else:
-        channel_count = int(spec["channels"])
+        channel_count = int(spec.channels)
         channel_keys = list(range(1, channel_count + 1))
 
     names = {key: f"{name} {key}" for key in channel_keys}
@@ -180,7 +180,7 @@ def build_managed_device(dev, device_type: str, model: str, type_label: str) -> 
         channel_keys,
         names,
         {},
-        spec.get("channel_types"),
+        spec.channel_types,
     )
 
     return {

@@ -27,7 +27,7 @@ from ..const import (
     CONF_RECEIVE_PORT,
     DEFAULT_CLIENT_ADDRESS,
 )
-from ..catalog import DEVICE_CATALOG
+from ..catalog import DEVICE_CATALOG, DeviceSpec
 from ..managed import (
     DEVICE_TYPE_LABELS,
     build_channels,
@@ -327,12 +327,12 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
 
             if not errors:
                 spec = DEVICE_CATALOG[model]
-                channel_count = len(spec.get("capabilities", ()))
-                if "capabilities" not in spec:
+                channel_count = len(spec.capabilities)
+                if not spec.capabilities:
                     channel_count = fixed_channel_count(DEVICE_CATALOG, model)
                     if channel_count is None:
                         channel_count = int(user_input[CONF_CHANNEL_COUNT])
-                        if not 1 <= channel_count <= int(spec["channels"]):
+                        if not 1 <= channel_count <= int(spec.channels):
                             errors[CONF_CHANNEL_COUNT] = "invalid_channel_count"
 
             if not errors:
@@ -372,21 +372,21 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
             ),
         }
         if (
-            "capabilities" not in spec
+            not spec.capabilities
             and fixed_channel_count(DEVICE_CATALOG, default_model) is None
         ):
             schema[
                 vol.Required(
                     CONF_CHANNEL_COUNT,
                     default=int(
-                        form_values.get(CONF_CHANNEL_COUNT, spec["channels"])
+                        form_values.get(CONF_CHANNEL_COUNT, spec.channels)
                     ),
                 )
             ] = selector.NumberSelector(
                 selector.NumberSelectorConfig(
                     min=1,
                     max=max(
-                        int(DEVICE_CATALOG[candidate]["channels"])
+                        int(DEVICE_CATALOG[candidate].channels)
                         for candidate in models
                     ),
                     step=1,
@@ -408,8 +408,8 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
         """Configure the user-visible name of each channel or capability."""
         draft = self._device_draft
         spec = DEVICE_CATALOG[draft[CONF_MODEL]]
-        if "capabilities" in spec:
-            channel_keys = list(spec["capabilities"])
+        if spec.capabilities:
+            channel_keys = list(spec.capabilities)
         else:
             channel_keys = list(range(1, draft[CONF_CHANNEL_COUNT] + 1))
 
@@ -420,7 +420,7 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
         # Plain dimmers can drive an RGB / RGBW strip from 3-4 channels.
         colour_capable = (
             draft[CONF_DEVICE_TYPE] == DEVICE_TYPE_DIMMER
-            and "capabilities" not in spec
+            and not spec.capabilities
             and len(channel_keys) >= 3
         )
         errors = {}
@@ -443,7 +443,7 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
                 channel_keys,
                 names,
                 existing,
-                spec.get("channel_types"),
+                spec.channel_types,
             )
             if color_groups:
                 draft[CONF_COLOR_GROUPS] = build_color_groups(
@@ -494,7 +494,7 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
             description_placeholders={
                 "device_name": draft[CONF_NAME],
                 "channel_hint": channel_type_hint(
-                    t, channel_keys, spec.get("channel_types")
+                    t, channel_keys, spec.channel_types
                 ),
             },
         )
@@ -611,8 +611,8 @@ class BusproOptionsFlow(config_entries.OptionsFlow):
             )
 
         current_model = self._legacy_device.model or _UNKNOWN_MODEL
-        current_spec = DEVICE_CATALOG.get(current_model, {})
-        device_type = current_spec.get(CONF_DEVICE_TYPE)
+        current_spec = DEVICE_CATALOG.get(current_model) or DeviceSpec()
+        device_type = current_spec.device_type
         model_options = (
             models_for_type(device_type) if device_type is not None else []
         )

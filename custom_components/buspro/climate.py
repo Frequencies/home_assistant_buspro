@@ -38,7 +38,7 @@ from .const import (
     DEVICE_TYPE_AC,
     DEVICE_TYPE_FLOOR_HEATING,
 )
-from .catalog import DEVICE_CATALOG
+from .catalog import DEVICE_CATALOG, DeviceSpec
 from .managed import channel_count as managed_channel_count
 from .managed import managed_device_info
 from .managed import build_channels as build_managed_channels
@@ -91,10 +91,10 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         address = tuple(int(part) for part in device_config["address"].split("."))
         info = managed_device_info(device_config)
         channels = device_config[CONF_CHANNELS]
-        model_spec = DEVICE_CATALOG.get(device_config.get(CONF_MODEL), {})
+        model_spec = DEVICE_CATALOG.get(device_config.get(CONF_MODEL)) or DeviceSpec()
         expected_channel_count = max(
             len(channels),
-            int(model_spec.get("channels", 0)),
+            int(model_spec.channels or 0),
             managed_channel_count(device_config),
         )
         if len(channels) < expected_channel_count:
