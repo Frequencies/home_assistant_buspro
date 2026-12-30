@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   AC's device details step) or with `hvac_modes` / `min_temp` / `max_temp` in
   device-centric YAML. Left unset, a unit offers every mode and the
   pre-existing 16-30 °C range, exactly as before.
+- **Wider bus-scan coverage.** The options flow's bus scan now also
+  recognizes floor heating, dry contacts, sensors-in-one multisensors and AC
+  panels as import candidates (previously only relays, dimmers, mixed
+  outputs, universal switches and curtains were offered); a multisensor is
+  matched to a conservative default model you can still correct afterwards.
+  A discovered device's installer-configured name, when the module reports
+  one, is now shown next to its address in the scan checklist and log.
+  The **Scan bus for devices** menu entry now says it takes about 30 seconds.
 
 ### Fixed
 
