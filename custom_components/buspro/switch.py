@@ -34,6 +34,7 @@ from .const import (
     CONF_CHANNEL_NUMBER,
     DATA_BUSPRO_CONFIG,
     DEVICE_TYPE_RELAY,
+    DEVICE_TYPE_UNIVERSAL_SWITCH,
 )
 from .managed import (
     runtime_managed_devices,
@@ -48,8 +49,8 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
-    """Set up UI-managed Buspro relay channels."""
-    from .pybuspro.devices import RelayModule
+    """Set up UI-managed Buspro relay channels and universal switches."""
+    from .pybuspro.devices import RelayModule, UniversalSwitch
 
     module = hass.data[DATA_BUSPRO_CONFIG]["entry_modules"][config_entry.entry_id]
     entity_registry = er.async_get(hass)
@@ -87,6 +88,47 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
                     device_info=info,
                     channel_enabled=channel_enabled,
                     module=module,
+                )
+            )
+        for channel in channels_for_device_type(
+            device_config, DEVICE_TYPE_UNIVERSAL_SWITCH
+        ):
+            channel_enabled = is_runtime_channel(channel)
+            runtime_enabled = sync_registry_enabled_state(
+                entity_registry,
+                "switch",
+                channel[CONF_UNIQUE_ID],
+                channel_enabled,
+            )
+            if not runtime_enabled and channel_enabled:
+                continue
+            # Unlike a relay channel, a universal switch owns its bus
+            # callback directly (no shared coordinator), so a disabled
+            # entity - never added, so never closed on removal - must be
+            # closed here instead or its callback registration would leak.
+            device = UniversalSwitch(
+                module.hdl,
+                address,
+                int(channel[CONF_CHANNEL_NUMBER]),
+                channel[CONF_NAME] or f"Switch {channel[CONF_CHANNEL_NUMBER]}",
+            )
+            if not channel_enabled:
+                device.close()
+            entities.append(
+                BusproSwitch(
+                    hass,
+                    device,
+                    channel[CONF_OBJECT_ID],
+                    channel[CONF_UNIQUE_ID],
+                    device_info=info,
+                    channel_enabled=channel_enabled,
+                    module=module,
+                    # UniversalSwitch.read_status() is not implemented (no
+                    # bus command to re-request status on demand): state
+                    # only ever changes via the telegram callback the
+                    # device already listens with, so there is nothing for
+                    # a periodic reconcile to read.
+                    polling=False,
                 )
             )
     entities.extend(_sensor_settings_switches(module, hass, config_entry))
@@ -271,6 +313,7 @@ class BusproSwitch(BusproDeviceEntity, SwitchEntity):
         device_info=None,
         channel_enabled=True,
         module=None,
+        polling=True,
     ):
         self._hass = hass
         self._device = device
@@ -285,11 +328,15 @@ class BusproSwitch(BusproDeviceEntity, SwitchEntity):
         }
         self._channel_enabled = channel_enabled
         self._attr_entity_registry_enabled_default = channel_enabled
-        self._polling_interval = self._reconcile_interval(module)
+        # Some devices (e.g. a universal switch) have no bus command to
+        # re-request status on demand, so there is nothing for a periodic
+        # reconcile to read; async_update then stays a no-op.
+        self._polling_interval = self._reconcile_interval(module) if polling else None
         self.entity_id = generate_entity_id("switch.{}", object_id, None, hass)
 
     async def async_update(self, *args):
-        await self._device.read_status()
+        if self._polling_interval is not None:
+            await self._device.read_status()
 
     @property
     def is_on(self):

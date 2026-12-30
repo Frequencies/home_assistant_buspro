@@ -57,6 +57,10 @@ class UniversalSwitch(Device):
         return self._switch_status != SwitchStatusOnOff.OFF.value
 
     @property
+    def channel_number(self):
+        return self._switch_number
+
+    @property
     def device_identifier(self):
         return f"{self._device_address}-{self._switch_number}"
 
