@@ -3,7 +3,7 @@
 import asyncio
 
 from .control import _ReadStatusOfChannels, _SingleChannelControl
-from .device import Device
+from .device import Device, read_until_answered
 from ..helpers.enums import OperateCode
 
 
@@ -16,10 +16,13 @@ class RelayModule:
         self._channels = {}
         self._refresh_task = None
         self._closed = False
+        # True once a channel status has arrived at least once; the startup
+        # refresh is retried (see read_until_answered) until it does.
+        self._status_received = False
         self._buspro.register_telegram_received_device_cb(
             self._telegram_received_cb, self._device_address
         )
-        self._schedule_refresh(initial_refresh_delay)
+        self._schedule_refresh(initial_refresh_delay, retry_until_answered=True)
 
     def channel(self, channel_number, name=""):
         """Return the channel view for a physical relay output."""
@@ -63,7 +66,7 @@ class RelayModule:
             self._telegram_received_cb, self._device_address
         )
 
-    def _schedule_refresh(self, delay=0):
+    def _schedule_refresh(self, delay=0, retry_until_answered=False):
         if self._closed or (
             self._refresh_task is not None and not self._refresh_task.done()
         ):
@@ -73,7 +76,10 @@ class RelayModule:
             try:
                 if delay:
                     await asyncio.sleep(delay)
-                await self.async_refresh()
+                if retry_until_answered:
+                    await read_until_answered(self.async_refresh, lambda: self._status_received)
+                else:
+                    await self.async_refresh()
             except asyncio.CancelledError:
                 pass
 
@@ -87,6 +93,7 @@ class RelayModule:
             channel = self._channels.get(int(payload[0]))
             if channel is not None:
                 channel.update_level(payload[2])
+                self._status_received = True
             return
 
         if telegram.operate_code == OperateCode.ReadStatusOfChannelsResponse:
@@ -96,6 +103,7 @@ class RelayModule:
             for number, channel in tuple(self._channels.items()):
                 if number <= reported_count and number < len(payload):
                     channel.update_level(payload[number])
+                    self._status_received = True
             return
 
         if telegram.operate_code == OperateCode.SceneControlResponse:

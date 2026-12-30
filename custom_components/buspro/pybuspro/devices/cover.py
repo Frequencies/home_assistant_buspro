@@ -1,7 +1,7 @@
 import asyncio
 
 from .control import _GenericControl
-from .device import Device, startup_read_delay
+from .device import Device, read_until_answered, startup_read_delay
 from ..helpers.enums import OperateCode
 
 
@@ -35,6 +35,7 @@ class Cover(Device):
         ):
             if len(telegram.payload) >= 2 and telegram.payload[0] == self._channel:
                 self._state = telegram.payload[1]
+                self._status_received = True
                 self._call_device_updated()
 
     async def open_cover(self):
@@ -91,9 +92,11 @@ class Cover(Device):
 
     def _call_read_status(self, run_from_init=False):
         async def read_current_state():
-            if run_from_init:
-                await asyncio.sleep(startup_read_delay(self._device_address, base=3))
-            await self.read_status()
+            if not run_from_init:
+                await self.read_status()
+                return
+            await asyncio.sleep(startup_read_delay(self._device_address, base=3))
+            await read_until_answered(self.read_status, lambda: self._status_received)
 
         self._spawn(read_current_state())
 
